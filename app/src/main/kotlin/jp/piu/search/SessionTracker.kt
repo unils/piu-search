@@ -22,13 +22,33 @@ class SessionTracker(
     /** 集めている出来事の数。テストで、捨てたことを確かめる。 */
     val size: Int get() = events.size
 
-    /** 検索語が [query] になり、結果の上位 [visible] が画面に出た。 */
+    /** 検索語を打って [query] にし、結果の上位 [visible] が画面に出た。[at] が試行の最後の入力の時刻になる。 */
     fun queryShown(
         at: Long,
         query: String,
         visible: List<AppId>,
     ) {
         add(SessionEvent.QueryChanged(at, query, visible))
+    }
+
+    /**
+     * 打たずに、今の検索語 [query] の結果を出し直した（索引・記録・タブ・読み・画面に収まる件数の更新）。上位 [visible] だけを置き換える。
+     *
+     * 最後の入力の時刻は変えない。変えると、入力から救済の期限（60 秒）を過ぎた試行が、出し直しの時刻で期限の内に戻ってしまう。
+     * セッションにまだ [query] の入力がない（開き直した画面に検索語が残っていた）ときだけ、[at] の入力として足す。
+     */
+    fun resultsShown(
+        at: Long,
+        query: String,
+        visible: List<AppId>,
+    ) {
+        val last = events.indexOfLast { it is SessionEvent.QueryChanged }
+        val shown = events.getOrNull(last) as? SessionEvent.QueryChanged
+        if (shown?.query == query) {
+            events[last] = shown.copy(visibleResults = visible)
+        } else {
+            add(SessionEvent.QueryChanged(at, query, visible))
+        }
     }
 
     /** 結果をスクロールした。続けて届くので、前の出来事もスクロールなら足さない。 */

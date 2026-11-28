@@ -201,6 +201,9 @@ internal class SearchHarness(
     var profileRefreshes = 0
     val screen = ScreenToken()
 
+    /** 今の時刻。既定は [NOW] で、学習の期限を確かめるテストが進める。 */
+    var now = NOW
+
     private val store = ViewModelStore()
 
     private val created =
@@ -220,7 +223,7 @@ internal class SearchHarness(
                 appScope = appScope,
                 readingDispatcher = reading ?: kotlinx.coroutines.Dispatchers.Main,
                 derivedDispatcher = derived ?: kotlinx.coroutines.Dispatchers.Main,
-                clock = { NOW },
+                clock = { now },
                 timing = timing,
             ),
             savedState,
