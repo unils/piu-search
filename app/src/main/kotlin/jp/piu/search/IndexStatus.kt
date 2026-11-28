@@ -137,6 +137,8 @@ data class ProfileLine(
  * @property apps 索引のアプリ（パッケージ）の数。プロファイルの順
  * @property archived アーカイブ済みのアプリの数。まだ同期が終わっていなければ null
  * @property lastSavedAt 最後に保存できた同期の時刻（ミリ秒）。なければ null
+ * @property unsaved 検索に使っている一覧を、まだ保存できていない（保存の途中を含む）
+ * @property saveFailure 最後の保存の失敗の理由。次に保存できたら null
  * @property running 同期を実行中か
  * @property outcome このプロセスの最後の同期の結果。まだなければ null
  * @property profiles 最後に終わった同期のプロファイルごとの一覧の状態
@@ -148,6 +150,8 @@ data class IndexStatus(
     val apps: List<Pair<ProfileRole, Int>> = emptyList(),
     val archived: Int? = null,
     val lastSavedAt: Long? = null,
+    val unsaved: Boolean = false,
+    val saveFailure: String? = null,
     val running: Boolean = false,
     val outcome: LastSyncResult? = null,
     val profiles: List<ProfileLine> = emptyList(),
@@ -207,6 +211,8 @@ data class IndexStatus(
                 apps = roles.entries.sortedBy { it.value.workOrdinal }.map { (serial, role) -> role to (counts[serial] ?: 0) },
                 archived = if (synced) snapshot.packages.values.count { it.observed.archived } else null,
                 lastSavedAt = status.lastSavedAt,
+                unsaved = status.unsaved,
+                saveFailure = status.saveFailure,
                 running = status.running,
                 outcome = outcome,
                 profiles =

@@ -201,6 +201,7 @@
     </plurals>
     <string name="index_status_archived_none">Archived: none</string>
     <string name="index_status_last_saved">Last updated: %1$s</string>
+    <string name="index_status_save_failed">Couldn\'t save the latest list. It\'s still used for search and will be saved again on the next update.</string>
     <string name="index_status_last_sync">Last update: %1$s</string>
     <string name="index_status_running">Updating…</string>
     <string name="index_status_outcome_ok">Updated</string>
