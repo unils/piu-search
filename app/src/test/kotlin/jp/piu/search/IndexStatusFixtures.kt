@@ -129,12 +129,16 @@ internal object IndexStatusFixtures {
         syncFailure: String? = null,
         genreFailure: String? = null,
         lastSavedAt: Long? = null,
+        unsaved: Boolean = false,
+        saveFailure: String? = null,
     ): IndexWriterStatus =
         IndexWriterStatus(
             loaded = true,
             syncFailure = syncFailure,
             genreFailure = genreFailure,
             lastSavedAt = lastSavedAt,
+            unsaved = unsaved,
+            saveFailure = saveFailure,
             lastSync = if (synced) SyncSummary(0, 0, 0, 0, 0, failed = syncFailure != null) else null,
         )
 

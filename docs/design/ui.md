@@ -164,7 +164,7 @@ OS が起動を拒んだら「開けなかった」を出し、索引を同期�
 
 | 順 | 項目 | 中身 |
 |---|---|---|
-| 1 | 概要 | 索引のアプリの数（仕事用があれば個人用・仕事用に分ける）、最後に更新した時刻（`index.db` に最後に保存できた時刻）、このプロセスの最後の同期の結果（下の表） |
+| 1 | 概要 | 索引のアプリの数（仕事用があれば個人用・仕事用に分ける）、最後に更新した時刻（`index.db` に最後に保存できた時刻）、保存できなかったときはその知らせ（下記）、このプロセスの最後の同期の結果（下の表） |
 | 2 | アプリの一覧 | プロファイルごとに「読めました」「一時停止中」「読めませんでした」 |
 | 3 | ジャンルの判定 | 「判定できました」か「判定できませんでした（前のジャンルで検索しています）」 |
 | 4 | 読めていない情報 | 区分ごとの件数と、アプリの一覧（下記） |
@@ -179,6 +179,8 @@ OS が起動を拒んだら「開けなかった」を出し、索引を同期�
 | `PARTIAL` | 一部を更新できませんでした | Partly not updated |
 | `FAILED` | 更新できませんでした | Not updated |
 | （まだ同期していない） | まだ更新していません | Not updated yet |
+
+同期で作った一覧は、保存を待たずに検索に使う（[architecture.md](architecture.md#同期の実行と保存)）。最後の保存が失敗したら、最後に更新した時刻の次の行に「最新の一覧を保存できませんでした。検索には使っています。次の更新で保存し直します」（Couldn't save the latest list. It's still used for search and will be saved again on the next update.）と出す。同期の結果が「更新できました」でも、最後に更新した時刻が古いままの理由が分かるようにするため（2026-11-29）。次に保存できたら消す。保存の途中（失敗の理由がまだない）は一瞬なので出さない。保存し直すのは次の同期と前面への復帰で、手で再試行するボタンは置かない。
 
 アーカイブ済みのアプリ（Android 15 以降。APK を消してデータを残した状態）は、欠けとして出さない。概要に「うちアーカイブ済み N 個」とだけ出す。件数は保存した索引から数えるので、一時停止中の仕事用の分も入る（[architecture.md](architecture.md#失敗の分け方)）。
 
@@ -234,6 +236,7 @@ build: <Build.FINGERPRINT>
 locales: ja-JP,en-US
 index: personal=182 work=40 archived=3
 last saved: 2026-11-15
+save: OK
 last sync: result=ISSUES
 profiles: personal=COMPLETE work=UNAVAILABLE
 genres: OK
@@ -244,7 +247,7 @@ issues: transient=0 retry=0 deterministic=1 bug=1
     at a.b.d(SourceFile:40)
 ```
 
-`last saved` は最後に保存できた同期の日。`last sync` はこのプロセスの最後の同期で（保存した索引の一覧の状態は前のプロセスの結果を含むので、このプロセスで同期が終わるまでは `none`）、`result` は上の表の `OK`・`ISSUES`・`PARTIAL`・`FAILED`。まだ同期していなければ `last sync: none`。`profiles` の値は `COMPLETE`・`UNAVAILABLE`・`FAILED`。プロファイルはシリアル番号ではなく `personal`・`work`（2 つ目からは `work2`…）で書く。行の先頭の区分（`TRANSIENT`・`DETERMINISTIC`・`BUG`）は、文を作るときに理由から引いたもの。`TRANSIENT` の行には、`cause` の後に再試行の印（`retry=Y`・`retry=N`）を書く。`issues` の `retry` は `transient` の内数。行は区分・プロファイル・パッケージ名の順に並べる（表示名を入れないため）。
+`last saved` は最後に保存できた同期の日。`save` は検索に使っている一覧の保存の状態で、`OK`（保存済み）・`PENDING`（保存の途中）・`FAILED cause=<理由>`（最後の保存が失敗し、次の機会に書き直す）。`last sync` はこのプロセスの最後の同期で（保存した索引の一覧の状態は前のプロセスの結果を含むので、このプロセスで同期が終わるまでは `none`）、`result` は上の表の `OK`・`ISSUES`・`PARTIAL`・`FAILED`。まだ同期していなければ `last sync: none`。`profiles` の値は `COMPLETE`・`UNAVAILABLE`・`FAILED`。プロファイルはシリアル番号ではなく `personal`・`work`（2 つ目からは `work2`…）で書く。行の先頭の区分（`TRANSIENT`・`DETERMINISTIC`・`BUG`）は、文を作るときに理由から引いたもの。`TRANSIENT` の行には、`cause` の後に再試行の印（`retry=Y`・`retry=N`）を書く。`issues` の `retry` は `transient` の内数。行は区分・プロファイル・パッケージ名の順に並べる（表示名を入れないため）。
 
 ## 見た目とアクセシビリティ
 

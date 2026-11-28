@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
 // 報告用の文（ui.md の「報告用の文」、PRIVACY.md の「報告用の文」）の書式と、入れないもの
 class IndexReportTest {
@@ -55,6 +56,7 @@ class IndexReportTest {
             locales: ja-JP,en-US
             index: personal=4 work=1 archived=3
             last saved: 2026-11-15
+            save: OK
             last sync: result=ISSUES
             profiles: personal=COMPLETE work=UNAVAILABLE
             genres: OK
@@ -125,6 +127,20 @@ class IndexReportTest {
                 emptyMap(),
             )
         assertTrue(first, "last sync: result=FAILED" in first)
+    }
+
+    @Test
+    fun aFailedSaveIsWrittenWithItsCauseUntilTheNextSave() {
+        fun saveLine(writer: IndexWriterStatus): String? =
+            IndexReport
+                .text(IndexStatus.of(snapshot(MIXED_APPS), writer, PERSONAL), device, emptyMap())
+                .lines()
+                .singleOrNull { it.startsWith("save: ") }
+        val failed = writer(lastSavedAt = savedAt, unsaved = true, saveFailure = "android.database.sqlite.SQLiteFullException")
+        assertEquals("save: FAILED cause=android.database.sqlite.SQLiteFullException", saveLine(failed))
+        // 保存の途中（失敗の理由がまだない）
+        assertEquals("save: PENDING", saveLine(writer(lastSavedAt = savedAt, unsaved = true)))
+        assertEquals("save: OK", saveLine(writer(lastSavedAt = savedAt)))
     }
 
     @Test

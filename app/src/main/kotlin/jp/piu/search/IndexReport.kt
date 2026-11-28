@@ -101,6 +101,13 @@ object IndexReport {
             val apps = status.apps.joinToString(" ") { (role, count) -> "${role.reportName}=$count" }
             appendLine("index: $apps archived=${status.archived ?: "?"}")
             appendLine("last saved: ${status.lastSavedAt?.let(::utcDate) ?: "none"}")
+            appendLine(
+                when {
+                    status.saveFailure != null -> "save: FAILED cause=${status.saveFailure}"
+                    status.unsaved -> "save: PENDING"
+                    else -> "save: OK"
+                },
+            )
             val outcome = status.outcome
             appendLine(if (outcome == null) "last sync: none" else "last sync: result=$outcome")
             val profiles = status.profiles.joinToString(" ") { "${it.role.reportName}=${it.status}" }
