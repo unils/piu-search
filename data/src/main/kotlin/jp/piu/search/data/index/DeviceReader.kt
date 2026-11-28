@@ -202,7 +202,9 @@ internal class DeviceAppsReader(
                 .toMap()
         read.entryFailure?.let { return MaterialRead.Failed(Stage.ENTRY, failureOf(MaterialStage.ENTRY, it), before, after, labels) }
         if (!job.auxiliary) return MaterialRead.Read(labels, before, after)
-        read.labelFailure?.takeUnless { it.cause == NOT_FOUND || absentFromOwnProfile(job, it) }?.let {
+        // 言語・入口ごとの失敗から、ないことが決まっているものを除いた最初の 1 つを組の失敗にする。
+        // 最初の失敗だけを見ると、先の言語の資源がないことが、後の言語の一時的な失敗を隠し、成功した空として再試行されなくなる
+        read.labelFailures.firstOrNull { it.cause != NOT_FOUND && !absentFromOwnProfile(job, it) }?.let {
             return MaterialRead.Failed(Stage.LABEL, failureOf(MaterialStage.LABEL, it), before, after, labels)
         }
         read.signerFailure?.takeUnless { it.cause == MaterialCauses.NO_SIGNERS }?.let {
