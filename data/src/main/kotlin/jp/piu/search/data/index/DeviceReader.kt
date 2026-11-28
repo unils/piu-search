@@ -243,8 +243,13 @@ internal class DeviceAppsReader(
         }
 
     companion object {
-        /** 読み取りの部品の版。 */
-        const val READER_VERSION = 1
+        /**
+         * 読み取りの部品の版。
+         *
+         * 2: 別の言語の名前で、ある言語の資源がないことが後の言語の失敗を隠さないようにした。1 で欠けなしと保存した組にも、
+         * 隠れた一時的な失敗がありうるので、全件を 1 度読み直す（2026-11-29）。
+         */
+        const val READER_VERSION = 2
 
         // その言語に名前の資源がない（values-ja だけにある名前など）。ないことが決まっているので空で成功とする
         private val NOT_FOUND: String = Resources.NotFoundException::class.java.name
