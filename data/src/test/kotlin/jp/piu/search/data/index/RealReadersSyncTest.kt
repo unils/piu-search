@@ -160,11 +160,43 @@ class RealReadersSyncTest {
             assertEquals(listOf("テスト地図"), actor.found("Test Map"))
         }
 
-    private fun TestScope.actor(appVersion: Int = 1): IndexActor =
+    @Test
+    fun anIndexSavedByTheOlderReaderIsReadAgainOnce() =
+        runTest {
+            // 前の読み手の版で、英語の名前がないまま欠けなしとして保存した索引（前の版では、英語の一時的な失敗もこの形で残った）
+            labelTexts[MAPS to "ja"] = "地図テスト"
+            installPackage(MAPS, signed = true)
+            device.install(app(MAPS, "テスト地図"))
+            val older = actor(reader = OlderReader(DeviceAppsReader(device, { setOf(OWN, WORK) })))
+            older.requestSync().await()
+            assertEquals(emptyMap<StateKey, Any>(), issues(older))
+            older.job.cancelAndJoin()
+            opened.forEach(IndexDatabase::close)
+            opened.clear()
+
+            // 今の版で開き直すと、鍵が変わらなくても材料を 1 度読み直し、読めるようになった英語の名前で引ける
+            labelTexts[MAPS to "en"] = "Test Map"
+            val current = actor()
+            assertEquals(listOf(DeviceKey(OWN, MAPS)), readsOfNextSync(current))
+            assertEquals(listOf("テスト地図"), current.found("Test Map"))
+            assertEquals(emptyList<DeviceKey>(), readsOfNextSync(current))
+        }
+
+    /** 読み手の版だけを 0.3.0 の 1 にした読み手。 */
+    private class OlderReader(
+        private val reader: DeviceReader,
+    ) : DeviceReader by reader {
+        override val readerVersion: Int = 1
+    }
+
+    private fun TestScope.actor(
+        appVersion: Int = 1,
+        reader: DeviceReader = DeviceAppsReader(device, { setOf(OWN, WORK) }),
+    ): IndexActor =
         IndexActor(
             backgroundScope,
             IndexDatabase.open(context, FILE, allowMainThread = true).also(opened::add),
-            DeviceAppsReader(device, { setOf(OWN, WORK) }),
+            reader,
             GeneratorKeyFactory({}, { SearchKeyGenerator(CountingAnalyzer(), LatinWordReader(BrandTable.parse(emptyList()))) }),
             appVersion,
             StandardTestDispatcher(testScheduler),
