@@ -95,6 +95,7 @@ class IndexReportTest {
         val text = IndexReport.text(IndexStatus.of(IndexSnapshot.EMPTY, writer(synced = false), PERSONAL), device, emptyMap())
         assertTrue(text, "index: personal=0 archived=?" in text)
         assertTrue(text, "last saved: none" in text)
+        assertTrue(text, "save: NONE" in text)
         assertTrue(text, "last sync: none" in text)
         assertTrue(text, "profiles: none" in text)
         assertTrue(text, "genres: none" in text)
@@ -141,6 +142,8 @@ class IndexReportTest {
         // 保存の途中（失敗の理由がまだない）
         assertEquals("save: PENDING", saveLine(writer(lastSavedAt = savedAt, unsaved = true)))
         assertEquals("save: OK", saveLine(writer(lastSavedAt = savedAt)))
+        // 一度も保存していない（失敗でも保存待ちでもない）
+        assertEquals("save: NONE", saveLine(writer()))
     }
 
     @Test
