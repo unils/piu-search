@@ -247,7 +247,7 @@ issues: transient=0 retry=0 deterministic=1 bug=1
     at a.b.d(SourceFile:40)
 ```
 
-`last saved` は最後に保存できた同期の日。`save` は検索に使っている一覧の保存の状態で、`OK`（保存済み）・`PENDING`（保存の途中）・`FAILED cause=<理由>`（最後の保存が失敗し、次の機会に書き直す）。`last sync` はこのプロセスの最後の同期で（保存した索引の一覧の状態は前のプロセスの結果を含むので、このプロセスで同期が終わるまでは `none`）、`result` は上の表の `OK`・`ISSUES`・`PARTIAL`・`FAILED`。まだ同期していなければ `last sync: none`。`profiles` の値は `COMPLETE`・`UNAVAILABLE`・`FAILED`。プロファイルはシリアル番号ではなく `personal`・`work`（2 つ目からは `work2`…）で書く。行の先頭の区分（`TRANSIENT`・`DETERMINISTIC`・`BUG`）は、文を作るときに理由から引いたもの。`TRANSIENT` の行には、`cause` の後に再試行の印（`retry=Y`・`retry=N`）を書く。`issues` の `retry` は `transient` の内数。行は区分・プロファイル・パッケージ名の順に並べる（表示名を入れないため）。
+`last saved` は最後に保存できた同期の日。`save` は検索に使っている一覧の保存の状態で、`OK`（保存済み）・`PENDING`（保存の途中）・`FAILED cause=<理由>`（最後の保存が失敗し、次の機会に書き直す）・`NONE`（まだ一度も保存していない。初回の同期が観測で失敗したときなど）。`last sync` はこのプロセスの最後の同期で（保存した索引の一覧の状態は前のプロセスの結果を含むので、このプロセスで同期が終わるまでは `none`）、`result` は上の表の `OK`・`ISSUES`・`PARTIAL`・`FAILED`。まだ同期していなければ `last sync: none`。`profiles` の値は `COMPLETE`・`UNAVAILABLE`・`FAILED`。プロファイルはシリアル番号ではなく `personal`・`work`（2 つ目からは `work2`…）で書く。行の先頭の区分（`TRANSIENT`・`DETERMINISTIC`・`BUG`）は、文を作るときに理由から引いたもの。`TRANSIENT` の行には、`cause` の後に再試行の印（`retry=Y`・`retry=N`）を書く。`issues` の `retry` は `transient` の内数。行は区分・プロファイル・パッケージ名の順に並べる（表示名を入れないため）。
 
 ## 見た目とアクセシビリティ
 

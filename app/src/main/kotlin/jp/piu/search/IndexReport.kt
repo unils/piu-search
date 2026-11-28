@@ -104,7 +104,12 @@ object IndexReport {
             appendLine(
                 when {
                     status.saveFailure != null -> "save: FAILED cause=${status.saveFailure}"
+
                     status.unsaved -> "save: PENDING"
+
+                    // 初めての保存に達していない（初回の同期が観測で失敗したなど）。保存済みの OK と分ける
+                    status.lastSavedAt == null -> "save: NONE"
+
                     else -> "save: OK"
                 },
             )
