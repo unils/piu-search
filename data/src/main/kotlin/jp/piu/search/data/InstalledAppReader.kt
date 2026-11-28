@@ -17,7 +17,7 @@ import jp.piu.search.core.search.AppId
  * @property labels 一覧の表示名。取得が例外になった入口は null
  * @property entryFailure `ENTRY` の段の最初の失敗（詳細の問い合わせ・表示名の取得の例外、`VANISHED`）。前後の鍵の比較は含まない
  * @property localized 入口ごとの別の言語の名前
- * @property labelFailure `LABEL` の段の最初の失敗
+ * @property labelFailures `LABEL` の段の失敗。入口の順、同じ入口の中は言語の順。ないことが決まっているもの（資源がない）も含む
  * @property signers 署名の DN
  * @property signerFailure `SIGNER` の段の失敗
  */
@@ -29,7 +29,7 @@ internal class PackageRead(
     val labels: Map<AppId, String?>,
     val entryFailure: ReadFailure?,
     val localized: Map<AppId, List<String>>,
-    val labelFailure: ReadFailure?,
+    val labelFailures: List<ReadFailure>,
     val signers: List<String>,
     val signerFailure: ReadFailure?,
 )
@@ -74,7 +74,7 @@ internal fun readPackage(
     }
     val archived = listed.any { it.isArchived }
     val localized = LinkedHashMap<AppId, List<String>>()
-    var labelFailure: ReadFailure? = null
+    val labelFailures = ArrayList<ReadFailure>()
     var signers = emptyList<String>()
     var signerFailure: ReadFailure? = null
     val present = activities?.let { found -> listed.mapNotNull { found[it.id] } }.orEmpty()
@@ -86,10 +86,10 @@ internal fun readPackage(
                 try {
                     readLabels(activity)
                 } catch (e: Exception) {
-                    LabelRead(emptyList(), e)
+                    LabelRead(emptyList(), listOf(e))
                 }
             localized[activity.id] = read.names
-            if (read.failure != null) labelFailure = labelFailure ?: ReadFailure.of(read.failure)
+            read.failures.mapTo(labelFailures, ReadFailure::of)
         }
         signers =
             try {
@@ -108,7 +108,7 @@ internal fun readPackage(
         labels = labels,
         entryFailure = entryFailure,
         localized = localized,
-        labelFailure = labelFailure,
+        labelFailures = labelFailures,
         signers = signers,
         signerFailure = signerFailure,
     )

@@ -33,29 +33,31 @@ public class LocalizedLabelReader internal constructor(
      * [activity] の日本語・英語・端末の言語での表示名。表示名（[LaunchableActivity.label]）と同じもの、空のもの、重なりは除く。
      * 名前が資源でない（マニフェストに直に書いた）アプリは空で、失敗ではない。
      *
-     * 言語ごとに読み、読めなかった言語があれば最初の例外を [LabelRead.failure] に元の型のまま返す
+     * 言語ごとに読み、読めなかった言語の例外をすべて [LabelRead.failures] に元の型のまま返す
      * （`values-ja/` にだけある名前は、英語で `Resources.NotFoundException` になっても日本語では読める）。
+     * 最初の 1 つだけにしないのは、ないことが決まっている例外（資源がない）が、後の言語の本当の失敗を隠さないようにするため。
+     * どれがないことの決まった例外かは、組の事情（プロファイル・API レベル）を知る索引の読み手が決める。
      */
     public fun read(activity: LaunchableActivity): LabelRead {
         val labelRes = labelResource(activity)
-        if (labelRes == 0) return LabelRead(emptyList(), null)
+        if (labelRes == 0) return LabelRead(emptyList())
         val names = LinkedHashSet<String>()
-        var failure: Exception? = null
+        val failures = ArrayList<Exception>()
         for (locale in locales()) {
             // 失敗の単位は言語 1 つ。型の分類は段の境界（MaterialCauses）で行う
             val name =
                 try {
                     loadText(activity, labelRes, locale)
                 } catch (e: PackageManager.NameNotFoundException) {
-                    failure = failure ?: e
+                    failures += e
                     continue
                 } catch (e: RuntimeException) {
-                    failure = failure ?: e
+                    failures += e
                     continue
                 }
             if (name.isNotBlank() && name != activity.label) names += name
         }
-        return LabelRead(names.toList(), failure)
+        return LabelRead(names.toList(), failures)
     }
 
     /** 引く資源の id。0 は引かない。 */
@@ -123,9 +125,12 @@ private fun applicationResources(
  * 別の言語の名前の読み取り結果。
  *
  * @property names 読めた名前
- * @property failure 読めなかった言語の最初の例外（元の型のまま）。なければ null
+ * @property failures 読めなかった言語の例外（元の型のまま）。言語の順
  */
 public class LabelRead(
     public val names: List<String>,
-    public val failure: Exception?,
-)
+    public val failures: List<Exception> = emptyList(),
+) {
+    /** 最初の例外。なければ null。 */
+    public val failure: Exception? get() = failures.firstOrNull()
+}
