@@ -22,3 +22,7 @@ captures/
 # Claude Code: タスクごとの作業ディレクトリと、個人の設定
 .claude/worktrees/
 .claude/settings.local.json
+
+# JVM が落ちたときの記録（端末のパスなどを含むので、入れない）
+hs_err_pid*.log
+replay_pid*.log
