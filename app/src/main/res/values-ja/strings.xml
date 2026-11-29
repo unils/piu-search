@@ -179,6 +179,7 @@
     </plurals>
     <string name="index_status_archived_none">うちアーカイブ済み: なし</string>
     <string name="index_status_last_saved">最後に更新した時刻: %1$s</string>
+    <string name="index_status_save_failed">最新の一覧を保存できませんでした。検索には使っています。次の更新で保存し直します</string>
     <string name="index_status_last_sync">最後の更新: %1$s</string>
     <string name="index_status_running">更新しています…</string>
     <string name="index_status_outcome_ok">更新できました</string>

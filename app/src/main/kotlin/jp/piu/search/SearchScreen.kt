@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -92,7 +93,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import jp.piu.search.core.search.AppId
 import jp.piu.search.core.state.RescueNotice
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
@@ -170,7 +173,8 @@ data class ProfileSwitch(
  * @param notices 出す救済の知らせ。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
  * @param onUndoNotice 知らせの［取り消す］を押したとき
  * @param onNoticeDone 知らせを下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
- * @param onRowCapacity 結果の一覧に収まる行の数が決まったとき・変わったとき（学習の「見えていた」上位の件数に使う）
+ * @param onRowCapacity 検索の結果の一覧で、1 位から切れずに収まった行の数が決まったとき・変わったとき（学習の「見えていた」上位の件数に使う）。
+ *   描いた行の高さで数えるので、大きな文字で行が折り返せば少なくなる
  * @param onScrolled 結果の一覧をスクロールしたとき
  * @param searchBarOnTop 検索窓を画面の上に置く（設定）
  * @param showReasons 出た理由を行に出す（設定）。出さなくても、長押しのメニューの出し分けには理由を使う
@@ -217,7 +221,7 @@ fun SearchScreen(
     onRecordsRebuiltShown: () -> Unit = {},
     noticeBaseMillis: Long = NOTICE_MILLIS,
 ) {
-    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, showReasons, searchBarOnTop)
+    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop)
     val snackbar = remember { SnackbarHostState() }
     val shownFor = noticeMillis(LocalContext.current, noticeBaseMillis)
     RescueNoticeEffect(notices.firstOrNull(), query, shownFor, snackbar, onUndoNotice, onNoticeDone)
@@ -253,13 +257,10 @@ fun SearchScreen(
                     bar()
                     profile()
                 }
-                BoxWithConstraints(
+                Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = if (searchBarOnTop) Alignment.TopCenter else Alignment.BottomCenter,
                 ) {
-                    val capacity = (maxHeight / ROW_MIN_HEIGHT).toInt()
-                    val currentCapacity by rememberUpdatedState(onRowCapacity)
-                    LaunchedEffect(capacity) { currentCapacity(capacity) }
                     when {
                         // 案内は検索語が空のときだけ出す。打てば結果に替わり、消せばまた出る（閉じるまで）
                         onboarding != null && query.isEmpty() && !showingAllApps -> OnboardingCard(onboarding)
@@ -313,6 +314,7 @@ private class RowHandlers(
     val menuFor: (ResultRow) -> List<RowAction>,
     val onAction: (ResultRow, RowAction) -> Unit,
     val onScrolled: () -> Unit,
+    val onRowCapacity: (Int) -> Unit,
     val showReasons: Boolean,
     val fromTop: Boolean,
 )
@@ -695,6 +697,11 @@ private fun ResultList(
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.filter { it }.collect { onScrolled() }
     }
+    // 収まる行の数は、描いた行の高さから数える。最小の高さで割ると、大きな文字で名前や理由が折り返したときに多く見積もる
+    val onRowCapacity by rememberUpdatedState(rows.onRowCapacity)
+    LaunchedEffect(state) {
+        snapshotFlow { state.rowsFittingFromTop() }.filterNotNull().distinctUntilChanged().collect { onRowCapacity(it) }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().testTag(RESULTS_TAG),
         state = state,
@@ -702,6 +709,16 @@ private fun ResultList(
     ) {
         resultItems(results, rows)
     }
+}
+
+/**
+ * 先頭（1 位）から切れずに収まっている行の数。スクロールして先頭が外れている間は null（学習の「見えていた」は最初に出た上位で決めるため）。
+ * 一覧が画面より短ければ、行の数そのもの。
+ */
+private fun LazyListState.rowsFittingFromTop(): Int? {
+    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset != 0) return null
+    val info = layoutInfo
+    return info.visibleItemsInfo.count { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }
 }
 
 @Composable

@@ -133,6 +133,8 @@ class IndexActorTest {
             val published = actor.snapshot.value
             assertEquals(setOf(MAPS), published.packages.keys)
             assertTrue(actor.status.value.unsaved)
+            // 失敗の理由を「索引の状態」と報告用の文に出すため、型の名前を残す
+            assertEquals("android.database.sqlite.SQLiteFullException", actor.status.value.saveFailure)
             assertTrue(storage.saves.isEmpty())
 
             // 同じ入力の次の同期。材料もキーも作らず、今の写しを丸ごと書き直す
@@ -143,6 +145,7 @@ class IndexActorTest {
             assertEquals(builds, keys.calls)
             assertEquals(listOf(published), storage.saves)
             assertFalse(actor.status.value.unsaved)
+            assertNull(actor.status.value.saveFailure)
 
             // 開き直すと同じ写しが戻る
             assertEquals(published, database().load().snapshot)
@@ -157,8 +160,10 @@ class IndexActorTest {
             actor.requestSync().await()
             actor.retrySave().await()
             assertTrue(actor.status.value.unsaved)
+            assertNotNull(actor.status.value.saveFailure)
             actor.retrySave().await()
             assertFalse(actor.status.value.unsaved)
+            assertNull(actor.status.value.saveFailure)
             assertEquals(1, reader.observeCalls)
             assertEquals(actor.snapshot.value, database().load().snapshot)
         }

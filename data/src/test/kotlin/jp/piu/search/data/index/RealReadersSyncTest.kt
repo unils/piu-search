@@ -8,6 +8,7 @@ import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.DeadObjectException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import jp.piu.search.core.search.AppEntry
@@ -53,6 +54,9 @@ class RealReadersSyncTest {
 
     /** パッケージと言語（`ja`・`en` など）ごとの表示名の資源。ない組は `Resources.NotFoundException` になる。 */
     private val labelTexts = HashMap<Pair<String, String>, String>()
+
+    /** パッケージと言語ごとの、表示名の資源を引くときの失敗。[labelTexts] より先に効く。 */
+    private val labelFailures = HashMap<Pair<String, String>, RuntimeException>()
 
     private val device =
         FakeDevice().apply {
@@ -134,11 +138,65 @@ class RealReadersSyncTest {
             assertTrue(upgraded.found("signer").containsAll(listOf("テスト地図", "テストメモ")))
         }
 
-    private fun TestScope.actor(appVersion: Int = 1): IndexActor =
+    @Test
+    fun aMissingResourceInOneLanguageDoesNotHideATransientFailureInALaterOne() =
+        runTest {
+            // 日本語の資源はない（ないことが決まっている）。続く英語の読み取りは一時的に失敗する（binder の切断）
+            labelFailures[MAPS to "en"] = RuntimeException(DeadObjectException())
+            installPackage(MAPS, signed = true)
+            device.install(app(MAPS, "テスト地図"))
+            val actor = actor()
+            actor.requestSync().await()
+            val issue = issues(actor).getValue(StateKey(OWN, MAPS))
+            assertEquals(Stage.LABEL to IssueCategory.TRANSIENT, issue.stage to issue.failure.category)
+            assertEquals("android.os.DeadObjectException", issue.failure.cause)
+            // 組の全部か無か（0.3.0）は変えない: 読めた署名も前の値のまま。一時的なので次の同期で 1 回読み直し、読めたら入る
+            assertEquals(emptyList<String>(), actor.found("signer"))
+            assertEquals(setOf(StateKey(OWN, MAPS)), retrying(actor))
+            labelFailures.clear()
+            labelTexts[MAPS to "en"] = "Test Map"
+            assertEquals(listOf(DeviceKey(OWN, MAPS)), readsOfNextSync(actor))
+            assertEquals(emptyMap<StateKey, Any>(), issues(actor))
+            assertEquals(listOf("テスト地図"), actor.found("Test Map"))
+        }
+
+    @Test
+    fun anIndexSavedByTheOlderReaderIsReadAgainOnce() =
+        runTest {
+            // 前の読み手の版で、英語の名前がないまま欠けなしとして保存した索引（前の版では、英語の一時的な失敗もこの形で残った）
+            labelTexts[MAPS to "ja"] = "地図テスト"
+            installPackage(MAPS, signed = true)
+            device.install(app(MAPS, "テスト地図"))
+            val older = actor(reader = OlderReader(DeviceAppsReader(device, { setOf(OWN, WORK) })))
+            older.requestSync().await()
+            assertEquals(emptyMap<StateKey, Any>(), issues(older))
+            older.job.cancelAndJoin()
+            opened.forEach(IndexDatabase::close)
+            opened.clear()
+
+            // 今の版で開き直すと、鍵が変わらなくても材料を 1 度読み直し、読めるようになった英語の名前で引ける
+            labelTexts[MAPS to "en"] = "Test Map"
+            val current = actor()
+            assertEquals(listOf(DeviceKey(OWN, MAPS)), readsOfNextSync(current))
+            assertEquals(listOf("テスト地図"), current.found("Test Map"))
+            assertEquals(emptyList<DeviceKey>(), readsOfNextSync(current))
+        }
+
+    /** 読み手の版だけを 0.3.0 の 1 にした読み手。 */
+    private class OlderReader(
+        private val reader: DeviceReader,
+    ) : DeviceReader by reader {
+        override val readerVersion: Int = 1
+    }
+
+    private fun TestScope.actor(
+        appVersion: Int = 1,
+        reader: DeviceReader = DeviceAppsReader(device, { setOf(OWN, WORK) }),
+    ): IndexActor =
         IndexActor(
             backgroundScope,
             IndexDatabase.open(context, FILE, allowMainThread = true).also(opened::add),
-            DeviceAppsReader(device, { setOf(OWN, WORK) }),
+            reader,
             GeneratorKeyFactory({}, { SearchKeyGenerator(CountingAnalyzer(), LatinWordReader(BrandTable.parse(emptyList()))) }),
             appVersion,
             StandardTestDispatcher(testScheduler),
@@ -168,7 +226,9 @@ class RealReadersSyncTest {
         configuration: Configuration,
     ): Resources {
         assertEquals(LABEL_RES, activity.applicationInfo.labelRes)
-        return LabelResources(context.resources, labelTexts[activity.id.packageName to configuration.locales[0].language])
+        val key = activity.id.packageName to configuration.locales[0].language
+        labelFailures[key]?.let { throw it }
+        return LabelResources(context.resources, labelTexts[key])
     }
 
     private fun installPackage(

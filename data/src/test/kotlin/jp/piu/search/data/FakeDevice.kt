@@ -158,7 +158,7 @@ internal class FakeDevice : DeviceApps {
                         readLabels = { activity ->
                             labelReader?.read(activity) ?: LabelRead(
                                 apps[activity.id]?.entry?.localizedLabels.orEmpty(),
-                                failures[key to MaterialStage.LABEL] as? Exception,
+                                listOfNotNull(failures[key to MaterialStage.LABEL] as? Exception),
                             )
                         },
                         readSigners = { activity ->

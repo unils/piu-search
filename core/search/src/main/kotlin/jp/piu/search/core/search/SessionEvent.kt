@@ -26,10 +26,11 @@ public sealed interface SessionEvent {
     public val at: Long
 
     /**
-     * 検索語が [query] になり、結果の上位 [visibleResults] が画面に出た。
+     * 検索語を打って [query] にし、結果の上位 [visibleResults] が画面に出た。[at] は入力の時刻で、試行の終わりの時刻になる。
      *
      * [visibleResults] は「見えていた」とみなす上位（[LearningConfig.visibleCount] 件まで）。
-     * 漢字の検索語に読みを付けて結果を出し直したときなど、同じ検索語で結果だけが変わったら、同じ [query] でもう一度送る（後の結果で置き換える）。
+     * 打たずに同じ検索語の結果だけが変わったとき（索引・記録・タブ・読みの更新）は、新しい出来事を送らず、記録する側がこの出来事の
+     * [visibleResults] を置き換える。同じ検索語でもう一度送ると、入力の時刻が進み、救済の期限（60 秒）を過ぎた試行が期限の内に戻るため。
      *
      * @property query 打たれたままの検索語（正規化しない）
      */
