@@ -22,6 +22,7 @@ import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearningConfig
 import jp.piu.search.core.search.LearningDecision
 import jp.piu.search.core.search.LearningPolicy
+import jp.piu.search.core.search.SearchIndex
 import jp.piu.search.core.search.SearchKeyKind
 import jp.piu.search.core.search.SearchQuery
 import jp.piu.search.core.state.RecordsFailure
@@ -634,6 +635,70 @@ class SearchViewModelTest {
             search.vm.onRowCapacity(2)
             search.type("ちず")
             search.type("みち")
+            search.open(ROAD)
+            assertEquals(emptyList<LearnedPair>(), search.lastDecision.rescues)
+        }
+
+    @Test
+    fun rowsCountedAfterDrawingReplaceTheVisibleResults() =
+        test {
+            val search = SearchHarness(this, INDEX, config = LearningConfig(minVisibleResults = 1))
+            // 描く前は 1 件だけ見えていたとみなし、描いた後に 2 行が収まったと届く
+            search.type("ちず")
+            search.vm.onRowCapacity(2)
+            search.type("みち")
+            search.open(ROAD)
+            assertEquals(emptyList<LearnedPair>(), search.lastDecision.rescues)
+        }
+
+    @Test
+    fun resultsRedrawnWithoutTypingDoNotExtendTheRescueWindow() {
+        // 同じアプリを読み直した索引（別のインスタンスなので出し直しになる）
+        val reread = SearchIndex(INDEX.inNameOrder().map { it.app })
+        // 打ってから 60 秒を過ぎて、索引・起動の記録・学習・タブ・表示が変わって結果を出し直しても、試行の終わりは打った時刻のまま
+        val redraws: List<Pair<String, (SearchHarness) -> Unit>> =
+            listOf(
+                "索引" to { it.indexPort.searchIndex.value = reread },
+                "起動の記録" to { it.launches(LaunchHistory.EMPTY.recorded(MAPS, it.now)) },
+                "学習" to
+                    {
+                        it.learn(
+                            LearnedMemory.EMPTY.recorded(LearningDecision(LearnedPair(NormalizedText("ちず"), MAPS), emptyList()), it.now),
+                        )
+                    },
+                "すべてのアプリから戻る" to {
+                    it.vm.showAllApps(true)
+                    it.vm.showAllApps(false)
+                },
+                "画面に収まる件数" to { it.vm.onRowCapacity(9) },
+            )
+        for ((what, redraw) in redraws) {
+            test {
+                val search = SearchHarness(this, INDEX)
+                search.type("ぴざ")
+                search.now += LearningConfig.DEFAULT.rescueWindowMillis + 1
+                redraw(search)
+                search.settle()
+                search.vm.showAllApps(true)
+                search.open(ROAD)
+                assertEquals(what, emptyList<LearnedPair>(), search.lastDecision.rescues)
+            }
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun theIndexArrivingAfterTypingReplacesTheVisibleResults() =
+        test {
+            val search = SearchHarness(this)
+            search.type("みち")
+            assertEquals(SearchContent.Waiting, search.content)
+            search.now += 1_000
+            search.indexPort.searchIndex.value = INDEX
+            search.settle()
+            assertEquals(listOf("道テスト"), search.labels())
+            // 届いた索引の結果で道テストが見えていたので、一覧から開いても救済にしない
+            search.vm.showAllApps(true)
             search.open(ROAD)
             assertEquals(emptyList<LearnedPair>(), search.lastDecision.rescues)
         }

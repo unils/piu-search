@@ -202,7 +202,9 @@ internal class DeviceAppsReader(
                 .toMap()
         read.entryFailure?.let { return MaterialRead.Failed(Stage.ENTRY, failureOf(MaterialStage.ENTRY, it), before, after, labels) }
         if (!job.auxiliary) return MaterialRead.Read(labels, before, after)
-        read.labelFailure?.takeUnless { it.cause == NOT_FOUND || absentFromOwnProfile(job, it) }?.let {
+        // 言語・入口ごとの失敗から、ないことが決まっているものを除いた最初の 1 つを組の失敗にする。
+        // 最初の失敗だけを見ると、先の言語の資源がないことが、後の言語の一時的な失敗を隠し、成功した空として再試行されなくなる
+        read.labelFailures.firstOrNull { it.cause != NOT_FOUND && !absentFromOwnProfile(job, it) }?.let {
             return MaterialRead.Failed(Stage.LABEL, failureOf(MaterialStage.LABEL, it), before, after, labels)
         }
         read.signerFailure?.takeUnless { it.cause == MaterialCauses.NO_SIGNERS }?.let {
@@ -241,8 +243,13 @@ internal class DeviceAppsReader(
         }
 
     companion object {
-        /** 読み取りの部品の版。 */
-        const val READER_VERSION = 1
+        /**
+         * 読み取りの部品の版。
+         *
+         * 2: 別の言語の名前で、ある言語の資源がないことが後の言語の失敗を隠さないようにした。1 で欠けなしと保存した組にも、
+         * 隠れた一時的な失敗がありうるので、全件を 1 度読み直す（2026-11-29）。
+         */
+        const val READER_VERSION = 2
 
         // その言語に名前の資源がない（values-ja だけにある名前など）。ないことが決まっているので空で成功とする
         private val NOT_FOUND: String = Resources.NotFoundException::class.java.name

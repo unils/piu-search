@@ -181,6 +181,8 @@ private fun Overview(
         )
     }
     Line(stringResource(R.string.index_status_last_saved, savedAtText ?: stringResource(R.string.index_status_not_yet)))
+    // 最後に更新した時刻が古いままの理由。保存の途中（失敗の理由なし）は一瞬なので出さない
+    if (status.saveFailure != null) Line(stringResource(R.string.index_status_save_failed))
     Line(stringResource(R.string.index_status_last_sync, stringResource(outcomeText(status.outcome))))
     if (status.running) Line(stringResource(R.string.index_status_running), secondary = true)
 }

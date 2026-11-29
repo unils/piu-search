@@ -40,7 +40,8 @@ import kotlin.coroutines.CoroutineContext
  * @property running 同期の途中
  * @property syncFailure 最後の同期が全体で失敗した理由（観測の例外・規則の誤り）。次に終わった同期で消える
  * @property genreFailure 最後に終わった同期のジャンルの問い合わせの失敗の理由。成功なら null（既存のジャンルを保った）
- * @property unsaved 公開した写しを、まだ保存できていない（未保存の印）
+ * @property unsaved 公開した写しを、まだ保存できていない（未保存の印）。保存の途中も立つ
+ * @property saveFailure 最後の保存の失敗の理由。次に保存できたら消える。保存の途中も前の失敗を残す（保存し直すたびに知らせが消えて出るのを避ける）
  * @property lastSavedAt 最後に保存できた時刻（ミリ秒）。保存したことがなければ null
  * @property lastSync このプロセスで最後に終わった同期（全体で失敗した回を含む）。まだなければ null。
  *   保存した写しの一覧の状態は前のプロセスの結果を含むので、「このプロセスの同期の結果」を出すときはこれで見分ける
@@ -52,6 +53,7 @@ public data class IndexStatus(
     val syncFailure: String? = null,
     val genreFailure: String? = null,
     val unsaved: Boolean = false,
+    val saveFailure: String? = null,
     val lastSavedAt: Long? = null,
     val lastSync: SyncSummary? = null,
 )
@@ -383,12 +385,13 @@ public class IndexActor internal constructor(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "索引を保存できない: ${e.javaClass.name}")
+            statusFlow.value = statusFlow.value.copy(saveFailure = MaterialCauses.causeOf(e))
             return
         }
         unsaved = false
         saved = snapshot
         awaitingSave.clear()
-        statusFlow.value = statusFlow.value.copy(unsaved = false, lastSavedAt = now)
+        statusFlow.value = statusFlow.value.copy(unsaved = false, saveFailure = null, lastSavedAt = now)
         // 保存を観測できるようにする（release-test がプロセスを止める前に待つ）。件数も識別子も出さない
         Log.i(SYNC_TAG, "索引を保存した")
     }

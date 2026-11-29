@@ -80,6 +80,26 @@ class IndexStatusScreenTest {
     }
 
     @Test
+    fun aFailedSaveIsShownUntilTheNextSaveButNotWhileSaving() {
+        val text = "最新の一覧を保存できませんでした。検索には使っています。次の更新で保存し直します"
+        val personal = mapOf(PERSONAL to COMPLETE)
+        var status by mutableStateOf(IndexStatus())
+        compose.setContent { PiuTheme { IndexStatusScreen(status, "2026/11/15 10:23", null, IndexStatusActions()) } }
+        val failed = writer(lastSavedAt = 1L, unsaved = true, saveFailure = "android.database.sqlite.SQLiteFullException")
+        compose.runOnIdle { status = IndexStatus.of(snapshot(MIXED_APPS, listings = personal), failed, PERSONAL) }
+        compose.onNodeWithText(text).assertExists()
+        // 同期は終わっているので「更新できました」のままだが、保存できていないことを並べて出す
+        compose.onNodeWithText("最後の更新: 更新できました").assertExists()
+        compose.runOnIdle {
+            status =
+                IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(lastSavedAt = 1L, unsaved = true), PERSONAL)
+        }
+        compose.onNodeWithText(text).assertDoesNotExist()
+        compose.runOnIdle { status = IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(lastSavedAt = 2L), PERSONAL) }
+        compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test
     fun profilesAndGenresAreListed() {
         show(
             IndexStatus.of(

@@ -181,7 +181,7 @@ class SearchViewModel(
         showingAllApps = false
         // 作り直しの知らせは、その画面で打ち始めるまで出す
         if (raw.isNotEmpty()) rebuiltShown = false
-        refresh()
+        refresh(typed = true)
     }
 
     /** すべてのアプリを出すか（[show]）。検索語は残す。 */
@@ -217,9 +217,14 @@ class SearchViewModel(
         refresh()
     }
 
-    /** 結果の一覧に [rows] 行が収まる。画面の大きさが変わるたびに画面から呼ぶ。 */
+    /**
+     * 結果の一覧の先頭から [rows] 行が収まる。一覧を描くたびに画面から呼ぶ。
+     * 描いた後に届くので、今の結果の「見えていた」上位を置き換える（入力の時刻は進めない）。
+     */
     fun onRowCapacity(rows: Int) {
+        if (rows == rowCapacity) return
         rowCapacity = rows
+        recordShown(content, typed = false)
     }
 
     /** 結果をスクロールした。 */
@@ -553,24 +558,25 @@ class SearchViewModel(
     // 「仕事用に N 件」を数える照合。切り替えを出していて、個人用を見ているときだけ
     private val hintEngine: SearchEngine? get() = workEngine.takeIf { profileTab == ProfileTab.PERSONAL && showsProfileSwitch }
 
-    private fun refresh() {
+    // typed: 検索語を打ったときだけ true。索引・記録・タブ・読みの更新による出し直しは、学習の入力の時刻を進めない
+    private fun refresh(typed: Boolean = false) {
         if (cleared) return
         wantedReading = null
-        content = computeContent()
+        content = computeContent(typed)
         publish()
         // 出してから読みを頼む（読みがすぐ終わる Dispatcher でも、表記だけの結果で読みの結果を上書きしないため）
         wantedReading?.let { (raw, searchQuery) -> startReading(raw, searchQuery) }
     }
 
-    private fun computeContent(): SearchContent {
+    private fun computeContent(typed: Boolean): SearchContent {
         if (showingAllApps) return allApps()
         val raw = query
         val searchQuery = SearchQuery.of(raw)
-        if (searchQuery.isEmpty) return suggestions().also(::recordShown)
+        if (searchQuery.isEmpty) return suggestions().also { recordShown(it, typed) }
         val refined = reading?.takeIf { it.first == raw }?.second
         val waiting = searchQuery.needsReading && refined == null
         val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hintEngine, refined ?: searchQuery, waiting)
-        recordShown(shown)
+        recordShown(shown, typed)
         if (waiting && sessionActive) wantedReading = raw to searchQuery
         return shown
     }
@@ -609,7 +615,10 @@ class SearchViewModel(
     }
 
     // 今の検索語と、上位の「見えていた」分を学習のセッションに送る。すべてのアプリの一覧は検索語の結果でないので送らない
-    private fun recordShown(shown: SearchContent) {
+    private fun recordShown(
+        shown: SearchContent,
+        typed: Boolean,
+    ) {
         if (!sessionActive || shown is SearchContent.AllApps) return
         val visible =
             (shown as? SearchContent.Results)
@@ -617,7 +626,7 @@ class SearchViewModel(
                 .orEmpty()
                 .take(learningConfig.visibleCount(rowCapacity))
                 .map { it.app }
-        tracker.queryShown(deps.clock(), query, visible)
+        if (typed) tracker.queryShown(deps.clock(), query, visible) else tracker.resultsShown(deps.clock(), query, visible)
     }
 
     private fun contentOf(
