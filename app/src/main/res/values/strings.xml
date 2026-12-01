@@ -77,10 +77,10 @@
     <string name="genre_news">News</string>
     <string name="genre_social">Social</string>
 
-    <!-- 学習した検索語とアプリ（ui.md の設定画面の「学習と起動の記録」） -->
+    <!-- 学習データの一覧（ui.md の設定画面の「学習と起動の記録」） -->
     <string name="menu_manage_learning">Learned searches</string>
     <string name="learned_title">Learned searches</string>
-    <string name="learned_intro">Searches this app learned from the apps you opened. Delete a pair that is wrong.</string>
+    <string name="learned_intro">Learned search-and-app pairs. You can also review and delete \"Don\'t show for this search\" entries here.</string>
     <string name="learned_empty">Nothing learned yet. When you open an app that didn\'t come up for your search (for example from All apps), it is learned here.</string>
     <string name="learned_query">“%1$s”</string>
     <plurals name="learned_count">
@@ -225,17 +225,17 @@
     </plurals>
     <string name="index_status_category_bug">Possible bug in Piu Search</string>
     <string name="index_status_category_transient">Temporarily unreadable</string>
-    <string name="index_status_category_deterministic">Used without this information</string>
+    <string name="index_status_category_deterministic">Can\'t update under current conditions</string>
     <string name="index_status_retry_next">Will retry on the next update</string>
     <string name="index_status_retried">Still unreadable after a retry</string>
     <string name="index_status_stage_entry">App information</string>
     <string name="index_status_stage_label">Names in other languages</string>
     <string name="index_status_stage_signer">Developer (signature)</string>
     <string name="index_status_stage_keys">Search terms</string>
-    <string name="index_status_effect_entry">Searching with the previous information if available. A newly installed app can be found by its display name.</string>
-    <string name="index_status_effect_label">Couldn\'t get names in other languages. Previous information is still used if available.</string>
-    <string name="index_status_effect_signer">Couldn\'t get developer info from the signature. Previous information is still used if available.</string>
-    <string name="index_status_effect_keys">Searching with the previous information if available. A newly installed app can be found by its display name.</string>
+    <string name="index_status_effect_entry">Previous information is still used if available. Newly installed apps can be found by display name (or package name).</string>
+    <string name="index_status_effect_label">Names in those languages weren\'t updated. Previous information is still used if available.</string>
+    <string name="index_status_effect_signer">Developer info from the signature wasn\'t updated. Previous information is still used if available.</string>
+    <string name="index_status_effect_keys">Previous information is still used if available. Newly installed apps can be found by display name, without readings or romaji.</string>
     <string name="index_status_issue_detail">%1$s. %2$s</string>
     <string name="index_status_issue_cause">Cause: %1$s · First missing: %2$s</string>
     <string name="index_status_report_show">View report text</string>

@@ -33,7 +33,7 @@
     <string name="onboarding_assistant">設定の「デジタル アシスタント アプリ」でこのアプリを選ぶと、端末によっては、画面の下の隅からのスワイプや電源ボタンの長押しで開けます。</string>
     <string name="onboarding_assistant_button">アシスタントの設定を開く</string>
     <string name="onboarding_tile">クイック設定にタイルを追加すると、どの画面からでも開けます。</string>
-    <string name="onboarding_tile_manual">どの画面からでも開くには、クイック設定を開き、編集アイコン（鉛筆）をタップして「アプリ検索」のタイルを追加します。</string>
+    <string name="onboarding_tile_manual">どの画面からでも開くには、クイック設定を開き、鉛筆の編集アイコンをタップしてタイル「アプリ検索」を追加します。</string>
     <string name="onboarding_tile_button">タイルを追加</string>
     <string name="onboarding_close">閉じる</string>
 
@@ -70,8 +70,8 @@
     <string name="genre_news">ニュース</string>
     <string name="genre_social">SNS</string>
 
-    <string name="menu_manage_learning">学習した検索語とアプリ</string>
-    <string name="learned_title">学習した検索語とアプリ</string>
+    <string name="menu_manage_learning">学習データの一覧</string>
+    <string name="learned_title">学習データの一覧</string>
     <string name="learned_intro">学習した検索語とアプリの組の一覧です。検索語ごとの非表示設定もここで確認・削除できます。</string>
     <string name="learned_empty">まだ学習データがありません。検索で見つからなかったアプリを「すべてのアプリ」などから開くと、その検索語でも見つかるように覚えます。</string>
     <string name="learned_query">「%1$s」</string>
@@ -87,7 +87,7 @@
     <string name="learned_export">書き出す</string>
     <string name="learned_import">読み込む</string>
     <string name="learned_clear">すべて消す</string>
-    <string name="learned_clear_title">学習データをすべて消しますか</string>
+    <string name="learned_clear_title">学習データを全消去しますか</string>
     <plurals name="learned_clear_message">
         <item quantity="other">検索語ごとの非表示設定も含め、%d 件の組を消します。元に戻せません。先に書き出しておけば、読み込んで戻せます。</item>
     </plurals>
@@ -111,8 +111,8 @@
     <string name="settings_search_bar_bottom">下（片手で届きやすい）</string>
     <string name="settings_search_bar_top">上</string>
     <string name="settings_reasons">検索結果</string>
-    <string name="settings_show_reasons">一致した項目を表示する</string>
-    <string name="settings_show_reasons_detail">表示名以外で一致したとき、アプリ名の下に「読み: …」「ジャンル: …」などを小さく表示します</string>
+    <string name="settings_show_reasons">一致項目を表示する</string>
+    <string name="settings_show_reasons_detail">表示名以外で一致すると、下に「読み: …」「ジャンル: …」などを小さく表示します</string>
     <string name="settings_work">仕事用プロファイルのアプリ</string>
     <string name="settings_work_note">仕事用プロファイルがある端末でのみ有効です</string>
     <string name="settings_work_switch">個人用と仕事用を切り替えて検索する</string>
@@ -127,7 +127,7 @@
     <string name="settings_version">バージョン</string>
     <string name="settings_source">ソースコード</string>
     <string name="settings_source_failed">リンクを開くアプリがありません</string>
-    <string name="settings_licenses_detail">このアプリと、含まれるオープンソースソフトウェアのライセンス</string>
+    <string name="settings_licenses_detail">このアプリと含まれるオープンソースのライセンス</string>
 
     <string name="licenses_title">ライセンス</string>
     <string name="licenses_intro">このアプリは Apache License 2.0 で配布するオープンソースソフトウェアです。ほかに、次のオープンソースソフトウェアを含みます。</string>
@@ -140,7 +140,7 @@
     <string name="licenses_notice">著作権表示など（NOTICE）</string>
     <string name="licenses_notice_intro">形態素解析器 Kuromoji と、その辞書 IPADIC（奈良先端科学技術大学院大学と ICOT）の著作権表示などを確認できます。</string>
     <string name="settings_clear_history">起動の記録を消す</string>
-    <string name="settings_clear_history_detail">「最近使ったアプリ」「よく使うアプリ」の表示と、検索結果の並べ替えに使う記録を消します</string>
+    <string name="settings_clear_history_detail">「最近使ったアプリ」「よく使うアプリ」と、検索結果の並べ替えに使う記録を消します</string>
     <string name="settings_clear_history_confirm">個人用と仕事用のアプリの起動回数と、最後に開いた時刻をすべて消します。学習データと設定は残ります。この操作は取り消せません。</string>
     <string name="settings_history_cleared">起動の記録を消しました</string>
     <string name="settings_history_clear_failed">起動の記録を消せませんでした。もう一度お試しください</string>
@@ -149,12 +149,12 @@
     <string name="learned_import_save_failed">読み込んだ学習データを保存できませんでした。もう一度お試しください</string>
     <string name="search_record_failed">学習データまたは起動の記録を保存できませんでした</string>
     <string name="search_record_load_failed">学習データまたは起動の記録を読み込めませんでした</string>
-    <string name="open_record_failed">前回アプリを開いたときの記録を保存できませんでした</string>
+    <string name="open_record_failed">前回アプリを選んだときの記録を保存できませんでした</string>
     <string name="records_rebuilt">保存した記録を読み込めなかったため、学習データと起動の記録を初期化しました</string>
     <string name="index_notice_sync">アプリの一覧を更新できませんでした。以前の一覧で検索しています</string>
-    <string name="index_notice_no_index">アプリの一覧を読み込めませんでした</string>
-    <string name="index_notice_personal">個人用のアプリの一覧を読み込めませんでした。以前の一覧で検索しています</string>
-    <string name="index_notice_work">仕事用のアプリの一覧を読み込めませんでした。以前の一覧で検索しています</string>
+    <string name="index_notice_no_index">アプリの一覧を取得できませんでした</string>
+    <string name="index_notice_personal">個人用アプリの一覧を取得できませんでした。以前の一覧で検索しています</string>
+    <string name="index_notice_work">仕事用アプリの一覧を取得できませんでした。以前の一覧で検索しています</string>
     <string name="index_notice_details">詳細</string>
 
     <string name="settings_index">検索用の索引</string>
@@ -208,16 +208,16 @@
     <string name="index_status_stage_label">別の言語の名前</string>
     <string name="index_status_stage_signer">署名証明書の情報</string>
     <string name="index_status_stage_keys">検索用データの作成</string>
-    <string name="index_status_effect_entry">以前の情報があれば引き続き使います。新しく入れたアプリは、表示名で検索できます</string>
-    <string name="index_status_effect_label">その言語の名前を取得できませんでした。以前の情報があれば引き続き検索に使います</string>
-    <string name="index_status_effect_signer">署名から提供元を取得できませんでした。以前の情報があれば引き続き検索に使います</string>
-    <string name="index_status_effect_keys">以前の情報があれば引き続き使います。新しく入れたアプリは、表示名で検索できます</string>
+    <string name="index_status_effect_entry">以前の情報があれば引き続き使います。新しく入れたアプリは、表示名（取得できなければパッケージ名）で検索できます</string>
+    <string name="index_status_effect_label">その言語の名前は更新されません。以前の情報があれば引き続き検索に使います</string>
+    <string name="index_status_effect_signer">署名からの提供元情報は更新されません。以前の情報があれば引き続き検索に使います</string>
+    <string name="index_status_effect_keys">以前の情報があれば引き続き使います。新しく入れたアプリは、読みやローマ字ではなく表示名で検索できます</string>
     <string name="index_status_issue_detail">%1$s。%2$s</string>
     <string name="index_status_issue_cause">理由: %1$s・最初に失敗した日: %2$s</string>
     <string name="index_status_report_show">診断情報を見る</string>
     <string name="index_status_report_hint">報告する前に、同じ不具合がすでに報告されていないか確認してください</string>
-    <string name="index_status_open_issues">GitHub の不具合・要望一覧を開く</string>
-    <string name="index_report_title">不具合報告用の診断情報</string>
+    <string name="index_status_open_issues">GitHub の報告一覧を開く</string>
+    <string name="index_report_title">報告用の診断情報</string>
     <string name="index_report_warning">アプリのパッケージ名と、端末の製造元・機種・Android のバージョンが含まれます。仕事用アプリのパッケージ名からは、勤め先が分かることがあります。Piu Search はこれを送信しません。貼り付ける前に確認し、公開したくない行は消してください</string>
     <string name="index_report_copy">コピー</string>
     <string name="index_report_close">閉じる</string>
