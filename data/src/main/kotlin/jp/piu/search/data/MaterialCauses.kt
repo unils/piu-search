@@ -12,7 +12,7 @@ import java.io.IOException
 import java.security.cert.CertificateException
 
 /**
- * 組の読み取りの段（architecture.md の「材料の欠け」）。区分の引き方（[MaterialCauses.categoryOf]）が段で変わるので、読み手の側にも持つ。
+ * 組の読み取りの段（architecture.md の「取得・生成エラーの記録」）。区分の引き方（[MaterialCauses.categoryOf]）が段で変わるので、読み手の側にも持つ。
  */
 internal enum class MaterialStage {
     /** 組全体の詳細（一覧の表示名・入口の変換・一覧との突き合わせ）。 */

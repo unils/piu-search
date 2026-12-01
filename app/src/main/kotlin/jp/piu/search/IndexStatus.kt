@@ -84,7 +84,7 @@ data class IndexIssue(
     }
 }
 
-/** このプロセスの最後の同期の結果（architecture.md の「知らせ」）。上から最初に当てはまるもの。 */
+/** このプロセスの最後の同期の結果（architecture.md の「画面への通知」）。上から最初に当てはまるもの。 */
 enum class LastSyncResult {
     /** 同期全体の失敗。何も更新できなかった。 */
     FAILED,

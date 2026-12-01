@@ -110,7 +110,7 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!--
-            クイック設定のタイル（ui.md の「呼び出し」）。BIND_QUICK_SETTINGS_TILE はこのアプリの権限ではなく、
+            クイック設定のタイル（ui.md の「すばやく開く方法」）。BIND_QUICK_SETTINGS_TILE はこのアプリの権限ではなく、
             結び付けられる相手を OS（SystemUI）に限る印。TileService はこれと QS_TILE の intent-filter を求める
         -->
         <service

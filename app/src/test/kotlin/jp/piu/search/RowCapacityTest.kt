@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// 学習の「見えていた」上位の件数に使う、画面に収まる行の数（learning.md の「言葉の定義」）。
+// 学習の「見えていた」上位の件数に使う、画面に収まる行の数（learning.md の「用語の定義」）。
 // 最小の行の高さで割ると、大きな文字で名前が折り返したときに多く見積もる（0.3.0 まで）。描いた行で数えることを確かめる
 // 文字の大きさを本物の描画で測るため、NATIVE の描画にする
 @RunWith(AndroidJUnit4::class)

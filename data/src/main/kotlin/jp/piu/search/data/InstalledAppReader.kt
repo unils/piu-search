@@ -7,7 +7,7 @@ import jp.piu.search.core.search.AppEntry
 import jp.piu.search.core.search.AppId
 
 /**
- * 組 1 つの詳細の読み取り結果（architecture.md の「材料の欠け」）。段ごとの結果と失敗、読む前後の鍵の観測を別々に持つ。
+ * 組 1 つの詳細の読み取り結果（architecture.md の「取得・生成エラーの記録」）。段ごとの結果と失敗、読む前後の鍵の観測を別々に持つ。
  * 成否の判断（一覧の鍵との比較による `CHANGED_DURING_READ` を含む）は同期の規則（`IndexRules`）が行う。
  *
  * @property key プロファイルとパッケージの組

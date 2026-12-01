@@ -54,7 +54,7 @@ internal interface DeviceApps {
 }
 
 /**
- * 本物の端末の [DeviceApps]。このアプリ自身は索引に入れない（ui.md の「このアプリ自身は結果に出さない」）。
+ * 本物の端末の [DeviceApps]。このアプリ自身は索引に入れない（ui.md の「このアプリ自身は検索結果に出さない」）。
  *
  * @param bootCountOverride 再起動の回数を差し替える。計器テストで、再起動の代わりに回数を変えるため
  */

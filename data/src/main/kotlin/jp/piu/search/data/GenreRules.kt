@@ -129,7 +129,7 @@ internal val APP_CATEGORY_GENRES: Map<Int, GenreId> =
         ApplicationInfo.CATEGORY_SOCIAL to Genres.SOCIAL,
     )
 
-/** ジャンルの id（matching.md の「ジャンルの id」。`GenreVocabulary.DEFAULT` の鍵と同じ文字列）。 */
+/** ジャンルの id（matching.md の「ジャンルの ID」。`GenreVocabulary.DEFAULT` の鍵と同じ文字列）。 */
 internal object Genres {
     val MAPS = GenreId("maps")
     val EMAIL = GenreId("email")

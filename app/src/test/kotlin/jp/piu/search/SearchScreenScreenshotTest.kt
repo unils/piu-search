@@ -183,7 +183,7 @@ class SearchScreenScreenshotTest {
         capture("all_apps_tablet_landscape", query = "ぴざ", allApps = true)
     }
 
-    // 索引の知らせ（ui.md の「索引の知らせ」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
+    // 索引の知らせ（ui.md の「索引に関する通知」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
     @Test
     fun indexNoticeSyncFailed() {
         capture("index_notice_sync", query = "ちず", indexNotice = IndexNotice.SYNC_FAILED)
@@ -373,7 +373,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun everyTouchTargetIsAtLeast48dp() {
-        // ui.md の「押せる部分は 48 dp 以上」。主な状態の、押せる部品をすべて確かめる（文字の大きさ 200% でも）
+        // ui.md の「タップ対象は 48 dp 以上」。主な状態の、押せる部品をすべて確かめる（文字の大きさ 200% でも）
         val states: List<() -> @Composable () -> Unit> =
             listOf(
                 { screen(query = "") },

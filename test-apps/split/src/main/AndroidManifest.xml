@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
      base と split の 2 つの APK からなるアプリ（split は :test-apps:split:feature）。欠けにならず、指紋に split の APK が入る
-     （architecture.md の「鍵の比べ方」）
+     （architecture.md の「変更検知用の値の比較」）
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
