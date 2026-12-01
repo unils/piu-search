@@ -298,7 +298,7 @@ class IndexActorInstrumentedTest {
 
         /**
          * system image ごとの、test-apps 以外の入口の欠けの件数（`段:理由` ごと）。同期を 2 回続けた後の値。
-         * image を上げたら測り直して直す（testing.md の「読み取りの失敗と材料の欠け」）。
+         * image を上げたら測り直して直す（testing.md の「索引の同期」）。
          */
         val KNOWN_ISSUES: Map<String, Map<String, Int>> =
             mapOf(

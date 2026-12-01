@@ -6,7 +6,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 
 /**
- * `learned` の行。検索語とアプリの組 1 つの学習（learning.md の「何を覚えるか」）。形は版 3 から変えていない。
+ * `learned` の行。検索語とアプリの組 1 つの学習（learning.md の「何を学習するか」）。形は版 3 から変えていない。
  *
  * アプリを識別子の 3 つの組で持ち、索引への外部キーを張らない（版 6 までは同じ DB に索引の表があり、索引を作り直しても学習が連鎖して消えないようにした）。
  */

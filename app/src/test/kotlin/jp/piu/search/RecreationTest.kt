@@ -99,7 +99,7 @@ class RecreationTest {
         TestHooks.drain(container)
         ActivityScenario.launch(SearchActivity::class.java).use {
             compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
-            compose.onNodeWithText("「おかね」で PayPay を出すようにしました", substring = true).assertExists()
+            compose.onNodeWithText("次から「おかね」で PayPay が見つかります", substring = true).assertExists()
             compose.onNodeWithText("取り消す").performClick()
             TestHooks.drain(container)
             assertEquals(null, learned(pair))
@@ -219,7 +219,7 @@ class RecreationTest {
                 shadowOf(Looper.getMainLooper()).idle()
                 container.backupOutcome.current.value != null
             }
-            compose.onNodeWithText("1 件を読み込み、今の学習と合わせました（読み込まなかった記録 0 件）").assertExists()
+            compose.onNodeWithText("1 件を読み込み、保存済みの学習データと合わせました（読み込まなかった記録 0 件）").assertExists()
         }
         // 出し終える前に画面を閉じたので、箱には残る（次に開いたときに出す）
         assertEquals(
@@ -258,7 +258,7 @@ class RecreationTest {
         const val NOW = 1_800_000_000_000L
         const val SETTLE_MILLIS = 1_000L
         const val TIMEOUT_MILLIS = 10_000L
-        const val NOTICE = "「でんしゃ」で 乗換案内 を出すようにしました"
+        const val NOTICE = "次から「でんしゃ」で 乗換案内 が見つかります"
         val DENSHA = LearnedPair(NormalizedText("でんしゃ"), AppId("jp.co.jorudan.nrkj", "jp.co.jorudan.nrkj.Main", 0))
         val PROFILES = BackupProfiles(own = 0, work = emptySet())
     }

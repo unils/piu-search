@@ -64,7 +64,7 @@ class LearnedListScreenTest {
     fun itemsInARowAreSeparatedByTheMiddleDotInJapanese() {
         compose.setContent { PiuTheme { LearnedListScreen(entries(), {}, {}, {}, {}) } }
         compose.onNodeWithText("勤怠管理・仕事用").assertExists()
-        compose.onNodeWithText("3 回・最後に使った日 2026/10/29・検索で出なかったので覚えた").assertExists()
+        compose.onNodeWithText("3 回・最後に使った日 2026/10/29・検索で見つからず学習").assertExists()
     }
 
     @Test
@@ -185,7 +185,16 @@ class LearnedListScreenTest {
     fun screenshotOfTheImportResult() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PiuTheme { LearnedListScreen(entries(), {}, {}, {}, {}, message = ScreenMessage(Any(), "学習の書き出しのファイルではないか、壊れています。学習は変えていません")) }
+            PiuTheme {
+                LearnedListScreen(
+                    entries(),
+                    {},
+                    {},
+                    {},
+                    {},
+                    message = ScreenMessage(Any(), "学習データのファイルではないか、壊れています。学習データは変えていません"),
+                )
+            }
         }
         compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
         compose.onRoot().captureRoboImage("src/test/screenshots/learned_import_failed.png")
@@ -193,7 +202,7 @@ class LearnedListScreenTest {
 
     @Test
     fun screenshotOfAnImportWithSkippedRecords() {
-        captureImportSummary(2, 3, "learned_import_skipped", "2 件を読み込み、今の学習と合わせました（読み込まなかった記録 3 件）")
+        captureImportSummary(2, 3, "learned_import_skipped", "2 件を読み込み、保存済みの学習データと合わせました（読み込まなかった記録 3 件）")
     }
 
     @Test

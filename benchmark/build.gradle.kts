@@ -3,7 +3,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // 起動の速さの計測（Macrobenchmark）と Baseline Profile の生成。手で回す（check に入れない）。
-// どちらもエミュレータの値に頼り、1 回に数分かかるため。手順は CONTRIBUTING.md の「起動の速さ」
+// どちらもエミュレータの値に頼り、1 回に数分かかるため。手順は docs/developer-guide.md の「起動時間の計測と Baseline Profile」
 //
 //   計測: ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest   （app の benchmarkRelease。R8 を通した版）
 //   生成: ./gradlew :app:generateBaselineProfile                      （app の nonMinifiedRelease。R8 を通さない版）

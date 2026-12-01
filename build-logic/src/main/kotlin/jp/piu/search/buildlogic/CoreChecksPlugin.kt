@@ -47,7 +47,7 @@ class CoreChecksPlugin : Plugin<Project> {
     }
 
     private companion object {
-        /** 網羅率の下限（%）。testing.md の「静的な検査」。 */
+        /** 網羅率の下限（%）。testing.md の「静的検査」。 */
         const val MIN_LINE_COVERAGE = 80
 
         /** 検査する構成。テストの依存は配布物に入らないので見ない。 */
