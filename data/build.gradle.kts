@@ -12,7 +12,12 @@ plugins {
 
 android {
     namespace = "jp.piu.search.data"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version =
+            release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+    }
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
