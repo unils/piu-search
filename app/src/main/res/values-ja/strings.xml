@@ -166,7 +166,7 @@
     <plurals name="index_status_issue_summary">
         <item quantity="other">取得・作成できなかった情報が %d 件あります</item>
     </plurals>
-    <string name="index_status_intro">検索用の索引の現在の状態です。不具合報告用の診断情報をコピーできます。</string>
+    <string name="index_status_intro">検索用の索引の現在の状態です。報告用の診断情報をコピーできます。</string>
     <string name="index_status_overview">概要</string>
     <string name="index_status_profiles">アプリの一覧</string>
     <string name="index_status_genres">ジャンルの判定</string>
