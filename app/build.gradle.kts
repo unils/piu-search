@@ -69,7 +69,12 @@ androidComponents {
 
 android {
     namespace = "jp.piu.search"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version =
+            release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+    }
 
     defaultConfig {
         // 配布の後は変えられない（decisions.md の 2026-10-29）
