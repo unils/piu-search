@@ -152,9 +152,9 @@ class AccessibilityNoticeTest {
         compose.setContent {
             PiuTheme { SearchScreen("", {}, SearchContent.Waiting, icons, {}, {}, autoFocus = false, openRecordFailed = failed) }
         }
-        compose.onNodeWithText("前回アプリを開いたときの記録を保存できませんでした").assertIsDisplayed()
+        compose.onNodeWithText("前回アプリを選んだときの記録を保存できませんでした").assertIsDisplayed()
         compose.runOnIdle { failed = false }
-        compose.onNodeWithText("前回アプリを開いたときの記録を保存できませんでした").assertDoesNotExist()
+        compose.onNodeWithText("前回アプリを選んだときの記録を保存できませんでした").assertDoesNotExist()
     }
 }
 

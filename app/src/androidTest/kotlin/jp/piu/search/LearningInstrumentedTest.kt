@@ -114,7 +114,7 @@ class LearningInstrumentedTest {
             compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput(QUERY)
             compose.waitUntilAtLeastOneExists(hasText(transit), DeviceShell.TIMEOUT_MILLIS)
 
-            // 入口: 行の長押しのメニューの「学習した検索語とアプリ」
+            // 入口: 行の長押しのメニューの「学習データの一覧」
             compose.onNode(hasText(transit) and hasClickAction()).performTouchInput { longClick() }
             compose.onNodeWithTag(rowActionTag(RowAction.MANAGE_LEARNING)).performClick()
             val delete = hasContentDescription(DeviceShell.label("「$QUERY」と $transit の組を消す", "Delete “$QUERY” for $transit"))
