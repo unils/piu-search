@@ -32,7 +32,7 @@ public enum class MatchStage {
 }
 
 /**
- * 結果が出た理由（ui.md の「出た理由」）。画面は、名前で一致しなかったときに「読み: のりかえ」「ジャンル: 地図」のように出す。
+ * 結果が出た理由（ui.md の「一致した項目」）。画面は、名前で一致しなかったときに「読み: のりかえ」「ジャンル: 地図」のように出す。
  *
  * @property stage 一致の段階
  * @property keyKind 当たったキーの種類。ジャンルの一致では [SearchKeyKind.GENRE]

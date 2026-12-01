@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
-// 検索画面の索引の知らせ（ui.md の「索引の知らせ」、architecture.md の「知らせ」）を出す・消す条件と、出す文の選び方
+// 検索画面の索引の知らせ（ui.md の「索引に関する通知」、architecture.md の「画面への通知」）を出す・消す条件と、出す文の選び方
 class IndexNoticeTest {
     private val failedSync = writer(syncFailure = "java.lang.IllegalStateException")
 

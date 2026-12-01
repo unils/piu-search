@@ -80,7 +80,7 @@ class IndexStatusActivity : ComponentActivity() {
     }
 
     private fun copy(text: String) {
-        // 送らない。クリップボードに入れるだけで、貼るかどうかは利用者が決める（PRIVACY.md の「報告用の文」）
+        // 送らない。クリップボードに入れるだけで、貼るかどうかは利用者が決める（PRIVACY.md の「不具合報告用の診断情報」）
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.index_report_title), text))
         // Android 13 以上は OS がコピーしたことを画面に出すので、二重に知らせない
         // （https://developer.android.com/develop/ui/views/touch-and-input/copy-paste の「Avoid duplicate notifications」。2026-11-15 確認）

@@ -143,7 +143,7 @@ class LearningPolicyTest {
 
     @Test
     fun `前の試行の代表に戻る途中は同じ試行で、続きでなくなったら次の試行`() {
-        // 「やふー」→「やふ」→「y」: 「やふ」は同じ試行、「y」から次の試行（learning.md の「言葉の定義」）
+        // 「やふー」→「やふ」→「y」: 「やふ」は同じ試行、「y」から次の試行（learning.md の「用語の定義」）
         val decision =
             policy.decide(
                 listOf(

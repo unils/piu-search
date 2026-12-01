@@ -8,7 +8,7 @@ import jp.piu.search.core.text.RomajiMode
 import jp.piu.search.core.text.containsLatin
 
 /**
- * 学習した組 1 つの記録（learning.md の「何を覚えるか」）。
+ * 学習した組 1 つの記録（learning.md の「何を学習するか」）。
  *
  * 選択と救済を別の行にせず、組ごとに 1 行にまとめる。同じ組が選択にも救済にもなる（「てんき」の例）ので、
  * 救済になったことがあるかを [rescued] で持つ。

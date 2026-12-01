@@ -7,7 +7,7 @@ import jp.piu.search.core.state.ListingStatus
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
 /**
- * 検索画面の索引の知らせ（ui.md の「索引の知らせ」）。アプリが検索に出ないか、古いままになる失敗だけ。
+ * 検索画面の索引の知らせ（ui.md の「索引に関する通知」）。アプリが検索に出ないか、古いままになる失敗だけ。
  *
  * @property text 1 行の文
  */

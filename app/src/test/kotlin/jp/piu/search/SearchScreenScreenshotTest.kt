@@ -183,7 +183,7 @@ class SearchScreenScreenshotTest {
         capture("all_apps_tablet_landscape", query = "ぴざ", allApps = true)
     }
 
-    // 索引の知らせ（ui.md の「索引の知らせ」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
+    // 索引の知らせ（ui.md の「索引に関する通知」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
     @Test
     fun indexNoticeSyncFailed() {
         capture("index_notice_sync", query = "ちず", indexNotice = IndexNotice.SYNC_FAILED)
@@ -267,7 +267,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun noMatchWithWorkMatches() {
-        // 個人用に一致がなく、仕事用にある。切り替えと「仕事用に N 件」
+        // 個人用に一致がなく、仕事用にある。切り替えと「仕事用アプリに N 件」
         capture("profile_work_matches", query = "きんたい", index = profileIndex, work = WORK)
     }
 
@@ -318,7 +318,7 @@ class SearchScreenScreenshotTest {
     @Test
     @OptIn(ExperimentalRoborazziApi::class)
     fun learnedRowMenu() {
-        // 学習で出た行の長押し: アプリ情報・この語では出さない・この語での学習を消す
+        // 学習で出た行の長押し: アプリ情報・この検索語では表示しない・この学習データを消す
         render(query = "でんしゃ", menu = true, learning = LEARNING)
         compose
             .onNode(hasText("乗換案内") and hasClickAction())
@@ -361,7 +361,7 @@ class SearchScreenScreenshotTest {
         val width = with(compose.density) { index.touchBoundsInRoot.width.toDp() }
         assertTrue("索引の幅: $width", width >= MIN_TOUCH)
         // 1 字ずつを TalkBack の項目にしない（48 dp に届かないため）。見出しへ飛ぶ操作を索引にまとめる
-        assertEquals("頭文字の索引", index.config[SemanticsProperties.ContentDescription].single())
+        assertEquals("頭文字で移動", index.config[SemanticsProperties.ContentDescription].single())
         val actions = index.config[SemanticsActions.CustomActions].map { it.label }
         assertEquals(listOf("「G」へ移動", "「L」へ移動", "「Y」へ移動", "「か」へ移動", "「た」へ移動", "「な」へ移動"), actions)
         assertEquals(0, compose.onAllNodes(hasAnyAncestor(hasTestTag(SECTION_INDEX_TAG))).fetchSemanticsNodes().size)
@@ -373,7 +373,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun everyTouchTargetIsAtLeast48dp() {
-        // ui.md の「押せる部分は 48 dp 以上」。主な状態の、押せる部品をすべて確かめる（文字の大きさ 200% でも）
+        // ui.md の「タップ対象は 48 dp 以上」。主な状態の、押せる部品をすべて確かめる（文字の大きさ 200% でも）
         val states: List<() -> @Composable () -> Unit> =
             listOf(
                 { screen(query = "") },

@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // 学習を本物の Android で通す（M4-02 の完了の条件）。「おかね」→ 一致なし →「すべてのアプリ」→ テスト用のアプリ（PayPay の代わり）を開く →
-// 次に「おかね」でそのアプリが出る。知らせで取り消すと出ない。「この語では出さない」で出なくなる。
+// 次に「おかね」でそのアプリが出る。知らせで取り消すと出ない。「この検索語では表示しない」で出なくなる。
 // 学習の一覧（M4-03）から消すと出なくなる
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -39,7 +39,7 @@ class LearningInstrumentedTest {
     private val device = DeviceShell()
     private val records = TestRecords()
     private val transit = DeviceShell.label("乗換案内テスト", "Transit Test")
-    private val learnedReason = DeviceShell.label("学習: $QUERY", "Learned: $QUERY")
+    private val learnedReason = DeviceShell.label("学習した語: $QUERY", "Learned: $QUERY")
 
     @Before
     @After
@@ -114,7 +114,7 @@ class LearningInstrumentedTest {
             compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput(QUERY)
             compose.waitUntilAtLeastOneExists(hasText(transit), DeviceShell.TIMEOUT_MILLIS)
 
-            // 入口: 行の長押しのメニューの「学習の一覧」
+            // 入口: 行の長押しのメニューの「学習データの一覧」
             compose.onNode(hasText(transit) and hasClickAction()).performTouchInput { longClick() }
             compose.onNodeWithTag(rowActionTag(RowAction.MANAGE_LEARNING)).performClick()
             val delete = hasContentDescription(DeviceShell.label("「$QUERY」と $transit の組を消す", "Delete “$QUERY” for $transit"))

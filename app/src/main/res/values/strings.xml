@@ -10,7 +10,7 @@
     <string name="suggestions_none">Search apps by name, reading, or genre</string>
     <string name="all_apps">All apps</string>
     <string name="all_apps_empty">No apps</string>
-    <!-- 頭文字の索引の TalkBack での名前と、見出しへ飛ぶ操作の名前 -->
+    <!-- 頭文字で移動の TalkBack での名前と、見出しへ飛ぶ操作の名前 -->
     <string name="section_index">Index</string>
     <string name="section_jump">Jump to %1$s</string>
     <string name="profile_personal">Personal</string>
@@ -26,10 +26,10 @@
     <string name="row_menu">Show options</string>
     <string name="menu_app_info">App info</string>
     <string name="menu_suppress">Don\'t show for this search</string>
-    <string name="menu_forget_learning">Forget what was learned for this search</string>
+    <string name="menu_forget_learning">Delete this learned entry</string>
     <string name="app_info_failed">Couldn\'t open app info for %1$s</string>
 
-    <!-- 呼び出しの入口（ui.md の「呼び出し」） -->
+    <!-- すばやく開く方法（ui.md の「すばやく開く方法」） -->
     <string name="tile_label">App search</string>
     <string name="tile_already_added">The tile is already in Quick Settings</string>
     <string name="settings_open_failed">Couldn\'t open Settings</string>
@@ -41,7 +41,7 @@
     <string name="onboarding_tile_button">Add tile</string>
     <string name="onboarding_close">Close</string>
 
-    <!-- 出た理由（ui.md）。名前で一致しなかったときだけ、結果の名前の下に出す -->
+    <!-- 一致した項目（ui.md）。表示名で一致しなかったときだけ、結果の名前の下に出す -->
     <string name="reason_genre">Genre: %1$s</string>
     <string name="reason_reading">Reading: %1$s</string>
     <string name="reason_romaji">Romaji: %1$s</string>
@@ -50,7 +50,7 @@
     <string name="reason_publisher">Developer: %1$s</string>
     <string name="reason_learned">Learned: %1$s</string>
 
-    <!-- 救済の知らせ（ui.md の「すべてのアプリ」）。%1$s は学習した検索語、%2$s はアプリの名前 -->
+    <!-- 検索で見つからなかったアプリの自動学習（R2）の通知（ui.md の「すべてのアプリ」）。%1$s は学習した検索語、%2$s はアプリの名前 -->
     <string name="rescue_learned">%2$s will now show up for \"%1$s\"</string>
     <string name="rescue_undo">Undo</string>
 
@@ -77,10 +77,10 @@
     <string name="genre_news">News</string>
     <string name="genre_social">Social</string>
 
-    <!-- 学習の一覧（ui.md の設定画面の「学習」。M5 で設定画面に組み込む） -->
+    <!-- 学習データの一覧（ui.md の設定画面の「学習と起動の記録」） -->
     <string name="menu_manage_learning">Learned searches</string>
     <string name="learned_title">Learned searches</string>
-    <string name="learned_intro">Searches this app learned from the apps you opened. Delete a pair that is wrong.</string>
+    <string name="learned_intro">Learned search-and-app pairs. You can also review and delete entries marked \"Not shown for this search\" here.</string>
     <string name="learned_empty">Nothing learned yet. When you open an app that didn\'t come up for your search (for example from All apps), it is learned here.</string>
     <string name="learned_query">“%1$s”</string>
     <plurals name="learned_count">
@@ -99,8 +99,8 @@
     <string name="learned_clear">Delete all</string>
     <string name="learned_clear_title">Delete everything learned?</string>
     <plurals name="learned_clear_message">
-        <item quantity="one">This deletes %d learned pair, including searches marked \"Don\'t show\". It can\'t be undone. To keep a copy, export first; importing it brings it back.</item>
-        <item quantity="other">This deletes %d learned pairs, including searches marked \"Don\'t show\". It can\'t be undone. To keep a copy, export first; importing it brings them back.</item>
+        <item quantity="one">This deletes %d learned pair, including entries marked \"Not shown for this search\". It can\'t be undone. To keep a copy, export first; importing it brings it back.</item>
+        <item quantity="other">This deletes %d learned pairs, including entries marked \"Not shown for this search\". It can\'t be undone. To keep a copy, export first; importing it brings them back.</item>
     </plurals>
     <string name="learned_clear_confirm">Delete</string>
     <string name="learned_clear_cancel">Cancel</string>
@@ -132,7 +132,7 @@
     <string name="settings_work_switch">Switch between Personal and Work</string>
     <string name="settings_work_mixed">Search together with personal apps</string>
     <string name="settings_work_hidden">Don\'t show</string>
-    <string name="settings_learning">Learning</string>
+    <string name="settings_learning">Learning and launch history</string>
     <string name="settings_learning_detail">Review, delete, export, and import what was learned</string>
     <string name="settings_entry">Ways to open search</string>
     <string name="settings_onboarding_again_detail">The guide from the first launch can be shown again on the search screen.</string>
@@ -168,7 +168,7 @@
     <string name="search_record_load_failed">Could not load learning or launch history.</string>
     <string name="open_record_failed">Could not save your last choice</string>
     <string name="records_rebuilt">Your learning and launch records couldn\'t be read, so they were started over</string>
-    <!-- 検索画面の索引の知らせ（ui.md の「索引の知らせ」）。行の末尾に「詳細」を付け、押すと「索引の状態」を開く -->
+    <!-- 検索画面の索引エラーの通知（ui.md の「索引に関する通知」）。行の末尾に「詳細」を付け、押すと「索引の状態」を開く -->
     <string name="index_notice_sync">Couldn\'t update the app list. Searching the previous one.</string>
     <string name="index_notice_no_index">Couldn\'t read the app list.</string>
     <string name="index_notice_personal">Couldn\'t read your personal apps. Searching the previous list.</string>
@@ -225,17 +225,17 @@
     </plurals>
     <string name="index_status_category_bug">Possible bug in Piu Search</string>
     <string name="index_status_category_transient">Temporarily unreadable</string>
-    <string name="index_status_category_deterministic">Used without this information</string>
+    <string name="index_status_category_deterministic">Can\'t update under current conditions</string>
     <string name="index_status_retry_next">Will retry on the next update</string>
     <string name="index_status_retried">Still unreadable after a retry</string>
     <string name="index_status_stage_entry">App information</string>
     <string name="index_status_stage_label">Names in other languages</string>
     <string name="index_status_stage_signer">Developer (signature)</string>
     <string name="index_status_stage_keys">Search terms</string>
-    <string name="index_status_effect_entry">Searching with the previous information. A newly installed app shows up only by its name.</string>
-    <string name="index_status_effect_label">It doesn\'t show up by names in those languages.</string>
-    <string name="index_status_effect_signer">It doesn\'t show up by the developer\'s name.</string>
-    <string name="index_status_effect_keys">Searching with the previous information. A newly installed app shows up only by its exact name.</string>
+    <string name="index_status_effect_entry">Previous information is still used if available. Newly installed apps can be found by display name (or package name).</string>
+    <string name="index_status_effect_label">Names in those languages weren\'t updated. Previous information is still used if available.</string>
+    <string name="index_status_effect_signer">Developer info from the signature wasn\'t updated. Previous information is still used if available.</string>
+    <string name="index_status_effect_keys">Previous information is still used if available. Newly installed apps can be found by display name, without readings or romaji.</string>
     <string name="index_status_issue_detail">%1$s. %2$s</string>
     <string name="index_status_issue_cause">Cause: %1$s · First missing: %2$s</string>
     <string name="index_status_report_show">View report text</string>

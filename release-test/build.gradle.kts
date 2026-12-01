@@ -2,7 +2,7 @@
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// R8 を通した版（app の benchmarkRelease）を端末に入れ、アプリの外から試す計器テスト（testing.md の「release の APK の確認」）。
+// R8 を通した版（app の benchmarkRelease）を端末に入れ、アプリの外から試す計器テスト（testing.md の「release APK の確認」）。
 // テストのコードは R8 にかからず、アプリのクラスにも触れない（UiAutomator と shell で操作する）。
 // 名前を残すべきクラスを R8 が変えたときに、debug の計器テストでは見えない誤りとして落ちる
 plugins {

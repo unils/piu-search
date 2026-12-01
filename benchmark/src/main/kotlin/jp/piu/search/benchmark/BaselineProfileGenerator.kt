@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
  *
  * 結果が出るのを待つので、テスト用のアプリ（test-apps/）が要る（生成の前に入る）。
  * `./gradlew :app:generateBaselineProfile` で回す。結果は app の `src/release/generated/baselineProfiles/` に入り、
- * リポジトリに入れる（CONTRIBUTING.md の「起動の速さ」）。
+ * リポジトリに入れる（docs/developer-guide.md の「起動時間の計測と Baseline Profile」）。
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
