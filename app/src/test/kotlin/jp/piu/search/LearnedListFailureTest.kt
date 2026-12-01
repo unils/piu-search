@@ -107,7 +107,7 @@ class LearnedListFailureTest {
                 shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
             }
             settle()
-            compose.onNodeWithText("読み込んだ学習を保存できませんでした。もう一度お試しください").assertExists()
+            compose.onNodeWithText("読み込んだ学習データを保存できませんでした。もう一度お試しください").assertExists()
             assertEquals(before, learned())
         }
     }

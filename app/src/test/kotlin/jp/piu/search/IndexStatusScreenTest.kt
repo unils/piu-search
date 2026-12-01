@@ -65,10 +65,10 @@ class IndexStatusScreenTest {
                     snapshot(MIXED_APPS, listOf(issue("com.example.maps", Stage.LABEL, NOT_FOUND)), personal),
                     writer(),
                     PERSONAL,
-                ) to "最後の更新: 更新できました（一部の情報を読めていません）",
+                ) to "最後の更新: 更新しました（一部の情報を取得・作成できませんでした）",
                 IndexStatus.of(snapshot(MIXED_APPS, listings = mapOf(PERSONAL to COMPLETE, WORK to UNAVAILABLE)), writer(), PERSONAL) to
-                    "最後の更新: 更新できました",
-                IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(), PERSONAL) to "最後の更新: 更新できました",
+                    "最後の更新: 更新しました",
+                IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(), PERSONAL) to "最後の更新: 更新しました",
                 IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(synced = false), PERSONAL) to "最後の更新: まだ更新していません",
             )
         var status by mutableStateOf(IndexStatus())
@@ -88,8 +88,8 @@ class IndexStatusScreenTest {
         val failed = writer(lastSavedAt = 1L, unsaved = true, saveFailure = "android.database.sqlite.SQLiteFullException")
         compose.runOnIdle { status = IndexStatus.of(snapshot(MIXED_APPS, listings = personal), failed, PERSONAL) }
         compose.onNodeWithText(text).assertExists()
-        // 同期は終わっているので「更新できました」のままだが、保存できていないことを並べて出す
-        compose.onNodeWithText("最後の更新: 更新できました").assertExists()
+        // 同期は終わっているので「更新しました」のままだが、保存できていないことを並べて出す
+        compose.onNodeWithText("最後の更新: 更新しました").assertExists()
         compose.runOnIdle {
             status =
                 IndexStatus.of(snapshot(MIXED_APPS, listings = personal), writer(lastSavedAt = 1L, unsaved = true), PERSONAL)
@@ -110,9 +110,9 @@ class IndexStatusScreenTest {
         )
         compose.onNodeWithText("個人用: 4 個のアプリ").assertExists()
         compose.onNodeWithText("仕事用: 1 個のアプリ").assertExists()
-        compose.onNodeWithText("個人用: 読めました").assertExists()
+        compose.onNodeWithText("個人用: 取得済み").assertExists()
         compose.onNodeWithText("仕事用: 一時停止中").assertExists()
-        compose.onNodeWithText("判定できませんでした（前のジャンルで検索しています）").assertExists()
+        compose.onNodeWithText("判定できませんでした（以前のジャンル情報で検索しています）").assertExists()
         compose.onNodeWithText("うちアーカイブ済み: なし").assertExists()
         compose.onNodeWithText("最後に更新した時刻: 2026/11/15 10:23").assertExists()
     }
@@ -124,9 +124,9 @@ class IndexStatusScreenTest {
             savedAt = null,
         )
         compose.onNodeWithText("Piu Search の不具合の疑い: なし").assertExists()
-        compose.onNodeWithText("一時的に読めないもの: なし").assertExists()
-        compose.onNodeWithText("読めないまま使っているもの: なし").assertExists()
-        compose.onNodeWithText("判定できました").assertExists()
+        compose.onNodeWithText("一時的に更新できなかった情報: なし").assertExists()
+        compose.onNodeWithText("同じ条件では更新できない情報: なし").assertExists()
+        compose.onNodeWithText("判定済み").assertExists()
         // アーカイブ済みは件数だけ
         compose.onNodeWithText("うちアーカイブ済み 2 個").assertExists()
         compose.onNodeWithText("最後に更新した時刻: まだ更新していません").assertExists()
@@ -137,8 +137,8 @@ class IndexStatusScreenTest {
     fun issueRowsAreOrderedAndWordedFromTheCauseAndRetryMark() {
         show(IndexStatus.of(snapshot(MIXED_APPS, MIXED_ISSUES, mapOf(PERSONAL to COMPLETE)), writer(lastSavedAt = 1L), PERSONAL))
         compose.onNodeWithText("Piu Search の不具合の疑い: 1 件").assertExists()
-        compose.onNodeWithText("一時的に読めないもの: 2 件（うち次の更新で読み直す 1 件）").assertExists()
-        compose.onNodeWithText("読めないまま使っているもの: 1 件").assertExists()
+        compose.onNodeWithText("一時的に更新できなかった情報: 2 件（うち次の更新で再試行する 1 件）").assertExists()
+        compose.onNodeWithText("同じ条件では更新できない情報: 1 件").assertExists()
         val rows = compose.onAllNodesWithTag(INDEX_ISSUE_ROW_TAG)
         rows.assertCountEquals(4)
         // 1 行は 1 つの項目として、名前・パッケージ名・中身・理由の順に読まれる
@@ -146,14 +146,14 @@ class IndexStatusScreenTest {
             listOf(
                 "仕事の予定・仕事用",
                 "com.example.work",
-                "検索の語の作成・Piu Search の不具合の疑い。前の情報で検索しています。新しく入れたアプリなら、名前の文字どおりでだけ出ます",
-                "理由: java.lang.IllegalArgumentException・初めて読めなかった日: 2026-11-14",
+                "検索用データの作成・Piu Search の不具合の疑い。以前の情報があれば引き続き使います。新しく入れたアプリは、表示名で検索できます",
+                "理由: java.lang.IllegalArgumentException・最初に失敗した日: 2026-11-14",
             ),
             texts(rows[0]),
         )
-        assertEquals("提供元（署名）・一時的に読めないもの・次の更新で読み直します。提供元の名前では出ません", texts(rows[1])[2])
-        assertEquals("アプリの情報・一時的に読めないもの・読み直しても読めませんでした。前の情報で検索しています。新しく入れたアプリなら、名前でだけ出ます", texts(rows[2])[2])
-        assertEquals("別の言語の名前・読めないまま使っているもの。その言語の名前では出ません", texts(rows[3])[2])
+        assertEquals("署名証明書の情報・一時的に更新できなかった情報・次の更新で再試行します。署名から提供元を取得できませんでした。以前の情報があれば引き続き検索に使います", texts(rows[1])[2])
+        assertEquals("アプリの情報・一時的に更新できなかった情報・再試行しても更新できませんでした。以前の情報があれば引き続き使います。新しく入れたアプリは、表示名で検索できます", texts(rows[2])[2])
+        assertEquals("別の言語の名前・同じ条件では更新できない情報。その言語の名前を取得できませんでした。以前の情報があれば引き続き検索に使います", texts(rows[3])[2])
         assertEquals("地図", texts(rows[3])[0])
     }
 
@@ -177,8 +177,8 @@ class IndexStatusScreenTest {
         }
         compose
             .onNodeWithText(
-                "アプリのパッケージ名と、端末の製造元・機種・OS の版が入ります。仕事用のアプリのパッケージ名からは、勤め先が分かることがあります。" +
-                    "Piu Search はこれを送信しません。貼る前に確かめ、出したくない行は消してください",
+                "アプリのパッケージ名と、端末の製造元・機種・Android のバージョンが含まれます。仕事用アプリのパッケージ名からは、勤め先が分かることがあります。" +
+                    "Piu Search はこれを送信しません。貼り付ける前に確認し、公開したくない行は消してください",
             ).assertExists()
         assertEquals(listOf(report), texts(compose.onNodeWithTag(INDEX_REPORT_TEXT_TAG)))
         compose.onNodeWithTag(INDEX_REPORT_COPY_TAG).performClick()
@@ -203,7 +203,7 @@ class IndexStatusScreenTest {
         }
         compose.onNodeWithTag(INDEX_STATUS_REPORT_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(INDEX_STATUS_ISSUES_TAG).performScrollTo().performClick()
-        compose.onNodeWithText("報告する前に、同じ報告がないか確かめてください").assertExists()
+        compose.onNodeWithText("報告する前に、同じ不具合がすでに報告されていないか確認してください").assertExists()
         compose.runOnIdle {
             assertEquals(1, shown)
             assertEquals(1, issues)

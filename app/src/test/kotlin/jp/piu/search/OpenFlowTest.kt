@@ -71,7 +71,7 @@ class OpenFlowTest {
             }
             TestHooks.drain(container)
             assertEquals(1, launches)
-            assertTrue(ShadowToast.getTextOfLatestToast().contains("「おかね」で アプリ を出すようにしました"))
+            assertTrue(ShadowToast.getTextOfLatestToast().contains("次から「おかね」で アプリ が見つかります"))
             assertTrue(scenario.get().isFinishing)
             assertFalse(container.openRecordFailed.value)
         }

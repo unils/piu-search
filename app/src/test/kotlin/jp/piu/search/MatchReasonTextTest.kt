@@ -30,10 +30,10 @@ class MatchReasonTextTest {
         assertNull(describe(SearchKeyKind.NAME, "乗換案内"))
         assertEquals("読み: のりかえあんない", describe(SearchKeyKind.READING, "のりかえあんない"))
         assertEquals("ローマ字: norikaeannai", describe(SearchKeyKind.ROMAJI, "norikaeannai"))
-        assertEquals("別名: maps", describe(SearchKeyKind.LOCALIZED_NAME, "maps"))
+        assertEquals("別の言語の名前: maps", describe(SearchKeyKind.LOCALIZED_NAME, "maps"))
         assertEquals("パッケージ名: jorudan", describe(SearchKeyKind.PACKAGE_NAME, "jorudan"))
         assertEquals("提供元: rakuten", describe(SearchKeyKind.PUBLISHER, "rakuten"))
-        assertEquals("学習: おかね", describe(SearchKeyKind.LEARNED, "おかね"))
+        assertEquals("学習した語: おかね", describe(SearchKeyKind.LEARNED, "おかね"))
         assertEquals("ジャンル: 地図", describe(SearchKeyKind.GENRE, "ちず", GenreId("maps")))
         // 名前のないジャンルは、当たった語を出す
         assertEquals("ジャンル: ふね", describe(SearchKeyKind.GENRE, "ふね", GenreId("ships")))
