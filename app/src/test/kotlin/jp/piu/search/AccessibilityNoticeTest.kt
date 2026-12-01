@@ -66,10 +66,10 @@ class AccessibilityNoticeTest {
             }
         }
         compose.mainClock.advanceTimeBy(NOTICE_MILLIS + 1_000)
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertIsDisplayed()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(20_000L)
         compose.waitForIdle()
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertDoesNotExist()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertDoesNotExist()
     }
 
     @Test
@@ -100,10 +100,10 @@ class AccessibilityNoticeTest {
         }
         // 基準は 6 秒のまま。推奨が 20 秒なので、6 秒を過ぎても残る
         compose.mainClock.advanceTimeBy(NOTICE_MILLIS + 1_000)
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertIsDisplayed()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(LongTimeoutAccessibilityShadow.RECOMMENDED_MILLIS)
         compose.waitForIdle()
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertDoesNotExist()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertDoesNotExist()
     }
 
     @Test
@@ -125,12 +125,12 @@ class AccessibilityNoticeTest {
                 )
             }
         }
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertIsDisplayed()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertIsDisplayed()
         compose.runOnIdle { query = "あ" }
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("「おかね」で バンク を出すようにしました").assertDoesNotExist()
-        compose.onNodeWithText("「おかね」で ペイ を出すようにしました").assertDoesNotExist()
+        compose.onNodeWithText("次から「おかね」で バンク が見つかります").assertDoesNotExist()
+        compose.onNodeWithText("次から「おかね」で ペイ が見つかります").assertDoesNotExist()
         compose.runOnIdle { assertEquals(emptyList<RescueNotice>(), notices) }
     }
 
@@ -152,9 +152,9 @@ class AccessibilityNoticeTest {
         compose.setContent {
             PiuTheme { SearchScreen("", {}, SearchContent.Waiting, icons, {}, {}, autoFocus = false, openRecordFailed = failed) }
         }
-        compose.onNodeWithText("前に選んだ記録を保存できなかった").assertIsDisplayed()
+        compose.onNodeWithText("前回アプリを開いたときの記録を保存できませんでした").assertIsDisplayed()
         compose.runOnIdle { failed = false }
-        compose.onNodeWithText("前に選んだ記録を保存できなかった").assertDoesNotExist()
+        compose.onNodeWithText("前回アプリを開いたときの記録を保存できませんでした").assertDoesNotExist()
     }
 }
 
