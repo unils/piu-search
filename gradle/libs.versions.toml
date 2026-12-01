@@ -18,14 +18,17 @@ jvmTarget = "17"
 
 # Android
 minSdk = "28"
+# compileSdk の大きい版と小さい版（minor API level）。37.1 は Compose 1.13（BOM 2026.11.01）が求める最小。
+# 小さい版は API を足すだけで、targetSdk に結び付いた振る舞いの変化を持たない。targetSdk は小さい版を書けない
 compileSdk = "37"
+compileSdkMinor = "1"
 targetSdk = "37"
 
 androidx-activity = "1.13.0"
 androidx-core = "1.19.1"
 # activity・Compose が既に使う版にそろえ、ViewModel を直接参照する
 androidx-lifecycle = "2.10.0"
-compose-bom = "2026.09.00"
+compose-bom = "2026.11.01"
 # 2.8.5（2026-09-09）が 2.x の最新。3.0（androidx.room3）は KMP 向けで、すべての操作が coroutine になる。
 # 索引は裏のスレッドでまとめて読み書きするだけなので 2.x を使う（2026-10-28 に Google Maven と公式の更新履歴で確かめた）
 room = "2.8.5"

@@ -46,7 +46,9 @@ class TestAppPlugin : Plugin<Project> {
 
         project.extensions.configure(ApplicationExtension::class.java) {
             namespace = packageName
-            compileSdk = version("compileSdk")
+            compileSdk {
+                version = release(version("compileSdk")) { minorApiLevel = version("compileSdkMinor") }
+            }
             defaultConfig {
                 applicationId = packageName
                 minSdk = version("minSdk")

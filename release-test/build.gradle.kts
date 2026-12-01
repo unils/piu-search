@@ -12,7 +12,12 @@ plugins {
 
 android {
     namespace = "jp.piu.search.releasetest"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version =
+            release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+    }
     targetProjectPath = ":app"
 
     defaultConfig {

@@ -56,8 +56,10 @@ SDK の部品は `android sdk`（Android SDK Command-line Tools に含まれる 
 
    ```bash
    ~/Android/Sdk/cmdline-tools/latest/bin/android --sdk="$HOME/Android/Sdk" sdk install \
-       platform-tools platforms/android-37.0 build-tools/36.0.0
+       platform-tools platforms/android-37.1 build-tools/36.0.0
    ```
+
+   コンパイルに使う Android の版（compileSdk）は 37.1 である。37.1 は Android 17 の小さい版（minor API level。API を足すだけで、targetSdk に結び付いた振る舞いの変化を持たない版）で、Compose 1.13 が求める。版は `gradle/libs.versions.toml` の `compileSdk` と `compileSdkMinor` にあり、全モジュールが同じ値を使う。targetSdk は 37 のままである（小さい版は targetSdk に書けない）。platform が入っていなければ、AGP が組み立ての時に自動で取得する（ライセンスへの同意が `~/Android/Sdk/licenses/` に記録済みの場合）。
 
    **`android sdk install` は、部品のライセンスへの同意を尋ねずに自動で記録する**（`~/Android/Sdk/licenses/` に書き込む。2026-10-27 に CLI 1.1.16717390 で確認）。実行する前に、Android SDK のライセンス（<https://developer.android.com/studio/terms>）を読んでおく。
 
@@ -69,6 +71,8 @@ SDK の部品は `android sdk`（Android SDK Command-line Tools に含まれる 
    ~/Android/Sdk/cmdline-tools/latest/bin/avdmanager create avd -n api37 \
        -k "system-images;android-37.0;default;x86_64" -d pixel_8
    ```
+
+   エミュレータの像は 37.0 を使う。37.1 の像は Google の API を含む 16 KB ページのものしか配られておらず、素の像（`default`）がない（2026-12-01 に `sdk list` で確認）。
 
 入れた部品は `android --sdk="$HOME/Android/Sdk" sdk list` で確かめられる。
 
