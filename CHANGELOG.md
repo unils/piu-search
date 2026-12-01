@@ -8,6 +8,19 @@ F-Droid に出す版ごとの短い説明は、別に `fastlane/metadata/android
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+### Added
+
+- このアプリを更新したときに、利用者が開く前に裏で索引の同期を始める。索引の作り直しが要る版でも、開いたときにはたいてい済んでいる。新しく入れたときと、強制停止の後に更新したときは OS からの知らせが届かないので、従来どおり開いたときに同期する
+- 「索引の状態」に、索引を保存できなかったことを出す。不具合の報告に使う文に保存の状態の行（`save:`）を足した
+
+### Fixed
+
+- 検索語を打ってから 60 秒を過ぎた後に、索引の更新などで結果が出し直されると、その語が救済として学習されることがあった。打たずに結果を出し直したときは、入力の時刻を進めない
+- 文字を大きくして名前が折り返すと、画面に見えていなかったアプリを見えていたとみなし、救済の学習を逃すことがあった。画面に収まる件数を、描いた行の高さで数える
+- ある言語の名前の資源がないアプリで、別の言語の名前を一時的に読めなかったとき、読めなかったことが記録されず、読み直されなかった。この版に更新すると、すべてのアプリの情報を 1 回読み直す
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
@@ -69,7 +82,8 @@ F-Droid に出す版ごとの短い説明は、別に `fastlane/metadata/android
 - 索引・学習の読み込みや保存に失敗したときの表示
 - Android 9（API 28）以上に対応。インターネットの権限を持たず、索引・学習・起動の記録・設定をクラウドへのバックアップから外す
 
-[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/unils/piu-search/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/unils/piu-search/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/unils/piu-search/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/unils/piu-search/compare/v0.1.0...v0.1.1
