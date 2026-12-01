@@ -80,7 +80,7 @@
     <!-- 学習データの一覧（ui.md の設定画面の「学習と起動の記録」） -->
     <string name="menu_manage_learning">Learned searches</string>
     <string name="learned_title">Learned searches</string>
-    <string name="learned_intro">Learned search-and-app pairs. You can also review and delete \"Don\'t show for this search\" entries here.</string>
+    <string name="learned_intro">Learned search-and-app pairs. You can also review and delete entries marked \"Not shown for this search\" here.</string>
     <string name="learned_empty">Nothing learned yet. When you open an app that didn\'t come up for your search (for example from All apps), it is learned here.</string>
     <string name="learned_query">“%1$s”</string>
     <plurals name="learned_count">
@@ -99,8 +99,8 @@
     <string name="learned_clear">Delete all</string>
     <string name="learned_clear_title">Delete everything learned?</string>
     <plurals name="learned_clear_message">
-        <item quantity="one">This deletes %d learned pair, including searches marked \"Don\'t show\". It can\'t be undone. To keep a copy, export first; importing it brings it back.</item>
-        <item quantity="other">This deletes %d learned pairs, including searches marked \"Don\'t show\". It can\'t be undone. To keep a copy, export first; importing it brings them back.</item>
+        <item quantity="one">This deletes %d learned pair, including entries marked \"Not shown for this search\". It can\'t be undone. To keep a copy, export first; importing it brings it back.</item>
+        <item quantity="other">This deletes %d learned pairs, including entries marked \"Not shown for this search\". It can\'t be undone. To keep a copy, export first; importing it brings them back.</item>
     </plurals>
     <string name="learned_clear_confirm">Delete</string>
     <string name="learned_clear_cancel">Cancel</string>
