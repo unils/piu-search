@@ -1,8 +1,8 @@
 # 変更履歴
 
-このプロジェクトの目立つ変更を記録する。形は [Keep a Changelog 1.1.0](https://keepachangelog.com/ja/1.1.0/) に従い、版の番号は [Semantic Versioning 2.0.0](https://semver.org/lang/ja/) に従う。変更の種類の見出し（Added・Changed・Fixed など）は、道具で読めるよう Keep a Changelog の英語のままにする。
+このプロジェクトの主な変更を記録する。形式は [Keep a Changelog 1.1.0](https://keepachangelog.com/ja/1.1.0/) に従い、バージョン番号は [Semantic Versioning 2.0.0](https://semver.org/lang/ja/) に従う。変更の種類の見出し（Added・Changed・Fixed など）は、ツールで読めるよう Keep a Changelog の英語のままにする。
 
-F-Droid に出す版ごとの短い説明は、別に `fastlane/metadata/android/{ja-JP,en-US}/changelogs/<versionCode>.txt` に置く。版の出し方は [docs/release.md](docs/release.md) にある。
+F-Droid に出すバージョンごとの短い説明は、別に `fastlane/metadata/android/{ja-JP,en-US}/changelogs/<versionCode>.txt` に置く。リリース手順は [docs/release.md](docs/release.md) にある。
 
 最初の公開版（0.1.0）より前の開発中の変更は記録しない。
 
