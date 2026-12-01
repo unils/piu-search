@@ -4,16 +4,31 @@
 
 name: CI
 
+# 同じ中身を何度も検査しない。作業ブランチの中身は pull request の回で、merge の結果は main の回で確かめる。
+# タグは main で確かめたコミットに付けるので、タグの push では回さない。文書だけの変更では回さない（ビルドとテストは文書を読まない）
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "fastlane/**"
+      - "LICENSE"
+      - "NOTICE"
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "fastlane/**"
+      - "LICENSE"
+      - "NOTICE"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # 同じブランチに続けて push したら、古い実行を止めて分数を節約する
+  # 同じブランチ（pull request）に続けて push したら、古い実行を止めて分数を節約する
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 

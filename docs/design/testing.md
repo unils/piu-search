@@ -184,11 +184,11 @@
 
 ## CI
 
-CI（push のたびに自動でビルドとテストを回す仕組み）は GitHub Actions で動かす。
+CI（push のたびに自動でビルドとテストを回す仕組み）は GitHub Actions で動かす。同じ中身を何度も検査しないよう、作業ブランチの中身は pull request の回で、merge の結果は main の回で確かめ、作業ブランチとタグの push では回さない。Markdown・`docs/`・`fastlane/`・`LICENSE`・`NOTICE` だけを変えたときも回さない（ビルドとテストはこれらを読まない）。
 
 | ジョブ | いつ | 中身 |
 |---|---|---|
-| check | すべての push と pull request | 書式・Lint・単体テスト・評価セット・Robolectric・スクリーンショット・網羅率・依存とライセンスの検査。debug と release の APK と計器テストの APK も組み立てる |
+| check | pull request と main への push（文書だけの変更では回さない） | 書式・Lint・単体テスト・評価セット・Robolectric・スクリーンショット・網羅率・依存とライセンスの検査。debug と release の APK と計器テストの APK も組み立てる |
 | instrumented | 手動のときだけ | エミュレータ（API 28・37）で計器テスト（debug と、R8 を通した版の `:release-test`） |
 
 配布の APK は CI では作らない。メンテナが手元で組み立てて自分の鍵で署名し、GitHub Releases に置く（[release.md](../release.md)）。署名鍵を CI に預けないため。依存の更新の確認は Dependabot が行う。
