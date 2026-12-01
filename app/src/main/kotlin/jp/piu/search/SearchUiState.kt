@@ -14,7 +14,7 @@ import jp.piu.search.core.state.RescueNotice
  *
  * @property app アプリの識別子
  * @property label 表示名
- * @property reason 出た理由。名前で一致したとき・空の検索語の一覧では null（ui.md の「理由は名前で一致しなかったときだけ」）
+ * @property reason 出た理由。名前で一致したとき・空の検索語の一覧では null（ui.md の「一致した項目は表示名以外で一致したときだけ」）
  * @property isWork 個人用と混ぜて出している中の仕事用の行。読み上げで個人用の同名のアプリと区別する
  */
 data class ResultRow(
@@ -53,7 +53,7 @@ sealed interface SearchContent {
     /**
      * 一致がない。
      *
-     * @property workMatches 個人用を見ていて一致がないとき、仕事用に当たる数（ui.md の「仕事用に N 件」）。ほかは 0
+     * @property workMatches 個人用を見ていて一致がないとき、仕事用に当たる数（ui.md の「仕事用アプリに 2 件」）。ほかは 0
      */
     data class NoMatch(
         val workMatches: Int = 0,
@@ -110,7 +110,7 @@ enum class OpenRoute(
 }
 
 /**
- * 結果の行の長押しのメニューの項目（ui.md の「長押しのメニュー」）。[SearchViewModel.menuFor] で行ごとに出し分ける。
+ * 結果の行の長押しのメニューの項目（ui.md の「長押しメニュー」）。[SearchViewModel.menuFor] で行ごとに出し分ける。
  *
  * @property label メニューに出す文字
  */

@@ -51,7 +51,7 @@ public data class ActivityStamp(
 )
 
 /**
- * 組の変化の検出の鍵（architecture.md の「鍵の比べ方」）。作れなかった値は null で、失敗ではない。
+ * 組の変化の検出の鍵（architecture.md の「変更検知用の値の比較」）。作れなかった値は null で、失敗ではない。
  *
  * @property updatedAt パッケージの最後の更新の時刻（ミリ秒）。0 は有効な時刻
  * @property fingerprint base と split の APK の指紋
@@ -251,7 +251,7 @@ public class AppSource(
 
     // 自分のプロファイルは PackageInfo.lastUpdateTime（architecture.md の「データの保存」）。
     // 仕事用プロファイルのパッケージは PackageManager から引けないので、APK のファイルの更新の時刻を使う。
-    // 鍵が作れないことは失敗にしない（architecture.md の「鍵の比べ方」）。ここの例外をプロファイル全体の失敗に広げると、
+    // 鍵が作れないことは失敗にしない（architecture.md の「変更検知用の値の比較」）。ここの例外をプロファイル全体の失敗に広げると、
     // 1 つの組の時刻のためにプロファイルのすべての組が古いまま残るので、組の時刻を「なし」にして続ける
     private fun updatedAt(
         packageName: String,

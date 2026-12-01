@@ -68,7 +68,7 @@ class SearchKeyGeneratorTest {
 
     @Test
     fun `ホットペッパーグルメ はローマ字とパッケージ名の語で英字の検索語に当たる`() {
-        // matching.md の「カタカナの名前を英字で打つ場合」: hot・hott・ほt は読みのローマ字の前方、hotpepper はパッケージ名の語。
+        // matching.md の「カタカナの名前を英字で入力する場合」: hot・hott・ほt は読みのローマ字の前方、hotpepper はパッケージ名の語。
         // 読みは名前の厳密形と同じなので、読みのキーは名前のキーにまとまる
         assertKeys(
             """

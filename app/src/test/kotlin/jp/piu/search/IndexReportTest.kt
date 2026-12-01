@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
-// 報告用の文（ui.md の「報告用の文」、PRIVACY.md の「報告用の文」）の書式と、入れないもの
+// 報告用の文（ui.md の「不具合報告用の診断情報」、PRIVACY.md の「不具合報告用の診断情報」）の書式と、入れないもの
 class IndexReportTest {
     private val device = DeviceInfo("0.2.0", 5, "15", 35, "Maker", "Phone 1", "maker/phone/phone:15/AP1/1:user/release-keys", "ja-JP,en-US")
 
