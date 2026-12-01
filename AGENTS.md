@@ -31,7 +31,7 @@ Baseline Profile は公式の Gradle プラグイン（`androidx.baselineprofile
 - コメント・KDoc・文書・コミットメッセージは日本語。識別子は英語。コメントは常体で、なぜそうしたかを書く
 - 公開 API に KDoc を書く。新しい処理にはテストを書き、不具合を直すときは再現するテストを先に追加する
 - `core:*` に Android ライブラリを入れない
-- `INTERNET` と `QUERY_ALL_PACKAGES` 権限を追加しない。広告・解析・クラッシュ報告のためのライブラリと、Google Play 開発者サービスに依存しない
+- `INTERNET` と `QUERY_ALL_PACKAGES` 権限を追加しない。広告・解析・クラッシュ報告の機能やライブラリを入れず、Google Play 開発者サービスに依存しない
 - 新しい権限・通信・依存ライブラリは、設計にないなら先に Issue で相談する
 - 画面の文字列は `values/strings.xml`（英語）と `values-ja/strings.xml`（日本語）の両方に置く
 - 秘密情報（署名鍵・パスワード・トークン）をコミットしない
