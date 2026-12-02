@@ -58,11 +58,17 @@ class KeyboardInstrumentedTest {
         onMain { resumedSearch()?.finish() }
         // 次のテストが、閉じかけの画面を開いた画面と取り違えないようにする
         device.waitFor("検索の画面が閉じる") { searchActivity() == null }
-        val previous = showWithHardKeyboard
-        if (previous == null || previous == "null") {
-            device.shell("settings delete secure $SHOW_WITH_HARD_KEYBOARD")
-        } else {
-            device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD $previous")
+        // 戻ったことを読み直して確かめる。全体を回したとき、設定が 1 のまま端末に残ったことがあった
+        // （API 37 で 3 回のうち 2 回。原因は未確認。:data のインストルメンテーションテストが同時に動いている）
+        showWithHardKeyboard?.let { previous ->
+            device.waitFor("画面のキーボードの設定を戻す") {
+                if (previous == "null") {
+                    device.shell("settings delete secure $SHOW_WITH_HARD_KEYBOARD")
+                } else {
+                    device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD $previous")
+                }
+                device.shell("settings get secure $SHOW_WITH_HARD_KEYBOARD").trim() == previous
+            }
         }
         // 「この検索語では表示しない」の記録を残さない
         records.forget(QUERY)
@@ -71,8 +77,7 @@ class KeyboardInstrumentedTest {
     @Test
     fun rowMenuKeepsTheKeyboard() {
         device.waitFor("開いたらキーボードが出る") { imeVisible() }
-        val field = awaitNode("検索窓") { it.viewIdResourceName == SEARCH_FIELD_TAG }
-        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setText(QUERY)))
+        typeQuery()
         awaitNode("検索の結果") { it.isRow(transit) }
 
         // 戻るキーはメニューを閉じ、キーボードは残す（キーボードが先に受けると、メニューが残ったまま一覧が下がる）
@@ -139,6 +144,17 @@ class KeyboardInstrumentedTest {
         }
         onMain { settings!!.finish() }
         device.waitFor("検索の画面に戻る") { searchActivity() != null }
+    }
+
+    /** 検索窓に [QUERY] を入れ、入ったことを確かめる。入っていなければ入れ直す（結果を待つ前に、入力の取りこぼしと見分けるため）。 */
+    private fun typeQuery() {
+        device.waitFor("検索窓に検索語が入る") {
+            val field = findNode { it.viewIdResourceName == SEARCH_FIELD_TAG } ?: return@waitFor false
+            if (field.text?.toString() == QUERY) return@waitFor true
+            field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setText(QUERY))
+            SystemClock.sleep(SETTLE_MILLIS)
+            findNode { it.viewIdResourceName == SEARCH_FIELD_TAG }?.text?.toString() == QUERY
+        }
     }
 
     /** 結果の行を指で長押しする（ユーザー補助の長押しの操作ではなく、タッチで）。 */
@@ -238,6 +254,9 @@ class KeyboardInstrumentedTest {
         const val LONG_PRESS_MILLIS = 1_000
 
         const val STAY_MILLIS = 1_500L
+
+        /** 検索窓に入れた文字が残ったかを見るまでの時間。 */
+        const val SETTLE_MILLIS = 1_000L
 
         const val POLL_MILLIS = 100L
     }
