@@ -51,7 +51,7 @@ class AppSourceTest {
         assertEquals(expected, source.details(packageName, source.profiles().single()).map { it.id.activityName }.toSet())
     }
 
-    /** OS が合成した入口も LauncherApps に並べ、アプリ側の除外だけを確かめる。 */
+    /** OS が合成した Activity も LauncherApps に並べ、アプリ側の除外だけを確かめる。 */
     @Implements(LauncherActivityInfo::class)
     class EntryInfo {
         lateinit var component: ComponentName

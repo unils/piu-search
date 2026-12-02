@@ -72,7 +72,7 @@ class GenreResolverInstrumentedTest {
         packageName: String? = null,
     ): String {
         // 呼び出し元のプロファイルだけを変え、仕事用や別の利用者の設定を触らない
-        // getIdentifier は非公開なので、既存の仕事用の計器テストと同じく文字列から読む
+        // getIdentifier は非公開なので、既存の仕事用のインストルメンテーションテストと同じく文字列から読む
         val userId =
             Regex("""\{(\d+)\}""")
                 .find(

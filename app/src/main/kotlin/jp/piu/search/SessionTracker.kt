@@ -12,7 +12,7 @@ import jp.piu.search.core.search.SessionEvent
  * 検索の画面のセッション（開いてから、アプリを開くか画面を閉じるまで）の出来事を集め、アプリを開いたら [LearningPolicy] で判定する。
  *
  * 出来事の列（打った文字の列を含む）はメモリにだけ置き、判定したら・画面を閉じたら捨てる（learning.md の「保存と持ち出し」）。
- * 画面の保存（`onSaveInstanceState`）にも入れない。画面のスレッドからだけ呼ぶ。
+ * 画面の保存（`onSaveInstanceState`）にも入れない。メインスレッドからだけ呼ぶ。
  */
 class SessionTracker(
     private val policy: LearningPolicy = LearningPolicy(),
@@ -34,7 +34,7 @@ class SessionTracker(
     /**
      * 打たずに、今の検索語 [query] の結果を出し直した（索引・記録・タブ・読み・画面に収まる件数の更新）。上位 [visible] だけを置き換える。
      *
-     * 最後の入力の時刻は変えない。変えると、入力から救済の期限（60 秒）を過ぎた試行が、出し直しの時刻で期限の内に戻ってしまう。
+     * 最後の入力の時刻は変えない。変えると、入力から自動学習（R2）の期限（60 秒）を過ぎた試行が、出し直しの時刻で期限の内に戻ってしまう。
      * セッションにまだ [query] の入力がない（開き直した画面に検索語が残っていた）ときだけ、[at] の入力として足す。
      */
     fun resultsShown(
@@ -80,7 +80,7 @@ class SessionTracker(
     }
 
     private fun add(event: SessionEvent) {
-        // 画面を開いたまま長く打ち続けても膨らまないよう、古いものから捨てる。救済は 60 秒以内の試行しか見ないので、判定は変わらない
+        // 画面を開いたまま長く打ち続けても膨らまないよう、古いものから捨てる。自動学習（R2）は 60 秒以内の試行しか見ないので、判定は変わらない
         if (events.size >= MAX_EVENTS) events.removeAt(0)
         events.add(event)
     }

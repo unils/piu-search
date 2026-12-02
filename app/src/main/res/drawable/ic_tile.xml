@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- クイック設定のタイルの印。虫眼鏡（自作）。タイルの印は透明度だけが使われ、色は OS が付ける -->
+<!-- クイック設定のタイルのアイコン。虫眼鏡（自作）。タイルのアイコンは透明度だけが使われ、色は OS が付ける -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

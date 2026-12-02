@@ -14,15 +14,15 @@ import jp.piu.search.core.search.GenreId
  * アプリが属するジャンルを OS の情報から決める（matching.md の「intent filter とカテゴリによるジャンル」）。
  *
  * 手がかりは 2 つ:
- * - intent の問い合わせ（[GENRE_RULES]）。受けた Activity がそのアプリの起動の入口なら、その入口だけに付ける
- *   （1 つのパッケージに「電話」と「連絡先」の入口がある機種のため）。入口でない Activity（メールの作成の画面など）なら、
- *   パッケージのすべての入口に付ける
- * - `ApplicationInfo.category`（[APP_CATEGORY_GENRES]）。アプリの単位なので、すべての入口に付ける
+ * - intent の問い合わせ（[GENRE_RULES]）。受けた Activity がそのアプリの起動用 Activity なら、その起動用 Activity だけに付ける
+ *   （1 つのパッケージに「電話」と「連絡先」の起動用 Activity がある機種のため）。起動用でない Activity（メールの作成画面など）なら、
+ *   パッケージのすべての起動用 Activity に付ける
+ * - `ApplicationInfo.category`（[APP_CATEGORY_GENRES]）。アプリの単位なので、すべての起動用 Activity に付ける
  *
  * `PackageManager` の問い合わせは自分のプロファイルの中しか見えない。仕事用プロファイルのアプリには、
  * 同じパッケージが主プロファイルにあればその結果を使う（同じ APK の見込み）。なければ `category` だけで決まる。
  *
- * @param sdkInt 端末の API レベル。版で分ける行（[GenreRule.minSdk]）を選ぶ。テストで差し替える
+ * @param sdkInt 端末の API レベル。API レベルで分ける行（[GenreRule.minSdk]）を選ぶ。テストで差し替える
  */
 public class GenreResolver internal constructor(
     private val packageManager: PackageManager,
@@ -32,7 +32,7 @@ public class GenreResolver internal constructor(
     public constructor(packageManager: PackageManager) : this(packageManager, Build.VERSION.SDK_INT)
 
     /**
-     * [activities] の各入口のジャンル。ジャンルのない入口は結果に入れない。
+     * [activities] の各起動用 Activity のジャンル。ジャンルのない起動用 Activity は結果に入れない。
      * ジャンルは matching.md の表の順に並べる。
      */
     public fun resolve(activities: List<LaunchableActivity>): Map<AppId, List<GenreId>> =
@@ -91,7 +91,7 @@ public class GenreResolver internal constructor(
                         .mapTo(HashSet()) { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
             }
 
-    // MATCH_DEFAULT_ONLY は付けない。CATEGORY_DEFAULT のない起動の入口も、宣言していればジャンルの材料になる。
+    // MATCH_DEFAULT_ONLY は付けない。CATEGORY_DEFAULT のない起動用 Activity も、宣言していればジャンル判定の手がかりになる。
     // ブラウザは MATCH_ALL で既定以外も含める（AOSP CrossProfileIntentResolverEngine、android14-release）
     private fun query(
         intent: Intent,

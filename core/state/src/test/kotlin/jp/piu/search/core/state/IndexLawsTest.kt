@@ -11,13 +11,13 @@ import kotlin.random.Random
 /**
  * 同期の法則 1〜5 を、乱数で作った端末の変化と失敗の列で確かめる。
  *
- * 種ごとに、プロファイル 3 つ（個人用 0・仕事用 10・11）、組 6 つ・入口 3 つの範囲で端末を作り、[STEPS] 回、端末・環境・失敗・知らせを
- * 変えながら同期する。端末と環境の変化には、鍵の成分（APK・時刻（0 を含む）・入口・アーカイブ・言語・OS・読み取りの版・生成器の版・
- * ブランド表）を 1 つだけ変えるものを含める。
+ * 種ごとに、プロファイル 3 つ（個人用 0・仕事用 10・11）、プロファイル別パッケージ 6 つ・起動用 Activity 3 つの範囲で端末を作り、[STEPS] 回、端末・環境・失敗・パッケージ変更通知を
+ * 変えながら同期する。端末と環境の変化には、変更検知キーの成分（APK・更新時刻（0 を含む）・起動用 Activity・アーカイブ・言語・OS・取得処理バージョン・生成規則バージョン・
+ * ブランド名辞書）を 1 つだけ変えるものを含める。
  *
  * 期待値は本体の出力から作らない。偽の端末と注入した失敗だけから次の状態を決める模型（[Model]）を並べて動かし、
- * 作り直す組・キーだけを作る組・当てるプロファイル・組ごとの状態（検索に使う値・最後の試み・ジャンル）を突き合わせる。
- * 模型は規則を素直に書き直したもので、本体の関数を呼ばない（鍵も構成子から直に作る）。
+ * 作り直すプロファイル別パッケージ・検索キーだけを再生成するもの・適用するプロファイル・プロファイル別パッケージごとの状態（現在の有効データ・直近の試行記録・ジャンル）を突き合わせる。
+ * 模型は規則を素直に書き直したもので、本体の関数を呼ばない（変更検知キーもコンストラクタから直に作る）。
  */
 class IndexLawsTest {
     @Test
@@ -28,7 +28,7 @@ class IndexLawsTest {
             var snapshot = IndexSnapshot.EMPTY
             val model = Model()
             var seq = 0L
-            // 消せなかった知らせは次の同期に持ち越す（書き手の規則）
+            // 消去できなかったパッケージ変更通知は次の同期に持ち越す（アクターの規則）
             var pending = emptyList<Notice>()
             repeat(STEPS) { step ->
                 device = mutate(random, device)
@@ -58,23 +58,23 @@ class IndexLawsTest {
         env: Environment,
     ) {
         val plan = round.plan
-        law(plan.reads.keys == expected.reads) { "作り直す組 ${plan.reads.keys} が模型 ${expected.reads} と違う" }
-        law(plan.keys == expected.keys) { "キーだけを作る組 ${plan.keys} が模型 ${expected.keys} と違う" }
+        law(plan.reads.keys == expected.reads) { "作り直すプロファイル別パッケージ ${plan.reads.keys} が模型 ${expected.reads} と違う" }
+        law(plan.keys == expected.keys) { "検索キーだけを再生成するプロファイル別パッケージ ${plan.keys} が模型 ${expected.keys} と違う" }
         for ((key, retryOnly) in expected.retryOnly) {
             law(plan.reads.getValue(key).retryOnly == retryOnly) { "$key の再試行だけのきっかけ ${plan.reads.getValue(key).reasons} が模型と違う" }
         }
         val applied = expected.applied
-        law(round.outcome.appliedProfiles == applied) { "当てたプロファイル ${round.outcome.appliedProfiles} が $applied と違う" }
+        law(round.outcome.appliedProfiles == applied) { "適用したプロファイル ${round.outcome.appliedProfiles} が $applied と違う" }
         law(
             round.outcome.consumableNotices == expected.consumable,
-        ) { "消してよい知らせ ${round.outcome.consumableNotices} が模型 ${expected.consumable} と違う" }
-        // 組ごとの状態の全体（検索に使う値・最後の試み・ジャンル・観測）を模型と比べる
+        ) { "消去してよいパッケージ変更通知 ${round.outcome.consumableNotices} が模型 ${expected.consumable} と違う" }
+        // プロファイル別パッケージごとの状態の全体（現在の有効データ・直近の試行記録・ジャンル・観測情報）を模型と比べる
         val indexed = round.next.packages.filterKeys { it.profileSerial in applied }
         law(indexed == expected.packages) {
             val diff = (indexed.keys + expected.packages.keys).filter { indexed[it] != expected.packages[it] }
-            "当てたプロファイルの組が模型と違う: " + diff.joinToString("\n") { "$it\n  本体 ${indexed[it]}\n  模型 ${expected.packages[it]}" }
+            "適用したプロファイルのプロファイル別パッケージが模型と違う: " + diff.joinToString("\n") { "$it\n  本体 ${indexed[it]}\n  模型 ${expected.packages[it]}" }
         }
-        // 法則 2: 当てたプロファイルでは、検索に出る入口の集合が一覧と等しい
+        // 法則 2: 適用したプロファイルでは、検索に出る起動用 Activity の集合が一覧と等しい
         for (serial in applied) {
             val listed =
                 device.profiles
@@ -87,8 +87,8 @@ class IndexLawsTest {
                     .associate { it.key.packageName to it.apps().mapTo(HashSet()) { app -> app.id.activityName } }
             law(listed == shown) { "法則 2: プロファイル $serial の一覧 $listed と索引 $shown が違う" }
         }
-        // 法則 2 の続き: 入口ごとの表示名とキーが、模型の検索に使う値（なければ代わりの表示名）から作ったものと等しい。
-        // 代わりの表示名の入口は表示名のキーだけで、提供元などのキーを持たない
+        // 法則 2 の続き: 起動用 Activity ごとの表示名と検索キーが、模型の現在の有効データ（なければフォールバック用の表示名）から作ったものと等しい。
+        // フォールバック用の表示名の起動用 Activity は表示名のキーだけで、提供元などのキーを持たない
         for ((key, state) in expected.packages) {
             for (app in indexed.getValue(key).apps()) {
                 val entry = app.id.activityName
@@ -99,33 +99,33 @@ class IndexLawsTest {
                 if (state.current?.keysByEntry?.containsKey(entry) != true) {
                     law(
                         app.keys.all { it.kind == SearchKeyKind.NAME || it.kind == SearchKeyKind.GENRE },
-                    ) { "法則 2: 代わりの入口 $key/$entry に名前のほかのキー" }
+                    ) { "法則 2: フォールバックの起動用 Activity $key/$entry に名前以外のキー" }
                 }
             }
         }
-        // 法則 3: 有効でない（消えてもいない）プロファイルの組は、前後で同じ。新しく入った組がないことも見るため、プロファイルごとの組の全体を比べる
+        // 法則 3: 有効でない（消えてもいない）プロファイルのプロファイル別パッケージは、前後で同じ。新しく入ったものがないことも見るため、プロファイルごとの全体を比べる
         val removed = round.observation.removedProfiles
         val serials = (round.previous.packages.keys + round.next.packages.keys).mapTo(HashSet()) { it.profileSerial }
         for (serial in serials.filter { it !in applied && it !in removed }) {
             law(
                 round.previous.packages.filterKeys { it.profileSerial == serial } ==
                     round.next.packages.filterKeys { it.profileSerial == serial },
-            ) { "法則 3: 読めないプロファイル $serial の組が変わった" }
+            ) { "法則 3: 読めないプロファイル $serial のプロファイル別パッケージが変わった" }
         }
         law(
             round.next.packages.keys
                 .none { it.profileSerial in removed },
-        ) { "消えたプロファイルの組が残った" }
-        // 法則 4: 当てたプロファイルのすべての組で、最後に試した鍵が端末と環境から直に作った今の値と等しい（失敗した組も）
+        ) { "消えたプロファイルのプロファイル別パッケージが残った" }
+        // 法則 4: 適用したプロファイルのすべてのプロファイル別パッケージで、直近に試した変更検知キーが端末と環境から直に作った現在の値と等しい（失敗したものも）
         for ((key, state) in indexed) {
-            law(state.attempt.materialKey == materialKey(device.pkg(key), env)) { "法則 4: $key の材料の鍵 ${state.attempt.materialKey} が今の値でない" }
-            law(state.attempt.derivedKey == derivedKey(env)) { "法則 4: $key のキーの鍵が今の値でない" }
+            law(state.attempt.materialKey == materialKey(device.pkg(key), env)) { "法則 4: $key の変更検知キー ${state.attempt.materialKey} が現在と違う" }
+            law(state.attempt.derivedKey == derivedKey(env)) { "法則 4: $key の DerivedKey が現在の値でない" }
         }
-        // 法則 5: 作り直して失敗を注入しなかった組は、検索に使う値が端末の材料から作ったものと等しい
+        // 法則 5: 作り直して失敗を注入しなかったプロファイル別パッケージは、現在の有効データが端末のアプリ情報から作ったものと等しい
         for (key in expected.clean) checkFromDevice(round.next.packages.getValue(key), device.pkg(key), env, "法則 5")
     }
 
-    // 回復: 前の同期で一時的な失敗を注入した組（模型が注入した失敗から決める）は、失敗のない次の同期で作り直され、端末の材料と一致する
+    // 回復: 前の同期で一時的な失敗を注入したプロファイル別パッケージ（模型が注入した失敗から決める）は、失敗のない次の同期で作り直され、端末のアプリ情報と一致する
     private fun checkRecovery(
         snapshot: IndexSnapshot,
         model: Model,
@@ -144,7 +144,7 @@ class IndexLawsTest {
         return round.next
     }
 
-    // 法則 1: 端末・環境・失敗を固定すると、再試行の枠を使い切った後は読まない。枠も知らせもなければ、次の同期は読まない
+    // 法則 1: 端末・環境・失敗を固定すると、再試行フラグを使い切った後は読まない。フラグもパッケージ変更通知もなければ、次の同期は読まない
     private fun checkConvergence(
         random: Random,
         start: IndexSnapshot,
@@ -165,13 +165,13 @@ class IndexLawsTest {
                 result.next.packages.values
                     .none { it.attempt.retry }
             val again = IndexRules.plan(result.next, device.observe(), env)
-            law(!noMarks || again.isIdle) { "法則 1: 枠がないのに読む: ${again.reads.keys} ${again.keys}" }
+            law(!noMarks || again.isIdle) { "法則 1: 再試行フラグがないのに読む: ${again.reads.keys} ${again.keys}" }
             if (round >= 2) law(result.plan.isIdle) { "法則 1: ${round + 1} 回目の同期でも読む: ${result.plan}" }
             snapshot = result.next
         }
     }
 
-    // 端末の材料から直に作った値と比べる（本体の計算を通さない）
+    // 端末のアプリ情報から直に作った値と比べる（本体の計算を通さない）
     private fun checkFromDevice(
         state: PackageState,
         pkg: FakePackage,
@@ -179,13 +179,13 @@ class IndexLawsTest {
         name: String,
     ) {
         val key = state.key
-        law(state.current == currentFromDevice(key, pkg, env)) { "$name: $key の検索に使う値 ${state.current} が端末の材料から作ったものと違う" }
-        law(state.attempt.issue == null && !state.attempt.retry) { "$name: $key に欠けが残った" }
+        law(state.current == currentFromDevice(key, pkg, env)) { "$name: $key の現在の有効データ ${state.current} が端末のアプリ情報から作ったものと違う" }
+        law(state.attempt.issue == null && !state.attempt.retry) { "$name: $key に取得・生成エラーが残った" }
     }
 
     /**
-     * 規則を素直に書き直した模型。偽の端末と注入した失敗だけから、作り直す組・当てるプロファイル・次の組の状態を決める。
-     * 鍵は構成子から直に作り、本体の関数（`MaterialKey.of` など）を呼ばない。
+     * 規則を素直に書き直した模型。偽の端末と注入した失敗だけから、作り直すプロファイル別パッケージ・適用するプロファイル・次の状態を決める。
+     * 変更検知キーはコンストラクタから直に作り、本体の関数（`MaterialKey.of` など）を呼ばない。
      */
     private class Model {
         private var packages: Map<PackageKey, PackageState> = emptyMap()
@@ -194,13 +194,13 @@ class IndexLawsTest {
         /**
          * 同期 1 回で期待するもの。
          *
-         * @property reads 作り直す組
-         * @property keys キーだけを作る組
-         * @property retryOnly 作り直す組 → きっかけが再試行だけか
-         * @property applied 当てるプロファイル
-         * @property packages 当てるプロファイルの組の、次の状態
-         * @property clean 作り直し、失敗を注入しなかった組
-         * @property consumable 消してよい知らせ（解決でき、当てたか消えたプロファイルの組の知らせ）
+         * @property reads 作り直すプロファイル別パッケージ
+         * @property keys 検索キーだけを再生成するプロファイル別パッケージ
+         * @property retryOnly 作り直すプロファイル別パッケージ → きっかけが再試行だけか
+         * @property applied 適用するプロファイル
+         * @property packages 適用するプロファイルのプロファイル別パッケージの、次の状態
+         * @property clean 作り直し、失敗を注入しなかったプロファイル別パッケージ
+         * @property consumable 消去してよいパッケージ変更通知（解決でき、適用したか消えたプロファイルの通知）
          */
         class Step(
             val reads: Set<PackageKey>,
@@ -260,7 +260,7 @@ class IndexLawsTest {
                             else -> null
                         }
                     if (key in reads && failure == null) clean += key
-                    // 再試行の枠が立つ組（一時的な失敗で、再試行だけがきっかけの回でない）
+                    // 再試行フラグが立つプロファイル別パッケージ（一時的な失敗で、再試行だけがきっかけの回でない）
                     if (failure?.second?.category == IssueCategory.TRANSIENT && reads[key] != true) transient += key
                     val state =
                         when (key) {
@@ -280,7 +280,7 @@ class IndexLawsTest {
             return Step(reads.keys, keys, reads, applied, next.filterKeys { it.profileSerial in applied }, clean, consumable)
         }
 
-        // 段の順に最初の失敗。補助の段はアーカイブ済みでは読まない。読む前後の鍵の動きは、一覧の時点の値がある成分だけが効く
+        // 処理工程の順に最初の失敗。追加の工程はアーカイブ済みでは読まない。読み取り前後の変更検知キーの動きは、一覧取得時点の値がある成分だけが効く
         private fun rebuildFailure(
             key: PackageKey,
             pkg: FakePackage,
@@ -291,7 +291,7 @@ class IndexLawsTest {
                 (key in faults.moved && (pkg.apkKey != null || pkg.updatedAt != null)) ||
                     (key in faults.movedBefore && pkg.apkKey != null) ||
                     (key in faults.movedTime && pkg.updatedAt != null)
-            // 読んでいる間に替わったことを、段の失敗より先に扱う
+            // 読み取り中に差し替わったことを、処理工程の失敗より先に扱う
             return (Stage.ENTRY to Failure(Failure.CHANGED_DURING_READ, IssueCategory.TRANSIENT)).takeIf { moved }
                 ?: faults.entry[key]?.let { Stage.ENTRY to it }
                 ?: faults.label[key]?.takeIf { aux }?.let { Stage.LABEL to it }
@@ -329,7 +329,7 @@ class IndexLawsTest {
             ) {
                 return PackageState(key, pkg.observation, currentFromDevice(key, pkg, env), emptyMap(), attempt, emptyMap())
             }
-            // 失敗: 前の値から一覧にない入口を落とし、残りの入口は代わりの表示名（この回の表示名 → 前の代わりの表示名 → パッケージ名）
+            // 失敗: 以前の値から一覧にない起動用 Activity を削除し、残りはフォールバック用の表示名（この回の表示名 → 前のフォールバック用の表示名 → パッケージ名）
             val entries = pkg.labels.keys
             val current =
                 prev?.current?.let { c ->
@@ -342,7 +342,7 @@ class IndexLawsTest {
                             },
                     )
                 }
-            // ENTRY の段で失敗した読み取りは表示名を返さない（前後の鍵が動いた回も同じ）
+            // ENTRY の工程で失敗した読み取りは表示名を返さない（前後の変更検知キーが変わった回も同じ）
             val readLabels = if (entryFailed) emptyMap() else pkg.labels
             val substitutes =
                 (entries - current?.labels?.keys.orEmpty()).associateWith {
@@ -397,7 +397,7 @@ class IndexLawsTest {
                 Issue(stage, f, env.appVersion, prev?.attempt?.issue?.firstFailedOn ?: today, today)
             }
 
-        // ジャンルの問い合わせに失敗した回は前のジャンルを保つ（新しい入口はなし）
+        // ジャンルの問い合わせに失敗した回は以前のジャンルを保持する（新しい起動用 Activity はなし）
         private fun genres(
             pkg: FakePackage,
             prev: PackageState?,
@@ -470,10 +470,10 @@ class IndexLawsTest {
 
             8 -> replaced { it.copy(updatedAt = listOf(null, 0L, 100L, 300L).random(random)) }
 
-            // 鍵の成分は変えずに材料だけを変える（鍵で拾えない変化。知らせか再試行でしか読み直さない）
+            // 変更検知キーの成分は変えずにアプリ情報だけを変える（キーで拾えない変化。パッケージ変更通知か再試行でしか読み直さない）
             9 -> replaced { it.copy(signers = listOf("O=S${random.nextInt(3)}")) }
 
-            // 入口を 1 つ減らす（失敗の間に消えて戻る入口を作る）
+            // 起動用 Activity を 1 つ減らす（失敗の間に消えて戻る起動用 Activity を作る）
             10 -> replaced { p -> if (p.labels.size > 1) p.copy(labels = p.labels - p.labels.keys.random(random)) else p }
 
             else -> device
@@ -536,7 +536,7 @@ class IndexLawsTest {
         if (random.nextBoolean()) {
             Notice(seq, NAMES.random(random), SERIALS.random(random), 0)
         } else {
-            // 受けた時点で番号が分からない知らせ。10 は解決でき、99 は解決できない
+            // 受信時点で番号が分からないパッケージ変更通知。10 は解決でき、99 は解決できない
             Notice(seq, NAMES.random(random), null, listOf(10, 99).random(random))
         }
 
@@ -553,21 +553,21 @@ class IndexLawsTest {
         val LABELS = listOf("マップ", "Mail", "カメラ", "銀行", "ノート", "ゲーム")
         val GENRES = listOf("maps", "mail", "game")
 
-        // 欠けの初めの日が続けて欠けている間だけ保たれることを見るため、同期ごとに日を進める
+        // 取得・生成エラーの初回失敗日が継続中だけ保たれることを見るため、同期ごとに日を進める
         fun day(step: Int): String = "2026-12-%02d".format(step + 1)
     }
 }
 
-/** 端末の値から直に作る材料の鍵（本体の `MaterialKey.of` を通さない）。 */
+/** 端末の値から直に作る [MaterialKey]（本体の `MaterialKey.of` を通さない）。 */
 internal fun materialKey(
     pkg: FakePackage,
     env: Environment,
 ): MaterialKey = MaterialKey(pkg.apkKey, pkg.updatedAt, pkg.labels.keys, pkg.archived, env.locale, env.osBuild, env.readerVersion)
 
-/** 環境から直に作るキーの鍵。 */
+/** 環境から直に作る [DerivedKey]。 */
 internal fun derivedKey(env: Environment): DerivedKey = DerivedKey(env.generatorVersion, env.brandTableHash)
 
-/** 端末の材料から直に作る、全部が成功した回の検索に使う値。アーカイブ済みは補助の材料が空。 */
+/** 端末のアプリ情報から直に作る、全工程が成功した回の現在の有効データ。アーカイブ済みは追加のアプリ情報が空。 */
 internal fun currentFromDevice(
     key: PackageKey,
     pkg: FakePackage,

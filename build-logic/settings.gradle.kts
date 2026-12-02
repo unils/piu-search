@@ -17,7 +17,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
     versionCatalogs {
-        // 本体と同じ版の一覧を使い、AGP の版を一か所で決める
+        // 本体と同じバージョン一覧を使い、AGP のバージョンを一か所で決める
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
         }

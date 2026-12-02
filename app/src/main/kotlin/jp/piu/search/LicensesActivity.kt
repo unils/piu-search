@@ -16,7 +16,7 @@ import java.io.IOException
 /**
  * ライセンスの画面（[LicensesScreen]）。設定画面の「このアプリについて」から開く。
  *
- * 中身は APK の assets/licenses/ にあり、ビルドが入れる（app/build.gradle.kts）。合わせて 100 KB ほどあるので裏で読む。
+ * 中身は APK の assets/licenses/ にあり、ビルドが入れる（app/build.gradle.kts）。合わせて 100 KB ほどあるのでバックグラウンドで読む。
  */
 class LicensesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

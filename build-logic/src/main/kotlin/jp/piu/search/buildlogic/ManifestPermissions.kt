@@ -13,7 +13,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 object ManifestPermissions {
     private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
-    // uses-permission-sdk-23 も、該当する版の端末では同じ権限を与える
+    // uses-permission-sdk-23 も、該当するバージョンの端末では同じ権限を与える
     private val PERMISSION_TAGS = listOf("uses-permission", "uses-permission-sdk-23")
 
     /** アプリに持たせない権限。A1（通信しない）と、パッケージの可視性の方針による。 */

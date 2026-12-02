@@ -30,7 +30,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 
-// 学習の書き出しと読み込みの手順。ファイルは列の外で読み書きし、記録の合わせは書き手に頼む（規則は RecordsRulesTest）
+// 学習の書き出しと読み込みの手順。ファイルは列の外で読み書きし、記録の合わせはアクターにリクエストする（規則は RecordsRulesTest）
 @RunWith(AndroidJUnit4::class)
 class LearningTransferTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -97,7 +97,7 @@ class LearningTransferTest {
         assertEquals(1, imported.accepted)
         assertEquals(1, (imported.result as BackupReadResult.Success).skippedCount)
 
-        // 書き手が、消えたプロファイルのために受けなかった 1 件
+        // アクターが、消えたプロファイルのために受けなかった 1 件
         read(LearningBackup.encode(memory, BackupProfiles(0, setOf(10)), NOW))
         store.result = RecordsResult.Success(skipped = 1)
         val removed = runBlocking { transfer.import(uri) }

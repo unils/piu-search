@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
-     base と split の 2 つの APK からなるアプリ（split は :test-apps:split:feature）。欠けにならず、指紋に split の APK が入る
+     base と分割 APK（split）の 2 つの APK からなるアプリ（分割 APK は :test-apps:split:feature）。取得・生成エラーにならず、変更検知キーに分割 APK が入る
      （architecture.md の「変更検知用の値の比較」）
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

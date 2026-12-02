@@ -95,7 +95,7 @@ public class GenreVocabulary(
     }
 }
 
-/** ジャンルの語に検索語が当たったこと。[word] は当たった語の厳密形（出た理由に使う）。 */
+/** ジャンルの語に検索語が当たったこと。[word] は当たった語の厳密形（一致項目に使う）。 */
 internal class GenreHit(
     val genre: GenreId,
     val form: KeyForm,

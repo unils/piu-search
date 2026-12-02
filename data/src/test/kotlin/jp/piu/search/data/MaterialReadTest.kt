@@ -50,7 +50,7 @@ class MaterialReadTest {
         assertNotEquals(before, apkFingerprint(info))
     }
 
-    // 時刻が同じでも大きさが違えば違う指紋（時刻が 0 に固定される APEX の中の APK の版の違い）
+    // 時刻が同じでもサイズが違えば違う変更検知キー（時刻が 0 に固定される APEX の中の APK のバージョンの違い）
     @Test
     fun fingerprintIncludesTheSize() {
         val base = files.newFile("base.apk").apply { setLastModified(0) }
@@ -72,7 +72,7 @@ class MaterialReadTest {
         assertNull(apkFingerprint(info))
     }
 
-    // APEX の中の APK は時刻が 0 になる。読めないことと区別し、指紋を持たせる（毎回の同期で失敗し続けないため）
+    // APEX の中の APK は時刻が 0 になる。読めないことと区別し、変更検知キーを持たせる（毎回の同期で失敗し続けないため）
     @Test
     fun fileWithZeroTimestampHasAStableFingerprint() {
         val base = files.newFile("base.apk").apply { setLastModified(0) }
@@ -100,7 +100,7 @@ class MaterialReadTest {
         assertNull(source.packageUpdatedAt(activity))
     }
 
-    // 0.1.x は読み手が MaterialReadException に丸め、型を捨てていた。元の型を段の境界まで通す
+    // 0.1.x は読み取り処理が MaterialReadException に丸め、型を捨てていた。元の型を工程の境界まで通す
     @Test
     fun missingLabelResourceIsADeterministicLabelIssueWithItsType() {
         val activity = activity(labelRes = 0x7f7fffff)
@@ -129,11 +129,11 @@ class MaterialReadTest {
                 signers.read(activity(packageName = GONE))
             }
         assertEquals(IssueCategory.TRANSIENT, MaterialCauses.categoryOf(MaterialCauses.causeOf(gone)))
-        // 仕事用は APK のファイルから読む。解釈できなければ ARCHIVE_UNREADABLE（決定的）
+        // 仕事用は APK ファイルから読む。解釈できなければ ARCHIVE_UNREADABLE（同一条件で再現）
         val unreadable =
             assertThrows(MaterialReadException::class.java) { signers.read(activity(user = UserHandle.getUserHandleForUid(1_000_000))) }
         assertEquals(MaterialCauses.ARCHIVE_UNREADABLE, ReadFailure.of(unreadable).cause)
-        // 署名のない PackageInfo は NO_SIGNERS（決定的）で、ARCHIVE_UNREADABLE と別の符号
+        // 署名のない PackageInfo は NO_SIGNERS（同一条件で再現）で、ARCHIVE_UNREADABLE と別の理由のコード
         val none = assertThrows(MaterialReadException::class.java) { signers.read(activity()) }
         assertEquals(MaterialCauses.NO_SIGNERS, ReadFailure.of(none).cause)
         assertEquals(IssueCategory.DETERMINISTIC, MaterialCauses.categoryOf(MaterialCauses.NO_SIGNERS))
@@ -162,13 +162,13 @@ class MaterialReadTest {
             assertEquals(throwable.toString(), category, MaterialCauses.categoryOf(MaterialStage.ENTRY, failure.cause))
         }
         assertEquals("android.os.DeadObjectException", MaterialCauses.causeOf(RuntimeException(DeadObjectException())))
-        // 固定の符号
+        // 理由のコード
         assertEquals(IssueCategory.TRANSIENT, MaterialCauses.categoryOf(MaterialCauses.VANISHED))
         assertEquals(IssueCategory.TRANSIENT, MaterialCauses.categoryOf(MaterialCauses.CHANGED_DURING_READ))
         assertEquals(IssueCategory.DETERMINISTIC, MaterialCauses.categoryOf(MaterialCauses.ARCHIVE_UNREADABLE))
         // キーの生成は理由によらず不具合の疑い
         assertEquals(IssueCategory.SUSPECTED_BUG, MaterialCauses.categoryOf(MaterialStage.KEYS, IOException::class.java.name))
-        // 読み込めない名前（R8 で消えた・別の版のクラス）は不具合の疑い
+        // 読み込めない名前（R8 で消えた・別のバージョンのクラス）は不具合の疑い
         assertEquals(IssueCategory.SUSPECTED_BUG, MaterialCauses.categoryOf("x.y.NotAClass"))
     }
 

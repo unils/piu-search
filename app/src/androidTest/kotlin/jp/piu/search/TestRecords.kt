@@ -9,14 +9,14 @@ import jp.piu.search.core.state.RecordsRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-/** 計器テストから、アプリの記録の書き手を読み書きする。 */
+/** インストルメンテーションテストから、アプリの記録のアクターを読み書きする。 */
 class TestRecords {
     private val records =
         InstrumentationRegistry
             .getInstrumentation()
             .targetContext.appContainer.records
 
-    /** それまでに頼んだ記録の変更が済むまで待つ（書き手は頼みを順に処理するので、後ろに頼みを足して待つ）。 */
+    /** それまでにリクエストした記録の変更が済むまで待つ（アクターはリクエストを順に処理するので、後ろにリクエストを足して待つ）。 */
     fun settle() {
         runBlocking { withTimeout(DeviceShell.TIMEOUT_MILLIS) { records.refresh().await() } }
     }
@@ -30,7 +30,7 @@ class TestRecords {
             .orEmpty()
     }
 
-    /** 検索語 [query] の学習を消し、出しかけの救済の知らせを消費する（前のテストや手で試した記録を残さない）。 */
+    /** 検索語 [query] の学習を消し、出しかけの自動学習（R2）の通知を消費する（前のテストや手で試した記録を残さない）。 */
     fun forget(query: String) {
         runBlocking {
             withTimeout(DeviceShell.TIMEOUT_MILLIS) {
@@ -40,7 +40,7 @@ class TestRecords {
         consumeNotices()
     }
 
-    /** 出しかけの救済の知らせを消費する。 */
+    /** 出しかけの自動学習（R2）の通知を消費する。 */
     fun consumeNotices() {
         settle()
         records.state.value.notices

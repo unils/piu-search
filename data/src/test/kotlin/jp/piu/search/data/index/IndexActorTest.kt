@@ -34,8 +34,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 索引の書き手が同期の規則を正しくつなぎ、写し・知らせ・未保存の印を守ることを、偽の読み手と本物の Room（Robolectric）で確かめる。
-// 規則そのものの性質（法則 1〜5）は core:state で確かめてあるので、ここでは書き手の順序と保存を見る
+// 索引アクターが同期規則を正しくつなぎ、スナップショット・パッケージ変更通知・未保存フラグを守ることを、偽の読み取り処理と本物の Room（Robolectric）で確かめる。
+// 規則そのものの性質（法則 1〜5）は core:state で確かめてあるので、ここではアクターの順序と保存を見る
 // runCurrent（仮想の時計を進めずに、今動ける coroutine を動かす）は 1.9 で実験的な API
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -133,11 +133,11 @@ class IndexActorTest {
             val published = actor.snapshot.value
             assertEquals(setOf(MAPS), published.packages.keys)
             assertTrue(actor.status.value.unsaved)
-            // 失敗の理由を「索引の状態」と報告用の文に出すため、型の名前を残す
+            // 失敗の理由を「索引の状態」と報告用の診断情報に出すため、型の名前を残す
             assertEquals("android.database.sqlite.SQLiteFullException", actor.status.value.saveFailure)
             assertTrue(storage.saves.isEmpty())
 
-            // 同じ入力の次の同期。材料もキーも作らず、今の写しを丸ごと書き直す
+            // 同じ入力の次の同期。アプリ情報も検索キーも作らず、今のスナップショットを丸ごと書き直す
             val reads = reader.reads.size
             val builds = keys.calls
             actor.requestSync().await()
@@ -147,7 +147,7 @@ class IndexActorTest {
             assertFalse(actor.status.value.unsaved)
             assertNull(actor.status.value.saveFailure)
 
-            // 開き直すと同じ写しが戻る
+            // 開き直すと同じスナップショットが戻る
             assertEquals(published, database().load().snapshot)
         }
 
@@ -182,7 +182,7 @@ class IndexActorTest {
             actor.packagesChanged(listOf(MAPS.packageName), OWN_USER)
             actor.requestSync().await()
             assertEquals(listOf(MAPS), reader.reads)
-            // 当てたが保存できていない。読み直す対象にはしない（保存待ち）
+            // 適用したが保存できていない。読み直す対象にはしない（保存待ち）
             assertEquals(0 to 1, actor.pendingNotices())
             actor.requestSync().await()
             assertEquals(listOf(MAPS), reader.reads)
@@ -200,7 +200,7 @@ class IndexActorTest {
             actor.requestSync().await()
             reader.reads.clear()
 
-            // 地図の知らせで始めた同期の途中に、メールの知らせが届く
+            // 地図のパッケージ変更通知で始めた同期の途中に、メールの通知が届く
             var sent = false
             reader.duringRead = {
                 if (!sent) {
@@ -210,7 +210,7 @@ class IndexActorTest {
             }
             actor.packagesChanged(listOf(MAPS.packageName), OWN_USER)
             runCurrent()
-            // 前面なので、続く同期が 1 回起きてメールを読む
+            // フォアグラウンドなので、続く同期が 1 回起きてメールを読む
             assertEquals(listOf(MAPS, MAIL), reader.reads)
             assertEquals(0 to 0, actor.pendingNotices())
         }
@@ -230,7 +230,7 @@ class IndexActorTest {
             assertEquals(listOf(MAPS), reader.reads)
             assertEquals(1 to 0, actor.pendingNotices())
 
-            // 裏の間は溜めるだけ。前面になったら同期する
+            // バックグラウンドの間は溜めるだけ。フォアグラウンドになったら同期する
             reader.duringRead = {}
             actor.packagesChanged(listOf(MAIL.packageName), OWN_USER)
             runCurrent()
@@ -297,7 +297,7 @@ class IndexActorTest {
             )
             reader.failures.clear()
 
-            // このアプリの更新だけ: 欠けのある組だけを読み直す
+            // このアプリの更新だけ: エラーのあるプロファイル別パッケージだけを読み直す
             reader.reads.clear()
             val updated = actor(FaultyIndexStorage(database()), appVersion = 2)
             updated.requestSync().await()
@@ -308,7 +308,7 @@ class IndexActorTest {
                     ?.issue,
             )
 
-            // 言語と OS の更新: すべての組を読み直す
+            // 言語と OS の更新: すべてのプロファイル別パッケージを読み直す
             reader.reads.clear()
             reader.environment = reader.environment.copy(locale = "en-US", osBuild = "build-2")
             val restarted = actor(FaultyIndexStorage(database()), appVersion = 2)
@@ -341,7 +341,7 @@ class IndexActorTest {
                     ?.entries,
             )
 
-            // アーカイブ: 補助の材料を読まないので、提供元のキーが消える。復元で戻る
+            // アーカイブ: 追加のアプリ情報を読まないので、提供元のキーが消える。復元で戻る
             reader.install(MAPS, reader.app(MAPS).copy(archived = true))
             actor.requestSync().await()
             assertFalse("pub:CN=Maps" in actor.snapshot.value.keyTexts(MAPS))
@@ -366,7 +366,7 @@ class IndexActorTest {
                     ?.retry,
             )
 
-            // 一時的な失敗の再試行の枠で、次の同期に 1 回だけ読み直す
+            // 一時的な失敗の再試行フラグで、次の同期に 1 回だけ読み直す
             reader.failures.clear()
             actor.requestSync().await()
             assertTrue("pub:CN=Maps" in actor.snapshot.value.keyTexts(MAPS))
@@ -393,7 +393,7 @@ class IndexActorTest {
             )
             assertFalse("name:地図" in actor.snapshot.value.keyTexts(MAPS))
 
-            // 不具合の疑いは自動で再試行しない。生成器を直して版を上げると作り直す
+            // 不具合の疑いは自動で再試行しない。生成器を直してバージョンを上げると作り直す
             keys.failing.clear()
             actor.requestSync().await()
             assertFalse("name:地図" in actor.snapshot.value.keyTexts(MAPS))
@@ -436,7 +436,7 @@ class IndexActorTest {
             runCurrent()
             assertEquals(IndexSnapshot.EMPTY, actor.snapshot.value)
             assertEquals("java.io.IOException", actor.status.value.loadFailure)
-            // 保存の再試行だけでは、同期の前に空の写しで上書きしない
+            // 保存の再試行だけでは、同期の前に空のスナップショットで上書きしない
             actor.retrySave().await()
             assertTrue(storage.saves.isEmpty())
 
@@ -451,14 +451,14 @@ class IndexActorTest {
             reader.install(MAPS, app("地図"))
             val actor = actor(FaultyIndexStorage(database()))
             actor.requestSync().await()
-            // Callback のない変更（プロセスがない間の更新）も、前面への復帰の観測で拾う
+            // Callback のない変更（プロセスがない間の更新）も、フォアグラウンド復帰の観測で拾う
             reader.install(MAIL, app("メール"))
             actor.setForeground(true)
             runCurrent()
             assertEquals(setOf(MAPS, MAIL), actor.snapshot.value.packages.keys)
             assertEquals(2, reader.observeCalls)
 
-            // 続けて送った前面への復帰と同期の頼みは、1 回の観測にまとめる
+            // 続けて送ったフォアグラウンド復帰と同期リクエストは、1 回の観測にまとめる
             actor.setForeground(false)
             actor.setForeground(true)
             actor.requestSync().await()
@@ -470,7 +470,7 @@ class IndexActorTest {
         runTest {
             reader.install(MAPS, app("地図"))
             val actor = actor(FaultyIndexStorage(database()))
-            // 前面への復帰で始めた同期の途中に、画面と更新の後の仕事の頼みが届く
+            // フォアグラウンド復帰で始めた同期の途中に、画面と更新後のジョブのリクエストが届く
             val replies = ArrayList<Deferred<Unit>>()
             reader.duringRead = {
                 if (replies.isEmpty()) {
@@ -493,7 +493,7 @@ class IndexActorTest {
             val actor = actor(FaultyIndexStorage(database()))
             actor.setForeground(true)
             actor.requestSync().await()
-            // 同期を始める直前の前面の状態で決める
+            // 同期を始める直前のフォアグラウンド状態で決める
             actor.packagesChanged(listOf(MAPS.packageName), OWN_USER)
             actor.setForeground(false)
             runCurrent()
@@ -530,7 +530,7 @@ class IndexActorTest {
             runCurrent()
             assertEquals(listOf(setOf(MAPS, MAIL)), stale)
 
-            // アイコンだけが替わった更新。読み直しても写しは同じだが、失効は流す
+            // アイコンだけが替わった更新。読み直してもスナップショットは同じだが、失効は流す
             val before = actor.snapshot.value
             actor.packagesChanged(listOf(MAPS.packageName), OWN_USER)
             actor.requestSync().await()
@@ -574,7 +574,7 @@ class IndexActorTest {
 
     @Test
     fun manyConcurrentSendersLeaveTheSnapshotEqualToTheDatabase() {
-        // 本物のスレッドで、書き手も多くの送り手も並行に動かす
+        // 本物のスレッドで、アクターも多くの呼び出し元も並行に動かす
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             val names = (0 until 6).map { "io.example.app$it" }

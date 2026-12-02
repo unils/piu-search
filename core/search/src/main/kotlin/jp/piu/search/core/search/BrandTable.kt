@@ -6,7 +6,7 @@ import jp.piu.search.core.text.NormalizedText
 import jp.piu.search.core.text.TextNormalizer
 
 /**
- * 英字のブランド名の読みの表（matching.md の「英字のブランド名の読み」）。綴り → 読みの一覧。
+ * 英字のブランド名辞書（matching.md の「英字のブランド名の読み」）。綴り → 読みの一覧。
  *
  * 形態素解析器は英字の語に読みを付けないので、アプリ名の英字の語（Yahoo・LINE など）の読みをここで補う。
  * 中身は `brands.tsv`（この型と同じパッケージの資源）にあり、書式の検査は `tools:dict` が `check` で行う。
@@ -56,7 +56,7 @@ public class BrandTable private constructor(
         /**
          * TSV の行 [lines] から表を作る。
          *
-         * 空の行と `#` で始まる行は飛ばす。綴りは念のため [TextNormalizer.strict] にかけてから鍵にする
+         * 空の行と `#` で始まる行は飛ばす。綴りは念のため [TextNormalizer.strict] にかけてからキーにする
          * （正規化済みであることは `tools:dict` が確かめるが、引く側と同じ形にそろうことをここでも保つ）。
          * 同じ綴りが 2 回出たら、読みを後ろに足す。
          *

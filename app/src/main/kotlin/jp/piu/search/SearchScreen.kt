@@ -100,43 +100,43 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 
-/** テストから検索窓を探すための印。 */
+/** テストから検索窓を探すためのテストタグ。 */
 const val SEARCH_FIELD_TAG = "search_field"
 
-/** テストから結果の一覧を探すための印。 */
+/** テストから結果の一覧を探すためのテストタグ。 */
 const val RESULTS_TAG = "results"
 
-/** テストから「見つかりません」を探すための印。 */
+/** テストから「見つかりません」を探すためのテストタグ。 */
 const val NO_MATCH_TAG = "no_match"
 
-/** テストから「すべてのアプリ」のボタン（検索窓の横）を探すための印。 */
+/** テストから「すべてのアプリ」のボタン（検索窓の横）を探すためのテストタグ。 */
 const val ALL_APPS_BUTTON_TAG = "all_apps_button"
 
-/** テストから「すべてのアプリ」の一覧を探すための印。 */
+/** テストから「すべてのアプリ」の一覧を探すためのテストタグ。 */
 const val ALL_APPS_LIST_TAG = "all_apps_list"
 
-/** テストから頭文字の索引を探すための印。 */
+/** テストから頭文字インデックスを探すためのテストタグ。 */
 const val SECTION_INDEX_TAG = "section_index"
 
-/** テストから「仕事用に N 件」のボタンを探すための印。 */
+/** テストから「仕事用に N 件」のボタンを探すためのテストタグ。 */
 const val WORK_MATCHES_TAG = "work_matches"
 
-/** テストから「個人用｜仕事用」の切り替えを探すための印。 */
+/** テストから「個人用｜仕事用」の切り替えを探すためのテストタグ。 */
 const val PROFILE_SWITCH_TAG = "profile_switch"
 
-/** テストから一時停止中の知らせを探すための印。 */
+/** テストから一時停止中の通知を探すためのテストタグ。 */
 const val WORK_PAUSED_TAG = "work_paused"
 
-/** テストから索引の知らせを探すための印。 */
+/** テストから索引に関する通知を探すためのテストタグ。 */
 const val INDEX_NOTICE_TAG = "index_notice"
 
-/** テストから設定のボタン（検索窓の中）を探すための印。 */
+/** テストから設定のボタン（検索窓の中）を探すためのテストタグ。 */
 const val SETTINGS_BUTTON_TAG = "settings_button"
 
-/** テストから救済の知らせを探すための印。 */
+/** テストから自動学習（R2）の通知を探すためのテストタグ。 */
 const val RESCUE_NOTICE_TAG = "rescue_notice"
 
-/** テストから長押しのメニューの項目を探すための印。 */
+/** テストから長押しメニューの項目を探すためのテストタグ。 */
 fun rowActionTag(action: RowAction): String = "row_action_${action.name}"
 
 /**
@@ -170,21 +170,21 @@ data class ProfileSwitch(
  * @param onRowAction 長押しのメニューの項目を選んだとき
  * @param onboarding 初回の案内。出すときだけ渡す。検索語が空の間、最近・よく使うアプリの代わりに出す
  * @param focusKey 変わるたびに、検索窓へ入力を向け直してキーボードを出す（呼び出し直されたとき）
- * @param notices 出す救済の知らせ。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
- * @param onUndoNotice 知らせの［取り消す］を押したとき
- * @param onNoticeDone 知らせを下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
+ * @param notices 出す自動学習（R2）の通知。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
+ * @param onUndoNotice 通知の［取り消す］を押したとき
+ * @param onNoticeDone 通知を下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
  * @param onRowCapacity 検索の結果の一覧で、1 位から切れずに収まった行の数が決まったとき・変わったとき（学習の「見えていた」上位の件数に使う）。
  *   描いた行の高さで数えるので、大きな文字で行が折り返せば少なくなる
  * @param onScrolled 結果の一覧をスクロールしたとき
  * @param searchBarOnTop 検索窓を画面の上に置く（設定）
- * @param showReasons 出た理由を行に出す（設定）。出さなくても、長押しのメニューの出し分けには理由を使う
- * @param indexNotice 索引の知らせ（ui.md の「索引に関する通知」）。なければ null
- * @param onIndexNotice 索引の知らせを押したとき（「索引の状態」を開く）
- * @param noticeBaseMillis 救済の知らせを出す時間の基準（ミリ秒）。ユーザー補助の「操作の時間」の設定があれば、それに合わせて延ばす
+ * @param showReasons 一致項目を行に出す（設定）。出さなくても、長押しメニューの出し分けには一致項目を使う
+ * @param indexNotice 索引に関する通知（ui.md の「索引に関する通知」）。なければ null
+ * @param onIndexNotice 索引に関する通知を押したとき（「索引の状態」を開く）
+ * @param noticeBaseMillis 自動学習（R2）の通知を出す時間の基準（ミリ秒）。ユーザー補助の「操作の時間」の設定があれば、それに合わせて延ばす
  * @param openRecordFailed 前にアプリを開いたときの、起動の記録か学習の保存の失敗を控えめに出す
  * @param recordsRebuilt 記録の DB が壊れていたので新しく始めたことを、同じ場所に控えめに出す
- * @param onRecordsRebuiltShown [recordsRebuilt] の知らせを出したとき（1 回だけ知らせるため、書き手の印を下ろす）
- * @param workPausedNotice 仕事用アプリが一時停止中である知らせを出す。既定は、切り替えで仕事用を選んでいて一時停止中のとき
+ * @param onRecordsRebuiltShown [recordsRebuilt] の通知を出したとき（1 回だけ通知するため、アクターのフラグを下ろす）
+ * @param workPausedNotice 仕事用アプリが一時停止中である通知を出す。既定は、切り替えで仕事用を選んでいて一時停止中のとき
  * @param onOpenSettings 設定のボタンを押したとき。null ならボタンを出さない。ボタンは検索語が空の間だけ、検索窓の中に小さく出す
  */
 @Composable
@@ -225,10 +225,10 @@ fun SearchScreen(
     val snackbar = remember { SnackbarHostState() }
     val shownFor = noticeMillis(LocalContext.current, noticeBaseMillis)
     RescueNoticeEffect(notices.firstOrNull(), query, shownFor, snackbar, onUndoNotice, onNoticeDone)
-    // 打ち始めたら知らせを下げる。知らせは検索窓の直上（結果の 1 位の位置）に出るため
+    // 打ち始めたら通知を下げる。通知は検索窓の直上（結果の 1 位の位置）に出るため
     LaunchedEffect(query) { if (query.isNotEmpty()) snackbar.currentSnackbarData?.dismiss() }
     // testTag を画面の外（UiAutomator）から resource-id として引けるようにする。
-    // R8 を通した版の計器テスト（:release-test）と起動の計測（:benchmark）が、アプリの外から検索窓を探すため
+    // R8 を通した版のインストルメンテーションテスト（:release-test）と起動の計測（:benchmark）が、アプリの外から検索窓を探すため
     Surface(modifier = modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         // 広い画面では幅を抑えて中央に置く（ReadableWidth）
         ReadableWidth(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -320,8 +320,8 @@ private class RowHandlers(
 )
 
 /**
- * 救済の知らせを出す時間（ミリ秒）。API 29 以上はユーザー補助の「操作の時間」の設定（[AccessibilityManager.getRecommendedTimeoutMillis]）に従い、
- * 28 は [baseMillis] のまま。知らせは文と［取り消す］の両方を持つので、読む時間と操作の時間の両方を見込む。
+ * 自動学習（R2）の通知を出す時間（ミリ秒）。API 29 以上はユーザー補助の「操作の時間」の設定（[AccessibilityManager.getRecommendedTimeoutMillis]）に従い、
+ * 28 は [baseMillis] のまま。通知は文と［取り消す］の両方を持つので、読む時間と操作の時間の両方を見込む。
  */
 internal fun noticeMillis(
     context: Context,
@@ -334,10 +334,10 @@ internal fun noticeMillis(
 }
 
 /**
- * 救済の知らせ [notice] を［取り消す］つきで [millis] だけ出す。
+ * 自動学習（R2）の通知 [notice] を［取り消す］つきで [millis] だけ出す。
  *
  * Material の Snackbar の長さは 4 秒か 10 秒しか選べず、ユーザー補助の時間も使えないので、期限なしで出して自分で下げる。
- * 検索語 [query] があるときは出さずに消費する。知らせは結果の 1 位に重なるため、打ち始めて下げた後の次の知らせも出さない。
+ * 検索語 [query] があるときは出さずに消費する。通知は結果の 1 位に重なるため、打ち始めて下げた後の次の通知も出さない。
  */
 @Composable
 private fun RescueNoticeEffect(
@@ -431,7 +431,7 @@ private fun SearchField(
                     Icon(painterResource(R.drawable.ic_clear), contentDescription = stringResource(R.string.clear_query))
                 }
             } else if (onOpenSettings != null) {
-                // 設定の入口。目立たせないよう、検索語が空の間だけ検索窓の中に、文字より薄い色で置く。
+                // 設定画面を開くボタン。目立たせないよう、検索語が空の間だけ検索窓の中に、文字より薄い色で置く。
                 // 呼び出し直すと検索語は空に戻るので、いつでも 1 回の操作で届く
                 IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(SETTINGS_BUTTON_TAG)) {
                     Icon(
@@ -447,7 +447,7 @@ private fun SearchField(
         keyboardActions = KeyboardActions(onSearch = { onSearchAction() }),
     )
     if (autoFocus) {
-        // 検索窓に焦点が来た（打てるようになった）ときを、画面を描き終えた時刻として OS に知らせる（reportFullyDrawn）。
+        // 検索窓に入力フォーカスが移った（打てるようになった）ときを、画面を描き終えた時刻として OS に通知する（reportFullyDrawn）。
         // 起動の計測（:benchmark）が「呼び出してから打てるまで」を、最初の描画とは別に測るため。1 つの画面で 1 回だけ効く
         ReportDrawnWhen { focused }
         // 開いたとき・すべてのアプリから戻ったときは打てるようにし、すべてのアプリを出したら一覧が見えるようにキーボードを下げる
@@ -463,7 +463,7 @@ private fun SearchField(
     }
 }
 
-/** 検索を妨げない、小さな 1 行の知らせ。 */
+/** 検索を妨げない、小さな 1 行の通知。 */
 @Composable
 private fun QuietNotice(text: String) {
     Text(
@@ -475,7 +475,7 @@ private fun QuietNotice(text: String) {
 }
 
 /**
- * 索引の知らせの 1 行。行全体を押せるボタンにし（高さ 48 dp 以上）、末尾に「詳細」を付ける。
+ * 索引に関する通知の 1 行。行全体を押せるボタンにし（高さ 48 dp 以上）、末尾に「詳細」を付ける。
  * 検索を妨げないよう、文は小さく控えめな色にする。
  */
 @Composable
@@ -573,7 +573,7 @@ private fun NoMatch(
                 Text(pluralStringResource(R.plurals.work_matches, workMatches, workMatches), textAlign = TextAlign.Center)
             }
         }
-        // 検索で出なかったアプリを選ぶ入口（学習の材料）。大きめにする（ui.md の「検索画面」）
+        // 検索で出なかったアプリを選ぶボタン（自動学習の元になる）。大きめにする（ui.md の「検索画面」）
         FilledTonalButton(onClick = onShowAllApps, modifier = Modifier.heightIn(min = 56.dp)) {
             Icon(painterResource(R.drawable.ic_apps), contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -612,7 +612,7 @@ private fun AllAppsList(
 }
 
 /**
- * 右端の頭文字の索引。押すか、なぞった位置の見出しへ飛ぶ。
+ * 右端の頭文字インデックス。押すか、なぞった位置の見出しへ飛ぶ。
  *
  * 字の大きさは高さに合わせる（キーボードを出したままでも収まるように）。入りきらなければ、何個かおきに出す。
  * 1 字ずつの高さは 48 dp に届かないので、索引の全体を 1 つの部品（なぞって選ぶ帯）にし、幅を 48 dp 取る（ui.md の「タップ対象は 48 dp 以上」）。
@@ -733,7 +733,7 @@ private fun SuggestionList(
     val recentTitle = stringResource(R.string.suggestions_recent)
     val frequentTitle = stringResource(R.string.suggestions_frequent)
     LazyColumn(modifier = Modifier.fillMaxWidth().testTag(RESULTS_TAG), reverseLayout = !rows.fromTop) {
-        // 下から上へ並べるときは、見出しを各組の後に置くと上に出る。上から並べるときは前に置く
+        // 下から上へ並べるときは、見出しを各グループの後に置くと上に出る。上から並べるときは前に置く
         val fromTop = rows.fromTop
         if (fromTop && content.recent.isNotEmpty()) item(key = "recent_title") { SectionTitle(recentTitle) }
         resultItems(content.recent, rows)
@@ -748,7 +748,7 @@ private fun LazyListScope.resultItems(
     results: List<ResultRow>,
     rows: RowHandlers,
 ) {
-    // 鍵は Bundle に入る型にする（一覧の位置を保存するため）
+    // キーは Bundle に入る型にする（一覧の位置を保存するため）
     items(results, key = { "${it.app.profileSerial}/${it.app.packageName}/${it.app.activityName}" }) { row ->
         ResultRowItem(row, rows)
     }
@@ -762,12 +762,12 @@ private fun ResultRowItem(
     val resources = LocalResources.current
     val reason = row.reason?.takeIf { rows.showReasons }?.let { describeReason(it, resources) }
     val actions = rows.menuFor(row)
-    // 混ぜて出すと同じ名前のアプリが個人用と仕事用に並ぶ。アイコンの印は読み上げに出ないので、状態として読ませる
+    // 混ぜて出すと同じ名前のアプリが個人用と仕事用に並ぶ。アイコンのバッジは読み上げに出ないので、状態として読ませる
     val workState = if (row.isWork) stringResource(R.string.profile_work) else null
     var menuOpen by remember { mutableStateOf(false) }
     // メニューは行のすぐ下に出す。Box で行とメニューの位置を揃える
     Box {
-        // combinedClickable は子の文をまとめて読ませるので、TalkBack では「名前、出た理由」と読まれる。
+        // combinedClickable は子の文をまとめて読ませるので、TalkBack では「名前、一致項目」と読まれる。
         // 長押しは TalkBack の操作の一覧にも「メニュー」として出る
         Row(
             modifier =
@@ -863,14 +863,14 @@ private fun CenteredMessage(
 /** 結果の 1 行の高さの下限。一覧に収まる行の数を見積もる。 */
 private val ROW_MIN_HEIGHT = 56.dp
 
-/** 救済の知らせを出す時間（ミリ秒）。「数秒」（ui.md）。読んで［取り消す］を押せる長さにした（仮）。 */
+/** 自動学習（R2）の通知を出す時間（ミリ秒）。「数秒」（ui.md）。読んで［取り消す］を押せる長さにした（仮）。 */
 internal const val NOTICE_MILLIS = 6_000L
 
 /** 押せる部分の大きさの下限（dp。ui.md）。 */
 private const val MIN_TOUCH_DP = 48
 
-/** 頭文字の索引の 1 字に取る高さの下限（dp）。これより低くなるなら、何個かおきに出す。 */
+/** 頭文字インデックスの 1 字に取る高さの下限（dp）。これより低くなるなら、何個かおきに出す。 */
 private const val MIN_INDEX_ITEM_DP = 16f
 
-/** 頭文字の索引の字の大きさの上限（dp）。 */
+/** 頭文字インデックスの字の大きさの上限（dp）。 */
 private const val MAX_INDEX_FONT_DP = 14

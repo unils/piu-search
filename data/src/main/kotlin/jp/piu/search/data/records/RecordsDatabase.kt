@@ -22,10 +22,10 @@ import java.io.File
 import java.util.concurrent.Callable
 
 /**
- * 記録の DB（Room の版 7。学習・起動の記録・インストールの印）。[RecordsActor] の保存先で、ほかから読み書きしない
- * （外からは [RecordsActor.open] だけで開く。同じ DB に書き手を 2 つ作らないため）。
+ * 記録 DB（Room バージョン 7。学習・起動の記録・インストール識別子）。[RecordsActor] の保存先で、ほかから読み書きしない
+ * （外からは [RecordsActor.open] だけで開く。同じ DB にアクターを 2 つ作らないため）。
  *
- * 読み書きはファイルに触れるので、画面のスレッドでは呼ばない（Room が例外を投げる）。
+ * 読み書きはファイルに触れるので、メインスレッドでは呼ばない（Room が例外を投げる）。
  */
 internal class RecordsDatabase(
     private val room: RecordsRoomDatabase,
@@ -35,7 +35,7 @@ internal class RecordsDatabase(
     Closeable {
     private val dao = room.recordsDao()
 
-    // 転送の整理が済んだか。書き手は 1 つなので同期しない。整理が確定してから立て、失敗した読み込みの再試行でも整理を省かない
+    // 端末間移行の整理が済んだか。アクターは 1 つなので同期しない。整理が確定してから立て、失敗した読み込みの再試行でも整理を省かない
     private var guarded = guard == null
 
     override fun load(): StoredRecords {
@@ -43,7 +43,7 @@ internal class RecordsDatabase(
         return room.runInTransaction(
             Callable {
                 val rows = dao.learned()
-                // 上限を超える旧版の行は写しに見えず、消す操作も届かないので、読むときに消す（0.2.0 の LearnedStore と同じ）
+                // 上限を超える旧バージョンの行はスナップショットに見えず、消す操作も届かないので、読むときに消す（0.2.0 の LearnedStore と同じ）
                 val (kept, legacy) = rows.partition { LearningLimits.accepts(NormalizedText(it.query)) }
                 legacy.forEach { dao.deleteLearned(it.profileSerial, it.packageName, it.activityName, it.query) }
                 val launches =
@@ -61,7 +61,7 @@ internal class RecordsDatabase(
         // 整理の前に書いた行を、後の整理が前の端末の行と取り違えて消さないよう、書く前にも済ませる
         guard()
         room.runInTransaction {
-            // 全消去と整理を先に当てる。同じ書き込みで書く行を消さないため
+            // 全消去と整理を先に適用する。同じ書き込みで書く行を消さないため
             if (write.clearLearned) dao.clearLearned()
             if (write.clearLaunches) dao.clearLaunches()
             write.deleteSerials.forEach {
@@ -97,7 +97,7 @@ internal class RecordsDatabase(
         try {
             rebuiltMark?.delete()
         } catch (e: SecurityException) {
-            Log.w(TAG, "作り直しの印を消せない: ${e.javaClass.name}")
+            Log.w(TAG, "作り直しのフラグを消せない: ${e.javaClass.name}")
         }
     }
 
@@ -107,9 +107,9 @@ internal class RecordsDatabase(
 
     companion object {
         /**
-         * アプリの `databases` の下の [name] を開く。なければ作る。版 6 以前の DB なら、最初に触れたときに版 7 へ移行する。
-         * テストのため、[allowMainThread] で画面のスレッドからの読み書きを許せる（Robolectric はテストを画面のスレッドで動かす）。
-         * [name] が null ならメモリの上に作り、転送の整理をしない（印を比べる DB の印がないため）。
+         * アプリの `databases` の下の [name] を開く。なければ作る。バージョン 6 以前の DB なら、最初に触れたときにバージョン 7 へ移行する。
+         * テストのため、[allowMainThread] でメインスレッドからの読み書きを許せる（Robolectric はテストをメインスレッドで動かす）。
+         * [name] が null ならメモリの上に作り、端末間移行の整理をしない（識別子を比べる DB がないため）。
          */
         fun open(
             context: Context,
@@ -138,10 +138,10 @@ internal class RecordsDatabase(
             return RecordsDatabase(builder.build(), guard, mark)
         }
 
-        // 0.2.0 の InstallationGuard と同じファイル。同じ端末の更新で印を一致させるため
+        // 0.2.0 の InstallationGuard と同じファイル。同じ端末の更新でインストール識別子を一致させるため
         const val MARKER_FILE = "installation-id"
 
-        // 「壊れて作り直した」の印のファイルの名前の後ろ（DB の名前に付ける）
+        // 「壊れて作り直した」の初期化フラグのファイル名の末尾（DB の名前に付ける）
         const val REBUILT_SUFFIX = ".rebuilt"
 
         private fun ownSerialOf(context: Context): Long {

@@ -34,7 +34,7 @@ enum class WorkProfileMode {
  * 検索の画面の振る舞いを決める設定。
  *
  * @property searchBarPosition 検索窓の位置
- * @property showReasons 出た理由（「読み: …」など）を結果の行に出すか
+ * @property showReasons 一致項目（「読み: …」など）を結果の行に出すか
  * @property workProfileMode 仕事用プロファイルのアプリの扱い
  */
 data class SearchSettings(
@@ -57,9 +57,9 @@ data class Settings(
 /**
  * 利用者の設定（SharedPreferences）。設定画面の項目と、初回の案内を閉じたか。今の値は [settings] で流す。
  *
- * 索引の表（作り直せる写し）とは分け、アプリを消すかデータを消すまで残す。値が少なく小さいので、
+ * 索引の表（作り直せるスナップショット）とは分け、アプリを消すかデータを消すまで残す。値が少なく小さいので、
  * 依存を足す DataStore ではなく SharedPreferences にした。作るときに同期で読むので、案内や検索窓の位置が最初の描画で一瞬違って見えることもない。
- * 書き手はこの部品だけなので、書いたその場で流れも変える（`OnSharedPreferenceChangeListener` は使わない）。画面のスレッドから書く。
+ * 書き込みはこの部品だけなので、書いたその場で流れも変える（`OnSharedPreferenceChangeListener` は使わない）。メインスレッドから書く。
  * 列挙は名前で保存し、知らない名前（後の版で消した値など）は既定に戻す。
  */
 class SettingsStore(
@@ -71,7 +71,7 @@ class SettingsStore(
     /** 今の設定。画面はこれを購読するので、設定画面から戻ったときに読み直さなくてよい。 */
     val settings: StateFlow<Settings> = state.asStateFlow()
 
-    /** 初回の案内を閉じたか。閉じたら、設定画面で戻すまで出さない（ui.md の「呼び出し」）。 */
+    /** 初回の案内を閉じたか。閉じたら、設定画面で戻すまで出さない（ui.md の「すばやく開く方法」）。 */
     val onboardingDismissed: Boolean get() = state.value.onboardingDismissed
 
     /** 初回の案内を閉じたことを覚える。 */

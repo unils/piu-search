@@ -33,7 +33,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLauncherApps
 import org.robolectric.shadows.ShadowToast
 
-// 本物の画面・記録の書き手（piu.db）・OS への要求で、保存と起動の順序と、画面の寿命が変わっても古い完了で閉じないことを確かめる。
+// 本物の画面・記録のアクター（piu.db）・OS への要求で、保存と起動の順序と、画面の寿命が変わっても古い完了で閉じないことを確かめる。
 // 判断の細部（呼び直し・連打・失敗・一時停止）は SearchViewModelTest が偽の部品で確かめる
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [28, 37], qualifiers = "ja-rJP", application = TestApplication::class, shadows = [OpenFlowTest.LauncherShadow::class])
@@ -59,7 +59,7 @@ class OpenFlowTest {
         Robolectric.buildActivity(SearchActivity::class.java).setup().use { scenario ->
             ready(scenario)
             duringLaunch = {
-                // 学習と起動の記録は、OS に頼む前に同じトランザクションで書けている
+                // 学習と起動の記録は、OS にリクエストする前に同じトランザクションで書けている
                 assertEquals(1, savedInt("launch_stat", "launch_count"))
                 assertEquals(1, savedInt("learned", "rescued"))
                 assertEquals(0, ShadowToast.shownToastCount())
@@ -152,7 +152,7 @@ class OpenFlowTest {
         val vm = viewModel(scenario.get())
         vm.onQueryChange("おかね")
         vm.showAllApps(true)
-        // 派生の索引は裏のスレッドで作り、画面のスレッドで当てる。行が出るまで待つ
+        // 派生インデックスはバックグラウンドスレッドで作り、メインスレッドで当てる。行が出るまで待つ
         val until = System.currentTimeMillis() + TIMEOUT_MILLIS
         while ((vm.uiState.value.content as? SearchContent.AllApps)?.rows?.any { it.app == APP } != true) {
             check(System.currentTimeMillis() < until) { "行が出ない" }
@@ -163,7 +163,7 @@ class OpenFlowTest {
     }
 
     private fun choose(scenario: ActivityController<SearchActivity>) {
-        // 画面の行を押したときと同じ製品の入口（閉じかけ・壊れかけの画面の確認を含む）
+        // 画面の行を押したときと同じ本番の処理経路（閉じかけ・壊れかけの画面の確認を含む）
         scenario.get().openApp(APP)
         shadowOf(Looper.getMainLooper()).idle()
     }

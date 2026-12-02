@@ -2,9 +2,9 @@
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// R8 を通した版（app の benchmarkRelease）を端末に入れ、アプリの外から試す計器テスト（testing.md の「release APK の確認」）。
+// R8 を通した版（app の benchmarkRelease）を端末に入れ、アプリの外から試すインストルメンテーションテスト（testing.md の「release APK の確認」）。
 // テストのコードは R8 にかからず、アプリのクラスにも触れない（UiAutomator と shell で操作する）。
-// 名前を残すべきクラスを R8 が変えたときに、debug の計器テストでは見えない誤りとして落ちる
+// 名前を残すべきクラスを R8 が変えたときに、debug のインストルメンテーションテストでは見えない誤りとして落ちる
 plugins {
     alias(libs.plugins.android.test)
     id("piu.connected-test-checks")
@@ -55,7 +55,7 @@ android {
 }
 
 androidComponents {
-    // 相手は benchmarkRelease だけ。debug の版は app の計器テストが試す
+    // 相手は benchmarkRelease だけ。debug 版は app のインストルメンテーションテストが試す
     beforeVariants { it.enable = it.buildType == "benchmarkRelease" }
 }
 
@@ -73,9 +73,9 @@ dependencies {
     implementation(libs.androidx.test.uiautomator)
 }
 
-// テスト用のアプリ（test-apps/）を先に入れる。app の計器テストと同じく、本物の PackageManager を相手に索引を確かめる
+// テスト用のアプリ（test-apps/）を先に入れる。app のインストルメンテーションテストと同じく、本物の PackageManager を相手に索引を確かめる
 tasks.named { it == "connectedBenchmarkReleaseAndroidTest" }.configureEach {
     dependsOn(":test-apps:installTestApps")
-    // app の計器テストも本体（jp.piu.search）を入れて消すので、同時に回さない
+    // app のインストルメンテーションテストも本体（jp.piu.search）を入れて消すので、同時に回さない
     mustRunAfter(":app:connectedDebugAndroidTest")
 }

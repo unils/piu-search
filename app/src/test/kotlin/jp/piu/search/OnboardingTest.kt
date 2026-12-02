@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-// 初回の案内（ui.md の「呼び出し」）。閉じるまで出し、閉じたら画面を開き直しても、設定を読み直しても出ない
+// 初回の案内（ui.md の「すばやく開く方法」）。閉じるまで出し、閉じたら画面を開き直しても、設定を読み直しても出ない
 @RunWith(AndroidJUnit4::class)
 class OnboardingTest {
     @get:Rule

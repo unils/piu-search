@@ -11,7 +11,7 @@ import java.io.File
 
 class ReadingSupplementsEvalTest {
     @Test
-    fun `かなだけの表示名への読みの補いを評価する`() {
+    fun `かなだけの表示名への読みの補足辞書を評価する`() {
         val names = listOf("つうちょう", "ゆうちょつうちょう", "いちば", "つうちょういちば", "かよいちょうかんり", "しじょうちょうさ", "つうちょうxyz")
         val apps = names.mapIndexed { i, name -> EvalApp(name, "", "org.example.supplement$i", emptyList()) }
         val table = EvalSet.parse(EvalSet.resource("reading-supplements.tsv"))
@@ -19,12 +19,12 @@ class ReadingSupplementsEvalTest {
         val report = EvalReport(EvalRunner(apps, TestAnalyzers.generator, TestAnalyzers.kuromoji).run(EvalSet.queries(table)))
         val dir = File(System.getProperty("eval.reportDir") ?: "build/reports/eval").apply { mkdirs() }
         File(dir, "reading-supplements.md").writeText(report.markdown())
-        println("読みの補いの評価: ${EvalReport.percent(report.scoredTop3Rate)}")
+        println("読みの補足辞書の評価: ${EvalReport.percent(report.scoredTop3Rate)}")
         assertEquals(1.0, report.scoredTop3Rate, report.markdown())
     }
 
     @Test
-    fun `検索語の表記と辞書の読みと補いの読みをすべて残す`() {
+    fun `検索語の表記と辞書の読みと補足辞書の読みをすべて残す`() {
         val entries =
             listOf("通帳", "かよいちょう", "つうちょう").mapIndexed { i, label ->
                 AppEntry(AppId("org.example.reading$i", "main", 0), label)
@@ -43,7 +43,7 @@ class ReadingSupplementsEvalTest {
     }
 
     @Test
-    fun `検索語の読みは辞書の候補を先に残し、補いの組み合わせを上限まで作る`() {
+    fun `検索語の読みは辞書の候補を先に残し、補足辞書の組み合わせを上限まで作る`() {
         val query = SearchQuery.of("通帳 市場").withReading(TestAnalyzers.kuromoji)
         assertEquals("かよいちょうしじょう", query.reading?.value)
         assertEquals(

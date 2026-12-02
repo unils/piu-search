@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test
 /** 記録の規則の具体例（読み込みの失敗・保存の失敗・取り消し・その場のプロファイルの確認と削除・整理・読み込み）。 */
 class RecordsRulesTest {
     @Test
-    fun `読み込みの失敗の間は、空の写しから計算も書き込みもせずに失敗を返す`() {
+    fun `読み込みの失敗の間は、空のスナップショットから計算も書き込みもせずに失敗を返す`() {
         val failed = RecordsRules.loadFailed(RecordsState.INITIAL, "android.database.sqlite.SQLiteException")
         for (state in listOf(RecordsState.INITIAL, failed)) {
             val change = RecordsRules.change(state, RecordsRequest.Suppress(pair("てんき", WEATHER), NOW), UNKNOWN)
@@ -29,13 +29,13 @@ class RecordsRulesTest {
             assertSame(state, change.next)
             assertEquals(RecordsResult.Failure(RecordsFailure.NOT_LOADED), change.result)
         }
-        // 次の頼みで読み直せば受ける
+        // 次のリクエストで読み直せば受ける
         val ready = RecordsRules.loaded(failed, UserRecords.EMPTY, emptySet(), UNKNOWN)
         assertTrue(RecordsRules.change(ready, RecordsRequest.Suppress(pair("てんき", WEATHER), NOW), UNKNOWN).write != null)
     }
 
     @Test
-    fun `記録の保存に失敗したら、写しも知らせも変わらない`() {
+    fun `記録の保存に失敗したら、スナップショットも通知も変わらない`() {
         val state = ready()
         val change = RecordsRules.change(state, open(rescues = listOf(pair("おかね", PAY))), UNKNOWN)
         assertEquals(1, (change.result as RecordsResult.Success).notices.size)
@@ -83,7 +83,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `救済の知らせを取り消すと記録する前に戻し、同じセッションの選択の分は残す`() {
+    fun `自動学習の通知を取り消すと記録する前に戻し、同じセッションの選択の分は残す`() {
         val before = LearnedRecord(NormalizedText("てんき"), WEATHER, 2, NOW - DAY, rescued = false)
         val state = ready(UserRecords(LearnedMemory(listOf(before)), LaunchHistory.EMPTY))
         val both = pair("てんき", WEATHER)
@@ -122,20 +122,20 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `取り消しは知らせの識別子で照合する`() {
+    fun `取り消しは通知の識別子で照合する`() {
         val rescue = pair("おかね", PAY)
         val first = apply(ready(), open(rescues = listOf(rescue)))
         val firstId = first.notices.single().id
         val second = apply(apply(first, RecordsRequest.Undo(firstId)), open(rescues = listOf(rescue), at = NOW + 1))
         val secondId = second.notices.single().id
         assertTrue(secondId != firstId)
-        // 前の知らせの取り消しでは、後の救済を消さない
+        // 前の通知の取り消しでは、後の自動学習を消さない
         assertNull(RecordsRules.change(second, RecordsRequest.Undo(firstId), UNKNOWN).write)
         assertTrue(rescue !in apply(second, RecordsRequest.Undo(secondId)).records!!.learned.records)
     }
 
     @Test
-    fun `知らせを出し終えても、取り消しの材料は保つ`() {
+    fun `通知を出し終えても、取り消し用の変更前データは保つ`() {
         val opened = apply(ready(), open(rescues = listOf(pair("おかね", PAY))))
         val id = opened.notices.single().id
         val consumed = RecordsRules.consumeNotice(opened, id)
@@ -144,10 +144,10 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `抑制した組の救済は学習に当たらないので、知らせも取り消しの材料も作らない`() {
+    fun `非表示設定の組の自動学習は学習に当たらないので、通知も取り消し用の変更前データも作らない`() {
         val suppressed = apply(ready(), RecordsRequest.Suppress(pair("おかね", PAY), NOW))
         val change = RecordsRules.change(suppressed, open(rescues = listOf(pair("おかね", PAY), pair("おかね", WEATHER))), UNKNOWN)
-        // 当たった救済（抑制していない組）だけに知らせを作る
+        // 当たった自動学習（非表示設定でない組）だけに通知を作る
         assertEquals(listOf(pair("おかね", WEATHER)), (change.result as RecordsResult.Success).notices.map { it.pair })
         val next = RecordsRules.commit(change, written = true)
         assertEquals(listOf(pair("おかね", WEATHER)), next.notices.map { it.pair })
@@ -226,7 +226,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `読み込んだ起動の記録の Map を後で変えても、写しも次の書き込みも変わらない`() {
+    fun `読み込んだ起動の記録の Map を後で変えても、スナップショットも次の書き込みも変わらない`() {
         val source = mutableMapOf(WEATHER to LaunchRecord(1, NOW))
         val state = RecordsRules.loaded(RecordsState.INITIAL, UserRecords(LearnedMemory.EMPTY, LaunchHistory(source)), setOf(0), UNKNOWN)
         source[WEATHER] = LaunchRecord(9, NOW)
@@ -239,7 +239,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `写しに見えない行だけを持つ番号も、表の番号から整理の対象にする`() {
+    fun `スナップショットに見えない行だけを持つ番号も、表の番号から整理の対象にする`() {
         val hidden = LearnedRecord(NormalizedText("あ".repeat(80)), AppId("jp.example.mail", "Inbox", WORK), 1, NOW, rescued = false)
         val records = UserRecords(LearnedMemory(listOf(hidden)), LaunchHistory.EMPTY)
         assertTrue(records.serials.isEmpty())
@@ -307,7 +307,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `整理を待つプロファイルの記録は、整理が終わる前から画面に出す写しに出さず、保存の基準には整理まで残す`() {
+    fun `整理を待つプロファイルの記録は、整理が終わる前から画面に出すスナップショットに出さず、保存の基準には整理まで残す`() {
         val work = AppId("jp.example.mail", "Inbox", WORK)
         val opened = apply(ready(), open(selection = pair("めーる", work), launched = work), exists(0, WORK))
         val removed = RecordsRules.checked(opened, exists(0))
@@ -321,7 +321,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `既にある行への読み込みは、回数は大きいほう・救済と印はどちらかにあれば残し・時刻は読み込みの時刻にそろえる`() {
+    fun `既にある行への読み込みは、回数は大きいほう・自動学習と非表示設定はどちらかにあれば残し・時刻は読み込みの時刻にそろえる`() {
         val old = LearnedRecord(NormalizedText("てんき"), WEATHER, 5, NOW + DAY, rescued = false, suppressed = true)
         val state = ready(UserRecords(LearnedMemory(listOf(old)), LaunchHistory.EMPTY))
         val imported = LearnedRecord(NormalizedText("てんき"), WEATHER, 3, NOW - DAY, rescued = true, suppressed = false)
@@ -334,7 +334,7 @@ class RecordsRulesTest {
     }
 
     @Test
-    fun `忘却と削除は学習だけを変え、変わらなければ書かない`() {
+    fun `期限切れデータの自動削除と削除は学習だけを変え、変わらなければ書かない`() {
         val old = LearnedRecord(NormalizedText("てんき"), WEATHER, 1, NOW - LearningConfig.DEFAULT.forgetAfterMillis, rescued = false)
         val state = ready(UserRecords(LearnedMemory(listOf(old)), LaunchHistory.EMPTY))
         assertEquals(setOf(pair("てんき", WEATHER)), RecordsRules.change(state, RecordsRequest.Forget(NOW), UNKNOWN).write!!.learnedDelete)

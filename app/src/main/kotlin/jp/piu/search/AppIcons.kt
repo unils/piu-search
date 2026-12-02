@@ -27,7 +27,7 @@ interface AppIcons {
     /** メモリにある [app] のアイコン。なければ null（[load] で読む）。 */
     fun cached(app: AppId): ImageBitmap?
 
-    /** [app] のアイコンを裏で読み、メモリに置く。読めなければ null。 */
+    /** [app] のアイコンをバックグラウンドで読み、メモリに置く。読めなければ null。 */
     suspend fun load(app: AppId): ImageBitmap?
 }
 
@@ -36,7 +36,7 @@ interface AppIcons {
  *
  * アイコンはデータベースに入れず、使うときに読んでメモリ（LRU）に置く。アプリの更新でアイコンが変わっても、
  * 索引の作り直しを待たずに新しいものが出るため。`LauncherActivityInfo.getBadgedIcon` は、
- * 仕事用プロファイルのアプリに OS の標準の印（かばん）を重ねて返す。
+ * 仕事用プロファイルのアプリに OS 標準のかばんバッジを重ねて返す。
  */
 class LauncherAppIcons(
     context: Context,
@@ -86,7 +86,7 @@ class LauncherAppIcons(
             null
         }
 
-    /** 更新されたパッケージのすべての入口・プロファイルのアイコンを手放す。 */
+    /** 更新されたパッケージのすべての起動用 Activity・プロファイルのアイコンを手放す。 */
     fun invalidate(packages: Set<String>) {
         synchronized(lock) {
             cache

@@ -2,10 +2,10 @@
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// 辞書の資源（brands.tsv など）を検査する道具。どのモジュールからも依存させず、APK に入れない
+// 辞書リソース（brands.tsv など）を検査するツール。どのモジュールからも依存させず、APK に入れない
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    // core:* と同じ検査（依存に Android がないこと・網羅率）を掛ける。検査の誤りで表の誤りを見逃さないため
+    // core:* と同じ検査（依存に Android がないこと・網羅率（行カバレッジ））を掛ける。検査の誤りで辞書の誤りを見逃さないため
     id("piu.core-checks")
     id("piu.kdoc-check")
 }
@@ -39,7 +39,7 @@ val brandTable: File =
 
 tasks.test {
     useJUnitPlatform()
-    // 同梱の表そのものもテストで読む。表を変えたらテストを回し直す
+    // 同梱のブランド名辞書そのものもテストで読む。辞書を変えたらテストを回し直す
     inputs.file(brandTable).withPropertyName("brandTable").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("brandTable", brandTable.absolutePath)
 }

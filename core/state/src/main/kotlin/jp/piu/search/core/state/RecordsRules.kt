@@ -8,13 +8,13 @@ import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearnedRecord
 import jp.piu.search.core.search.LearningDecision
 
-/** 記録の読み込みの状態。失敗を空の記録に置き換えない（空の写しから保存すると、保存済みの記録を上書きするため）。 */
+/** 記録の読み込みの状態。失敗を空の記録に置き換えない（空のスナップショットから保存すると、保存済みの記録を上書きするため）。 */
 internal sealed interface RecordsLoad {
-    /** 読み込み中。変更の頼みは読み込みを待つ（待つのは呼ぶ側）。 */
+    /** 読み込み中。変更のリクエストは読み込みを待つ（待つのは呼ぶ側）。 */
     data object Loading : RecordsLoad
 
     /**
-     * 読み込みに失敗した。次の頼みと前面への復帰で読み直す。
+     * 読み込みに失敗した。次のリクエストとフォアグラウンドへの復帰で読み直す。
      *
      * @property cause 理由
      */
@@ -25,7 +25,7 @@ internal sealed interface RecordsLoad {
     /**
      * 読めた。
      *
-     * @property records 写し
+     * @property records スナップショット
      */
     data class Ready(
         val records: UserRecords,
@@ -33,15 +33,15 @@ internal sealed interface RecordsLoad {
 }
 
 /**
- * 頼みを処理するその場で、書き手が OS に問い合わせたプロファイルの存在。書き手は 1 本の列の中で順に問い合わせて渡す。
- * 削除したプロファイルの番号は覚えない。頼みのたびの問い合わせで今ない番号への書き込みを拒み、問い合わせに失敗した回の書き込みは受ける
+ * リクエストを処理するその場で、アクターが OS に問い合わせたプロファイルの存在。アクターは 1 本のキューの中で順に問い合わせて渡す。
+ * 削除したプロファイルの番号は覚えない。リクエストのたびの問い合わせで今ない番号への書き込みを拒み、問い合わせに失敗した回の書き込みは受ける
  * （その番号の記録は、次に存在を確かめた回の整理で消える）。
  */
 public sealed interface ProfileCheck {
     /**
      * 有効な一覧で確かめた。一覧の検証（自分の番号を含む・番号の取れない項目がない）は問い合わせる側が済ませる。
      *
-     * @param serials 存在するプロファイルのシリアル番号。自分の番号を含む。写し取って持つ
+     * @param serials 存在するプロファイルのシリアル番号。自分の番号を含む。コピーして持つ
      */
     public class Existing(
         serials: Collection<Long>,
@@ -64,10 +64,10 @@ public sealed interface ProfileCheck {
 private fun ProfileCheck.accepts(serial: Long): Boolean = this !is ProfileCheck.Existing || serial in serials
 
 /**
- * 救済の知らせ 1 つ（「「おかね」で PayPay を出すようにしました［取り消す］」）。
+ * 自動学習の通知 1 つ（「「おかね」で PayPay を出すようにしました［取り消す］」）。
  *
- * @property id 知らせの識別子。取り消すときに照合し、同じ内容の別の保存で作った知らせと取り違えない
- * @property pair 救済で記録した組
+ * @property id 通知の識別子。取り消すときに照合し、同じ内容の別の保存で作った通知と取り違えない
+ * @property pair 自動学習で記録した組
  * @property label 選んだ時点で固定したアプリの表示名
  * @property selection 同じセッションの選択。取り消しても選択の分は残す
  * @property at 記録した時刻
@@ -81,10 +81,10 @@ public data class RescueNotice(
 )
 
 /**
- * 取り消しの材料 1 つ。
+ * 取り消し用の変更前データ 1 つ。
  *
- * @property notice 知らせ
- * @property before 救済を記録する前の記録。なければ null
+ * @property notice 通知
+ * @property before 自動学習を記録する前の記録。なければ null
  */
 public data class UndoMaterial(
     val notice: RescueNotice,
@@ -92,17 +92,17 @@ public data class UndoMaterial(
 )
 
 /**
- * 記録の側の状態の全体（作った後は変えない）。知らせと取り消し材料はメモリだけに持つ。
+ * 記録側の状態の全体（不変）。通知と取り消し用の変更前データはメモリだけに持つ。
  *
- * DB の差分の基準にする保存した写し（[saved]）と、画面に出す写し（[records]）を分ける。消えたプロファイルの記録は、
- * 整理（DB から消す書き込み）が終わるまで保存した写しに残るが、画面には出さない（削除は整理を待たずに画面に効かせる）。
+ * DB の差分の基準にする保存済みスナップショット（[saved]）と、画面に出すスナップショット（[records]）を分ける。消えたプロファイルの記録は、
+ * 整理（DB から消す書き込み）が終わるまで保存済みスナップショットに残るが、画面には出さない（削除は整理を待たずに画面に効かせる）。
  *
- * @property load 読み込みの状態と保存した写し
+ * @property load 読み込みの状態と保存済みスナップショット
  * @property pendingPrune 記録から消すべきで、まだ消せていない番号（終わっていない整理）
- * @property notices まだ出し終えていない知らせ
- * @property undo 知らせの識別子 → まだ有効な取り消し材料
- * @property nextNoticeId 次の知らせの識別子
- * @property storedSerials DB の表に行のあるプロファイルの番号（表から直に数えた値）。写しに見えない行（長すぎる語の学習など）の番号も含み、
+ * @property notices まだ表示し終えていない通知
+ * @property undo 通知の識別子 → まだ有効な取り消し用の変更前データ
+ * @property nextNoticeId 次の通知の識別子
+ * @property storedSerials DB の表に行のあるプロファイルの番号（表から直に数えた値）。スナップショットに見えない行（長すぎる語の学習など）の番号も含み、
  *   整理の対象を決めるのに使う
  */
 @ConsistentCopyVisibility
@@ -117,14 +117,14 @@ public data class RecordsState internal constructor(
     // DB の差分の基準。消えたプロファイルの記録も、整理が終わるまで含む
     internal val saved: UserRecords? get() = (load as? RecordsLoad.Ready)?.records
 
-    /** 画面に出す写し。整理を待つプロファイルの記録を除く。読めていなければ null。 */
+    /** 画面に出すスナップショット。整理を待つプロファイルの記録を除く。読めていなければ null。 */
     public val records: UserRecords?
         get() = saved?.let { if (it.serials.none { s -> s in pendingPrune }) it else it.without(pendingPrune) }
 
     /** 読み込みに失敗した理由。失敗していなければ null。 */
     public val loadFailure: String? get() = (load as? RecordsLoad.Failed)?.cause
 
-    /** 知らせ [id] の取り消しがまだ有効か。 */
+    /** 通知 [id] の取り消しがまだ有効か。 */
     public fun canUndo(id: Long): Boolean = id in undo
 
     /** 定数。 */
@@ -134,15 +134,15 @@ public data class RecordsState internal constructor(
     }
 }
 
-/** 記録の変更の頼み。 */
+/** 記録の変更リクエスト。 */
 public sealed interface RecordsRequest {
     /**
-     * アプリを開いた: 学習の判定と起動の記録を 1 つの頼みにする（片方だけが保存されることをなくすため）。
+     * アプリを開いた: 学習の判定と起動の記録を 1 つのリクエストにする（片方だけが保存されることをなくすため）。
      *
      * @property decision 学習の判定
      * @property launched 起動の記録に数えるアプリ。数えないなら null
      * @property at 時刻
-     * @property labels 救済の組 → 選んだ時点で固定した表示名。ない組はパッケージ名を出す
+     * @property labels 自動学習の組 → 選んだ時点で固定した表示名。ない組はパッケージ名を出す
      */
     public data class Open(
         val decision: LearningDecision,
@@ -152,7 +152,7 @@ public sealed interface RecordsRequest {
     ) : RecordsRequest
 
     /**
-     * 「この語では出さない」の印を付ける。
+     * 検索語ごとの非表示設定（「この検索語では表示しない」）を設定する。
      *
      * @property pair 組
      * @property at 時刻
@@ -163,9 +163,9 @@ public sealed interface RecordsRequest {
     ) : RecordsRequest
 
     /**
-     * 救済を取り消す。
+     * 自動学習を取り消す。
      *
-     * @property noticeId 知らせの識別子
+     * @property noticeId 通知の識別子
      */
     public data class Undo(
         val noticeId: Long,
@@ -181,8 +181,8 @@ public sealed interface RecordsRequest {
     ) : RecordsRequest
 
     /**
-     * 学習の全消去。学習の表の全行を消し、起動の記録は残す（学習の一覧の画面の操作）。
-     * 起動の記録の全消去（[ClearLaunches]）と頼みを分ける。引数の既定値で両方を消す形だと、移植のときに起動の記録まで消しやすいため。
+     * 学習の全消去。学習テーブルの全行を消し、起動の記録は残す（学習データの一覧画面の操作）。
+     * 起動の記録の全消去（[ClearLaunches]）とリクエストを分ける。引数の既定値で両方を消す形だと、移植のときに起動の記録まで消しやすいため。
      */
     public data object ClearLearned : RecordsRequest
 
@@ -190,7 +190,7 @@ public sealed interface RecordsRequest {
     public data object ClearLaunches : RecordsRequest
 
     /**
-     * 書き出した学習を読み込んで合わせる。ファイルの読み取りと解析は呼ぶ側が先に済ませる（列を長く止めないため）。
+     * 書き出した学習を読み込んで合わせる。ファイルの読み取りと解析は呼ぶ側が先に済ませる（キューを長く止めないため）。
      *
      * @property records 解析した記録
      * @property at 時刻
@@ -201,7 +201,7 @@ public sealed interface RecordsRequest {
     ) : RecordsRequest
 
     /**
-     * 最後に使ってから時間のたった学習を忘れる。
+     * 最後に使ってから期限を過ぎた学習データを自動削除する。
      *
      * @property now 時刻
      */
@@ -210,12 +210,12 @@ public sealed interface RecordsRequest {
     ) : RecordsRequest
 }
 
-/** 頼みの結果。 */
+/** リクエストの結果。 */
 public sealed interface RecordsResult {
     /**
      * 成功した（書くものがなく、何も書かなかった場合を含む）。
      *
-     * @property notices 新しく作った救済の知らせ
+     * @property notices 新しく作った自動学習の通知
      * @property skipped 読み込みで、消えたプロファイルのために受けなかった記録の数
      */
     public data class Success(
@@ -224,7 +224,7 @@ public sealed interface RecordsResult {
     ) : RecordsResult
 
     /**
-     * 失敗した。写しは変わらない。
+     * 失敗した。スナップショットは変わらない。
      *
      * @property reason 理由
      */
@@ -233,7 +233,7 @@ public sealed interface RecordsResult {
     ) : RecordsResult
 }
 
-/** 頼みの失敗の理由。 */
+/** リクエストの失敗の理由。 */
 public enum class RecordsFailure {
     /** 記録を読めていない。計算も書き込みもしていない。 */
     NOT_LOADED,
@@ -243,12 +243,12 @@ public enum class RecordsFailure {
 }
 
 /**
- * 頼み 1 つで計算した変更。[write] を 1 つのトランザクションで書けたときだけ [next] を当て、書けなければ [base] に戻す（[RecordsRules.commit]）。
+ * リクエスト 1 つで計算した変更。[write] を 1 つのトランザクションで書けたときだけ [next] を当て、書けなければ [base] に戻す（[RecordsRules.commit]）。
  *
  * @property next 書けたときの次の状態
  * @property write 書く中身。書くものがなければ null で、[next] をそのまま当てる
  * @property result 書けたときの結果。読めていないときは失敗で、[next] は [base]
- * @property base 頼みの前の状態に、その場のプロファイルの確認だけを当てたもの。書けなくても確認した削除を忘れないため、こちらに戻す
+ * @property base リクエストの前の状態に、その場のプロファイルの確認だけを当てたもの。書けなくても確認した削除を忘れないため、こちらに戻す
  */
 public data class RecordsChange(
     val next: RecordsState,
@@ -258,18 +258,18 @@ public data class RecordsChange(
 )
 
 /**
- * 記録の規則。学習の積み方は `LearnedMemory` の純粋な操作に任せ、ここでは読み込みの状態・プロファイル・取り消しの材料と、
+ * 記録の規則。学習の積み方は `LearnedMemory` の純粋な操作に任せ、ここでは読み込みの状態・プロファイル・取り消し用の変更前データと、
  * DB に書く中身を決める。どの関数も状態を変えず、新しい状態を返す。
  *
- * 書き手は 1 つずつ、OS にプロファイルを問い合わせ、[change] で計算し、[RecordsChange.write] を DB に書き、[commit] で当てる。
+ * アクターは 1 つずつ、OS にプロファイルを問い合わせ、[change] で計算し、[RecordsChange.write] を DB に書き、[commit] で当てる。
  * 書けなければ記録を変えない。画面に出した記録が保存されていない状態を作らないため。
  */
 public object RecordsRules {
     /**
      * 読み込みが成功した。その場の確認 [check] を当て、消えたプロファイルの記録を整理の対象にする。
      *
-     * @param storedSerials 同じ読み込みのトランザクションで、両方の表から直に数えた行のある番号。写しに見えない行の番号も整理するため、
-     *   写しの番号と別に必ず渡す（写しの番号で代えると、長すぎる語の学習の行だけを持つ番号を見落とす）
+     * @param storedSerials 同じ読み込みのトランザクションで、両方の表から直に数えた行のある番号。スナップショットに見えない行の番号も整理するため、
+     *   スナップショットの番号と別に必ず渡す（スナップショットの番号で代えると、長すぎる語の学習の行だけを持つ番号を見落とす）
      * @param check 読み込みの時点で問い合わせたプロファイルの存在
      */
     public fun loaded(
@@ -279,15 +279,15 @@ public object RecordsRules {
         check: ProfileCheck,
     ): RecordsState = checked(state.copy(load = RecordsLoad.Ready(records), storedSerials = storedSerials.toSet()), check)
 
-    /** 読み込みが失敗した。前に読めた写しがあっても、ここでは失敗として持つ（保存先の内容と合っているか分からないため）。 */
+    /** 読み込みが失敗した。前に読めたスナップショットがあっても、ここでは失敗として持つ（保存先の内容と合っているか分からないため）。 */
     public fun loadFailed(
         state: RecordsState,
         cause: String,
     ): RecordsState = state.copy(load = RecordsLoad.Failed(cause))
 
     /**
-     * 頼みのほか（前面への復帰・プロファイルの変化の知らせ）で、その場で問い合わせた存在 [check] を当てる。
-     * 有効な一覧なら、記録と表の行にあって今ない番号を整理の対象にし、今ない番号の取り消しの材料と知らせを無効にする
+     * リクエストのほか（フォアグラウンドへの復帰・プロファイル変更の通知）で、その場で問い合わせた存在 [check] を当てる。
+     * 有効な一覧なら、記録と表の行にあって今ない番号を整理の対象にし、今ない番号の取り消し用の変更前データと通知を無効にする
      * （削除より前に作った取り消しで、消えたプロファイルの記録を書き戻さないため）。確かめられなければ何も変えない。
      */
     public fun checked(
@@ -308,7 +308,7 @@ public object RecordsRules {
 
     /**
      * 終わっていない整理の変更。読めていて、整理の対象があるときだけ返す。
-     * 書き手は頼みのたびと前面への復帰のたびに試す。プロファイルの変化の知らせだけに頼ると、再試行の機会がないため。
+     * アクターはリクエストのたびとフォアグラウンドへの復帰のたびに試す。プロファイル変更の通知だけに頼ると、再試行の機会がないため。
      */
     public fun pruneChange(state: RecordsState): RecordsChange? {
         val records = state.saved ?: return null
@@ -324,10 +324,10 @@ public object RecordsRules {
     }
 
     /**
-     * 頼み [request] の変更を計算する。先にその場の確認 [check] を当て、今ないと確かめた番号への書き込みを拒む。
+     * リクエスト [request] の変更を計算する。先にその場の確認 [check] を当て、今ないと確かめた番号への書き込みを拒む。
      * 読めていなければ、計算も書き込みもせずに [RecordsFailure.NOT_LOADED] の結果を返す（確認は当てる）。
      *
-     * @param check 頼みを処理するその場で問い合わせたプロファイルの存在
+     * @param check リクエストを処理するその場で問い合わせたプロファイルの存在
      */
     public fun change(
         state: RecordsState,
@@ -345,13 +345,13 @@ public object RecordsRules {
         written: Boolean,
     ): RecordsState = if (written || change.write == null) change.next else change.base
 
-    /** [change] を当てたときに頼み手へ返す結果。 */
+    /** [change] を当てたときにリクエスト元へ返す結果。 */
     public fun resultOf(
         change: RecordsChange,
         written: Boolean,
     ): RecordsResult = if (change.write != null && !written) RecordsResult.Failure(RecordsFailure.WRITE_FAILED) else change.result
 
-    /** 知らせ [id] を出し終えた。取り消しの材料は保つ（取り消しの保存は別の操作のため）。 */
+    /** 通知 [id] を表示し終えた。取り消し用の変更前データは保つ（取り消しの保存は別の操作のため）。 */
     public fun consumeNotice(
         state: RecordsState,
         id: Long,
@@ -433,7 +433,7 @@ public object RecordsRules {
                 launched?.let { records.launches.recorded(it, request.at) } ?: records.launches,
             )
         var id = state.nextNoticeId
-        // 知らせは、最新の学習に当たった救済だけに作る。抑制した組・長すぎる語の救済は学習に当たらず、取り消すものがないため
+        // 通知は、最新の学習に当たった自動学習だけに作る。非表示設定の組・長すぎる語の自動学習は学習に当たらず、取り消すものがないため
         val made =
             accepted.rescues.filter { next.learned.records[it]?.let { r -> r.rescued && !r.suppressed } == true }.map {
                 RescueNotice(id++, it, request.labels[it] ?: it.app.packageName, accepted.selection, request.at)
@@ -451,7 +451,7 @@ public object RecordsRules {
         return base.copy(next = withNotices, result = RecordsResult.Success(made))
     }
 
-    // 知らせの識別子で照合する。取り消しの材料が無効なら、何も変えずに成功を返す（その間に同じ組を保存したので、戻すと新しい記録を失う）
+    // 通知の識別子で照合する。取り消し用の変更前データが無効なら、何も変えずに成功を返す（その間に同じ組を保存したので、戻すと新しい記録を失う）
     private fun undo(
         state: RecordsState,
         records: UserRecords,
@@ -479,14 +479,14 @@ public object RecordsRules {
             } else {
                 UserRecords(records.learned, LaunchHistory.EMPTY)
             }
-        // 差分ではなく全行を消す。旧版などの写しに見えない行も残さないため
+        // 差分ではなく全行を消す。旧バージョンなどのスナップショットに見えない行も残さないため
         val write = RecordsWrite(clearLearned = learned, clearLaunches = !learned)
         // 片方の表だけを消すので、残る表の行の番号が分からない。表の番号を保つ（整理で余分に消しても害はない）
         val ready = state.copy(load = RecordsLoad.Ready(next))
         return RecordsChange(if (learned) ready.invalidate { true } else ready, write, RecordsResult.Success(), state)
     }
 
-    // 差分を書く変更。書くものがなければ書き込みをせず、同じ状態を返す。値が変わった組の取り消しの材料を無効にする
+    // 差分を書く変更。書くものがなければ書き込みをせず、同じ状態を返す。値が変わった組の取り消し用の変更前データを無効にする
     private fun saved(
         state: RecordsState,
         old: UserRecords,
@@ -495,7 +495,7 @@ public object RecordsRules {
     ): RecordsChange {
         val write = RecordsWrite.diff(old, next)
         if (write.isEmpty) return RecordsChange(state, null, RecordsResult.Success(skipped = skipped), state)
-        // 書いた番号は表に行がある。読み込みに失敗して写しがない間の確認でも、消えたプロファイルの行を見落とさないため
+        // 書いた番号は表に行がある。読み込みに失敗してスナップショットがない間の確認でも、消えたプロファイルの行を見落とさないため
         val changed =
             state
                 .copy(load = RecordsLoad.Ready(next), storedSerials = state.storedSerials + next.serials)

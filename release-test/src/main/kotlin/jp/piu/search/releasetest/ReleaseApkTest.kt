@@ -24,13 +24,13 @@ import org.junit.runner.RunWith
 /**
  * R8 を通した版（app の benchmarkRelease）を、アプリの外から試す（testing.md の「release APK の確認」の 3〜5）。
  *
- * R8 で名前が変わると壊れる部品を、使う操作で確かめる。
- * - ブランド表（`BrandTable` からの相対の資源）: 「やふー」で Yahoo!テスト
- * - Kuromoji の辞書（`Tokenizer$Builder` からの相対の資源）: 漢字の名前の索引と、漢字の検索語「乗り換え」
- * - Room（`_Impl` をリフレクションで探す）: 止めて開き直すと、保存した索引を読み戻して同期し（材料を読み直さず）、起動の記録が残る
- * - 呼び出しの入口（アシスタント・タイル）: マニフェストから引く Activity と TileService
- * - 「索引の状態」と報告用の文: 欠けの理由が `java.`・`android.` の名前のまま残る（R8 で変わらない名前だけを保存するため）。
- *   不具合の疑いの行に残すフレームが、行の番号とファイル名 `SourceFile` を持つ（proguard-rules.pro の属性の規則）
+ * R8 で名前が変わると壊れるコンポーネントを、使う操作で確かめる。
+ * - ブランド名辞書（`BrandTable` からの相対リソース）: 「やふー」で Yahoo!テスト
+ * - Kuromoji の辞書（`Tokenizer$Builder` からの相対リソース）: 漢字の名前の索引と、漢字の検索語「乗り換え」
+ * - Room（`_Impl` をリフレクションで探す）: 止めて開き直すと、保存した索引を読み戻して同期し（アプリ情報を読み直さず）、起動の記録が残る
+ * - 起動経路（アシスタント・タイル）: マニフェストから引く Activity と TileService
+ * - 「索引の状態」と報告用の診断情報: 取得・生成エラーの理由が `java.`・`android.` の名前のまま残る（R8 で変わらない名前だけを保存するため）。
+ *   不具合の疑いの行に残すフレームが、行番号とファイル名 `SourceFile` を持つ（proguard-rules.pro の属性の規則）
  */
 @RunWith(AndroidJUnit4::class)
 class ReleaseApkTest {
@@ -60,7 +60,7 @@ class ReleaseApkTest {
         val cases =
             listOf(
                 "norikae" to label("乗換案内テスト", "Transit Test"),
-                // ブランド表の読み。M2-04 では release でだけ表が見つからず、索引を作れなかった
+                // ブランド名辞書の読み。M2-04 では release でだけ辞書が見つからず、索引を作れなかった
                 "やふー" to "Yahoo!テスト",
                 // 漢字の検索語は、Kuromoji で読みを付けてから照らす
                 "乗り換え" to label("乗換案内テスト", "Transit Test"),
@@ -72,7 +72,7 @@ class ReleaseApkTest {
             waitFor("「$query」で「$expected」が出る", detail = { "同期の記録: ${syncLog()}" }) { hasLabel(expected) }
         }
         val sync = syncLog()
-        // 新しく入れた直後の同期は、すべての組のキーを作る
+        // 新しく入れた直後の同期は、すべてのプロファイル別パッケージの検索キーを作る
         assertTrue("キーを作った記録: $sync", sync.any { BUILT.find(it) != null })
         assertFalse("同期の失敗: $sync", sync.any { FAILED in it })
     }
@@ -91,7 +91,7 @@ class ReleaseApkTest {
         findLabel(transit)!!.click()
         waitFor("テスト用のアプリが前に出る") { resumedActivityLines().any { TRANSIT in it } }
 
-        // プロセスを止めて開き直す。保存した索引を読み戻し、同じ端末の状態なので材料もキーも作らない
+        // プロセスを止めて開き直す。保存した索引を読み戻し、同じ端末の状態なのでアプリ情報も検索キーも作らない
         shell("am force-stop $APP")
         shell("logcat -c")
         openSearch()
@@ -99,7 +99,7 @@ class ReleaseApkTest {
         waitFor("最近使ったアプリに「$transit」が出る") { hasLabel(transit) }
         waitFor("開き直した後の同期が済む") { syncLog().isNotEmpty() }
         val sync = syncLog()
-        assertTrue("材料を読み直さない: $sync", sync.all { " read=0 " in it })
+        assertTrue("アプリ情報を読み直さない: $sync", sync.all { " read=0 " in it })
         assertTrue("キーを作り直さない: $sync", sync.all { " built=0 " in it })
         // 読み戻した索引で出ていても、同期そのものが失敗していれば通さない
         assertTrue("同期が失敗しない: $sync", sync.all { "failed=false" in it })
@@ -137,33 +137,33 @@ class ReleaseApkTest {
 
     @Test
     fun indexStatusOpensAndTheReportKeepsStableCauseNames() {
-        // 設定は OS のアプリ情報の入口（ACTION_APPLICATION_PREFERENCES）から開く。exported なので shell から開ける
+        // 設定は OS のアプリ情報の起動経路（ACTION_APPLICATION_PREFERENCES）から開く。exported なので shell から開ける
         shell("am start -W -n $APP/.SettingsActivity")
         checkNotNull(device.wait(Until.findObject(By.res(SETTINGS)), TIMEOUT_MILLIS)) { "設定が開かない" }
         waitFor("設定に「索引の状態」が出る") { scrolledTo(SETTINGS_INDEX_STATUS, SETTINGS) }
         checkNotNull(device.findObject(By.res(SETTINGS_INDEX_STATUS))).click()
         waitFor("「索引の状態」が開く") { device.findObject(By.res(INDEX_STATUS)) != null }
         waitFor("同期が済む", detail = { "同期の記録: ${syncLog()}" }) { syncLog().any { "索引を同期した" in it } }
-        // 記録が出ても、画面がまだ同期の結果を取り込んでいないことがある。報告用の文は押した時点の中身で作るので、画面の反映を待つ
+        // 記録が出ても、画面がまだ同期の結果を取り込んでいないことがある。報告用の診断情報は押した時点の中身で作るので、画面の反映を待つ
         val lastSync = label("最後の更新: ", "Last update: ")
         val notYet = lastSync + label("まだ更新していません", "Not updated yet")
         waitFor("画面に同期の結果が出る") { device.findObject(By.textStartsWith(lastSync))?.text?.let { it != notYet } == true }
         waitFor("報告のボタンに届く") { scrolledTo(INDEX_STATUS_REPORT, INDEX_STATUS) }
         checkNotNull(device.findObject(By.res(INDEX_STATUS_REPORT))).click()
-        val text = checkNotNull(device.wait(Until.findObject(By.res(INDEX_REPORT_TEXT)), TIMEOUT_MILLIS)) { "報告用の文が出ない" }.text
+        val text = checkNotNull(device.wait(Until.findObject(By.res(INDEX_REPORT_TEXT)), TIMEOUT_MILLIS)) { "報告用の診断情報が出ない" }.text
         val lines = text.lines()
         assertEquals("Piu Search index status", lines.first())
         assertTrue("同期の結果: $text", lines.any { it.startsWith("last sync: result=") })
-        // values-ja/ にだけ名前のあるテスト用のアプリは、英語の名前の資源がない（Resources.NotFoundException）。
-        // ないことが決まっているので欠けにしない（成功した空）
-        assertTrue("欠けの行: $text", lines.none { " $JA_ONLY " in it })
-        // 理由は java.・android. の名前か固定の符号だけ
+        // values-ja/ にだけ名前のあるテスト用のアプリは、英語の名前のリソースがない（Resources.NotFoundException）。
+        // ないことが決まっているものとして、エラーにせず空の値で扱う
+        assertTrue("取得・生成エラーの行: $text", lines.none { " $JA_ONLY " in it })
+        // 理由は java.・android. の名前か理由のコード（定義済みの英字コード）だけ
         val causes = lines.filter { it.startsWith("- ") }.map { it.substringAfter("cause=").substringBefore(' ') }
         assertTrue("理由: $causes", causes.all { it.startsWith("java.") || it.startsWith("android.") || it.matches(Regex("[A-Z_]+")) })
     }
 
     /**
-     * 不具合の疑いの行に残すフレーム（architecture.md の「失敗の分け方」）が、R8 を通した版で行の番号を持ち、ファイル名が SourceFile になる。
+     * 不具合の疑いの行に残すフレーム（architecture.md の「失敗の分け方」）が、R8 を通した版で行番号を持ち、ファイル名が SourceFile になる。
      *
      * 外から本物の不具合を起こす手段がないので、入れた APK のクラスをこのテストのプロセスに読み込み、マニフェストにあって名前の残る
      * SearchTileService の onClick を、OS に結び付けずに呼んで例外を起こす。テストの側に keep の規則は要らない（名前で引くだけ）
@@ -190,14 +190,14 @@ class ReleaseApkTest {
         val own = frames.filter { it.className.startsWith("$APP.") && !it.className.startsWith("$APP.releasetest.") }
         assertTrue("アプリのフレーム: ${frames.joinToString()}", own.any { it.className == "$APP.SearchTileService" && it.methodName == "onClick" })
         for (frame in own) {
-            // R8 は元のファイル名を残さない。API 28 の ART はファイル名を null（Unknown Source）で見せ、新しい版は SourceFile と見せる。
-            // retrace に要るのは行の番号と mapping.txt なので、元の名前が出ないことだけを確かめる
+            // R8 は元のファイル名を残さない。API 28 の ART はファイル名を null（Unknown Source）で見せ、新しいバージョンは SourceFile と見せる。
+            // retrace に要るのは行番号と mapping.txt なので、元の名前が出ないことだけを確かめる
             assertTrue("元のファイル名は出ない: $frame", frame.fileName == null || frame.fileName == "SourceFile")
-            assertTrue("行の番号が残る: $frame", frame.lineNumber > 0)
+            assertTrue("行番号が残る: $frame", frame.lineNumber > 0)
         }
     }
 
-    // 探す項目は画面の下にある。小さい画面では、縦に送る部品 [container] を送ってから探す
+    // 探す項目は画面の下にある。小さい画面では、縦スクロールするコンポーネント [container] を送ってから探す
     private fun scrolledTo(
         target: String,
         container: String,
@@ -223,7 +223,7 @@ class ReleaseApkTest {
         return runCatching { field.text != "norikae" }.getOrDefault(false)
     }
 
-    /** 結果の行は名前と出た理由を 1 つの読み上げにまとめる（M5-02）ので、文字と説明の両方を見る。 */
+    /** 結果の行は名前と一致項目を 1 つの読み上げにまとめる（M5-02）ので、文字と説明の両方を見る。 */
     private fun findLabel(label: String): UiObject2? =
         device.findObject(By.textContains(label)) ?: device.findObject(By.descContains(label))
 
@@ -314,7 +314,7 @@ class ReleaseApkTest {
         const val FAILED = "failed=true"
         const val SAVED = "索引を保存した"
 
-        // 索引の同期の記録の、キーを作った入口の数が 1 以上
+        // 索引の同期の記録の、キーを作った起動用 Activity の数が 1 以上
         val BUILT = Regex(" built=[1-9]")
 
         // 最初の同期は全件の作り直し（辞書の読み込みを含む）で、遅いエミュレータでは数秒かかる

@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-// Callback の知らせを索引の書き手とアイコンに渡すこと。溜める・前面でだけ同期するのは IndexActorTest（data）が確かめる
+// Callback のパッケージ変更通知を索引のアクターとアイコンに渡すこと。溜める・前面でだけ同期するのは IndexActorTest（data）が確かめる
 @RunWith(AndroidJUnit4::class)
 class PackageWatcherTest {
     private val context: Context = ApplicationProvider.getApplicationContext()

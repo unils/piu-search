@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- 「すべてのアプリ」のボタンの印。3 × 3 の四角（Material の apps の形を自作した） -->
+<!-- 「すべてのアプリ」のボタンのアイコン。3 × 3 の四角（Material の apps の形を自作した） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

@@ -5,7 +5,7 @@ package jp.piu.search.core.search
 import jp.piu.search.core.text.NormalizedText
 
 /**
- * 形態素解析器の読みの補い: 語の表記 → 足す読み（M1-06b）。
+ * 形態素解析器の読みの補足辞書: 語の表記 → 足す読み（M1-06b）。
  *
  * Kuromoji（IPADIC）は 1 語に読みを 1 つしか付けず、アプリ名でよく使う読みと違うことがある（通帳 → かよいちょう、市場 → しじょう）。
  * 辞書の読みは消さずに、ここの読みを候補に足す（語の読みの組み合わせになる）。

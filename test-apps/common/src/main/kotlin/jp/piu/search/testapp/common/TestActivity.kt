@@ -22,7 +22,7 @@ public open class TestActivity : Activity() {
 /**
  * 同じアプリの 2 つ目の Activity。
  *
- * 1 つのアプリに LAUNCHER の Activity が 2 つある場合や、起動の入口とは別の Activity だけが
+ * 1 つのアプリに LAUNCHER の Activity が 2 つある場合や、起動用 Activity とは別の Activity だけが
  * intent filter を持つ場合を作る。
  */
 public class SecondTestActivity : TestActivity()

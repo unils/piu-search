@@ -9,9 +9,9 @@ import org.gradle.api.Project
 import org.gradle.api.provider.Property
 
 /**
- * 計器テスト（`connected<Variant>AndroidTest`）の前後に検査を掛ける。
+ * インストルメンテーションテスト（`connected<Variant>AndroidTest`）の前後に検査を掛ける。
  *
- * - 前: [CheckNoAnrDialogTask]（端末に応答なしの窓がないこと）
+ * - 前: [CheckNoAnrDialogTask]（端末に ANR ダイアログがないこと）
  * - 後: [VerifyConnectedTestCountTask]（端末ごとに、ソースの `@Test` の数だけ回ったこと）
  *
  * Gradle のタスクに掛けるので、手元でも CI（android-emulator-runner から `./gradlew` を呼ぶ）でも同じに効く。
@@ -39,7 +39,7 @@ class ConnectedTestChecksPlugin : Plugin<Project> {
         val anrCheck =
             project.tasks.register("checkNoAnrDialog", CheckNoAnrDialogTask::class.java) {
                 group = "verification"
-                description = "計器テストの前に、端末に応答なしの窓が出ていないことを確かめる"
+                description = "インストルメンテーションテストの前に、端末に ANR ダイアログが出ていないことを確かめる"
                 this.adb.set(adb)
             }
         val filtered =
@@ -52,7 +52,7 @@ class ConnectedTestChecksPlugin : Plugin<Project> {
             val verify =
                 project.tasks.register("verify${name}ConnectedTestCount", VerifyConnectedTestCountTask::class.java) {
                     group = "verification"
-                    description = "${variant.name} の計器テストが、端末ごとにソースの @Test の数だけ回ったことを確かめる"
+                    description = "${variant.name} のインストルメンテーションテストが、端末ごとにソースの @Test の数だけ回ったことを確かめる"
                     this.adb.set(adb)
                     resultsDir.set(project.layout.buildDirectory.dir("outputs/androidTest-results/connected/${variant.name}"))
                     sources.from(project.fileTree(testSources) { include("**/*.kt", "**/*.java") })
@@ -78,6 +78,6 @@ class ConnectedTestChecksPlugin : Plugin<Project> {
 
 /** [ConnectedTestChecksPlugin] の設定。 */
 abstract class ConnectedTestChecksExtension {
-    /** 計器テストの後に件数を確かめるか。既定は確かめる。 */
+    /** インストルメンテーションテストの後に件数を確かめるか。既定は確かめる。 */
     abstract val countTests: Property<Boolean>
 }

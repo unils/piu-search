@@ -12,7 +12,7 @@ public enum class MatchStage {
     /** 2. キーが検索語で始まる。 */
     PREFIX,
 
-    /** 3. キーの 2 語目以降の語の頭から、検索語で始まる。 */
+    /** 3. キーの 2 語目以降の単語境界から、検索語で始まる。 */
     WORD_PREFIX,
 
     /** 4. 検索語がジャンルの語に前方一致し、アプリがそのジャンルに属する。 */
@@ -21,7 +21,7 @@ public enum class MatchStage {
     /** 5. キーの途中に検索語がある。 */
     SUBSTRING,
 
-    /** 6. 英字の検索語の字を、英字のキーが順に含む（頭文字・飛ばし一致）。 */
+    /** 6. 英字の検索語の字を、英字のキーが順に含む（頭文字・部分列一致）。 */
     SUBSEQUENCE,
 
     /**
@@ -32,7 +32,7 @@ public enum class MatchStage {
 }
 
 /**
- * 結果が出た理由（ui.md の「一致した項目」）。画面は、名前で一致しなかったときに「読み: のりかえ」「ジャンル: 地図」のように出す。
+ * 一致項目（ui.md の「検索画面」）。画面は、名前で一致しなかったときに「読み: のりかえ」「ジャンル: 地図」のように出す。
  *
  * @property stage 一致の段階
  * @property keyKind 当たったキーの種類。ジャンルの一致では [SearchKeyKind.GENRE]
@@ -55,9 +55,9 @@ public data class MatchReason(
  *
  * @property app アプリの識別子
  * @property label 表示名
- * @property reason 出た理由
+ * @property reason 一致項目
  * @property score 同じ段階・同じ形の中で並べる点（キーの種類の重みと、学習・起動の加点の和）
- * @property stageLift 学習で段階を上げた幅（learning.md の R6）。[reason] の段階は元の当たり方のまま
+ * @property stageLift 学習で段階を引き上げた幅（learning.md の R6）。[reason] の段階は元の当たり方のまま
  */
 public data class SearchResult(
     val app: AppId,

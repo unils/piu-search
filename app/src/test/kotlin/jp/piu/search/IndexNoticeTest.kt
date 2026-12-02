@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
-// 検索画面の索引の知らせ（ui.md の「索引に関する通知」、architecture.md の「画面への通知」）を出す・消す条件と、出す文の選び方
+// 検索画面の索引に関する通知（ui.md の「索引に関する通知」、architecture.md の「画面への通知」）を出す・消す条件と、出す文の選び方
 class IndexNoticeTest {
     private val failedSync = writer(syncFailure = "java.lang.IllegalStateException")
 
@@ -26,14 +26,14 @@ class IndexNoticeTest {
 
     @Test
     fun nextFinishedSyncClearsIt() {
-        // 書き手は次に終わった同期で同期全体の失敗を下ろす
+        // アクターは次に終わった同期で同期全体の失敗を下ろす
         assertNull(notice(writer(), PERSONAL to COMPLETE, WORK to COMPLETE))
         assertNull(notice(IndexWriterStatus()))
     }
 
     @Test
     fun profileFailuresOfAnEarlierProcessAreNotShownBeforeTheFirstSync() {
-        // 写しの一覧の状態は保存されている。このプロセスで同期が終わるまでは、前のプロセスの失敗を出さない
+        // スナップショットの一覧の状態は保存されている。このプロセスで同期が終わるまでは、前のプロセスの失敗を出さない
         assertNull(notice(writer(synced = false), PERSONAL to COMPLETE, WORK to FAILED))
         assertEquals(IndexNotice.WORK_FAILED, notice(writer(), PERSONAL to COMPLETE, WORK to FAILED))
     }

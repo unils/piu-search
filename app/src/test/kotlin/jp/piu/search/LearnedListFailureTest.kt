@@ -121,7 +121,7 @@ class LearnedListFailureTest {
             ?.learned
             ?.records
 
-    // 書き手の失敗と、結果の箱から画面への反映を待つ
+    // アクターの失敗と、未消費の結果を一時保持する ResultBox から画面への反映を待つ
     private fun settle() {
         TestHooks.drain(container)
         compose.waitUntil(TIMEOUT_MILLIS) {

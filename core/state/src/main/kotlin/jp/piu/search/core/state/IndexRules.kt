@@ -12,29 +12,29 @@ import jp.piu.search.core.text.TextNormalizer
 import java.text.Normalizer
 
 /**
- * 索引の同期の規則（鍵つきのメモ化）。端末に触れず、渡された観測と結果だけで決める純粋な関数。
+ * 索引の同期の規則（変更検知キーによるメモ化）。端末に触れず、渡された観測情報と結果だけで決める純粋な関数。
  *
- * 同期 1 回は次の順に進む。端末の読み取りとキーの生成は呼ぶ側が段の間で行う。
- * 1. [plan]: 前の写し・観測・環境・まだ当てていない知らせから、作り直す組・キーだけを作る組・消す組を決める。→ 材料とジャンルを読む
- * 2. [prepare]: 読んだ結果を受け、生成器に頼む入口（[PreparedSync.jobs]）を決める。→ キーを作る
- * 3. [apply]: [prepare] の結果と生成の結果から次の写しを作る
+ * 同期 1 回は次の順に進む。端末からの情報取得と検索キー生成は呼ぶ側が工程の間で行う。
+ * 1. [plan]: 以前のスナップショット・観測情報・環境・未適用のパッケージ変更通知から、作り直すプロファイル別パッケージ・検索キーだけを再生成するもの・削除するものを決める。→ アプリ情報とジャンルを取得する
+ * 2. [prepare]: 取得結果を受け、生成器にリクエストする起動用 Activity（[PreparedSync.jobs]）を決める。→ 検索キーを生成する
+ * 3. [apply]: [prepare] の結果と生成結果から次のスナップショットを作る
  *
- * 組ごとに全部か無かで当てる。材料の読み取りとキーの生成がすべて成功した組だけ、検索に使う値（[Current]）を置き換える。
- * 本当の失敗が 1 つでもあれば、検索に使う値は前のまま丸ごと保ち、最後の試み（[Attempt]）にだけ今の鍵と欠けを書く。
- * 段ごとに読めた分だけを採ると、欠けた段の古い材料と新しい材料が混ざる組み合わせが増え、穴が続いたため。
+ * プロファイル別パッケージ単位で全工程成功時のみ更新する。アプリ情報の取得と検索キーの生成がすべて成功したものだけ、現在の有効データ（[Current]）を置き換える。
+ * 実際の失敗が 1 つでもあれば、現在の有効データは以前の値を丸ごと保持し、直近の試行記録（[Attempt]）にだけ現在の変更検知キーと取得・生成エラーを書く。
+ * 処理工程ごとに取得できた分だけを採用すると、失敗した工程の古いデータと新しいデータが混ざる組み合わせが増え、不整合が残ったため。
  *
- * 更新と不在による削除は、一覧と材料の両方が有効なプロファイルにだけ当てる。ほかのプロファイルの組は前の写しのまま保ち、
- * 鍵が古いまま残るので、読めるようになった同期で [plan] が拾う。
+ * 更新と不在による削除は、一覧とアプリ情報の両方が有効なプロファイルにだけ適用する。ほかのプロファイルのプロファイル別パッケージは以前のスナップショットのまま保持し、
+ * 変更検知キーが古いまま残るので、取得可能になった同期で [plan] が拾う。
  */
 public object IndexRules {
     /**
      * 同期 1 回の計画を作る。
      *
-     * @param previous 前の写し
-     * @param observation 一覧の時点の観測
-     * @param env 今の環境
-     * @param notices まだ当てていない知らせ（同期を始めた時点の分）
-     * @param userSerials 通知元のユーザーの識別子 → シリアル番号。受けた時点で番号が分からなかった知らせの解決に使う
+     * @param previous 以前のスナップショット
+     * @param observation 一覧取得時点の観測情報
+     * @param env 現在の環境
+     * @param notices 未適用のパッケージ変更通知（同期を始めた時点の分）
+     * @param userSerials 通知元のユーザーの識別子 → シリアル番号。受信時点で番号が分からなかったパッケージ変更通知の解決に使う
      */
     public fun plan(
         previous: IndexSnapshot,
@@ -43,7 +43,7 @@ public object IndexRules {
         notices: Collection<Notice> = emptyList(),
         userSerials: Map<Int, Long> = emptyMap(),
     ): SyncPlan {
-        // 写しは作った後に変えないので、呼ぶ側の集まりを入れ子まで写し取る。呼ぶ側が後で中身を変えても、公開した写しと次の計画は変わらない
+        // スナップショットは作った後に変えないので、呼ぶ側のコレクションを入れ子までコピーする。呼ぶ側が後で中身を変えても、公開したスナップショットと次の計画は変わらない
         val frozen = observation.frozen()
         val noticeTargets =
             notices.associate { notice ->
@@ -74,18 +74,18 @@ public object IndexRules {
     }
 
     /**
-     * 材料の読み取りの結果を受け、キーの生成を待つ形にする。生成器に頼む入口は [PreparedSync.jobs]。
+     * アプリ情報の取得結果を受け、検索キー生成を待つ形にする。生成器にリクエストする起動用 Activity は [PreparedSync.jobs]。
      *
-     * 作り直す組は、読み取りが成功したならすべての入口を生成器に頼み、本当の失敗なら何も頼まない（前の状態を保つため）。
-     * 読む前後で鍵が動いた組は `ENTRY` の [Failure.CHANGED_DURING_READ] とする。キーだけを作る組は、検索に使う値の材料から作る。
-     * 当てられないプロファイルの組は扱わない。
+     * 作り直すプロファイル別パッケージは、取得が成功したならすべての起動用 Activity を生成器にリクエストし、実際の失敗なら何もリクエストしない（以前の状態を保持するため）。
+     * 読み取り前後で変更検知キーが変わったものは `ENTRY` の [Failure.CHANGED_DURING_READ] とする。検索キーだけを再生成するものは、現在の有効データのアプリ情報から生成する。
+     * 適用対象外のプロファイルのプロファイル別パッケージは扱わない。
      *
-     * 結果は、プロファイルと組が計画の頼みとちょうど合うものだけを受ける。材料を頼まなかったプロファイルの結果・同じプロファイルの結果の重なり・
-     * 組の結果の欠け・補助の材料を頼まなかった組の補助の材料・一覧の入口の分そろわない表示名は、呼ぶ側の誤りとして [IllegalArgumentException] で止める。
+     * 結果は、プロファイルとプロファイル別パッケージが計画のリクエストとちょうど一致するものだけを受ける。リクエストしなかったプロファイルの結果・同じプロファイルの結果の重複・
+     * プロファイル別パッケージの結果の不足・追加のアプリ情報をリクエストしていないものへの追加のアプリ情報・一覧の起動用 Activity の分そろわない表示名は、呼ぶ側の誤りとして [IllegalArgumentException] で止める。
      *
      * @param plan [plan] の結果
-     * @param reads 材料の読み取りの結果。[SyncPlan.profileReads] の頼みごとにちょうど 1 つ（読めなかった結果も頼みを持つ）
-     * @param today 欠けの日（UTC の `YYYY-MM-DD`）
+     * @param reads アプリ情報の取得結果。[SyncPlan.profileReads] のリクエストごとにちょうど 1 つ（読めなかった結果もリクエストを持つ）
+     * @param today 取得・生成エラーの日付（UTC の `YYYY-MM-DD`）
      */
     public fun prepare(
         plan: SyncPlan,
@@ -93,9 +93,9 @@ public object IndexRules {
         today: String,
     ): PreparedSync {
         val requests = plan.profileReads.values
-        require(reads.size == requests.size && reads.map { it.request.serial }.toSet() == plan.profileReads.keys) { "材料の読み取りの結果が頼みと合わない" }
+        require(reads.size == requests.size && reads.map { it.request.serial }.toSet() == plan.profileReads.keys) { "取得結果がリクエストと一致しない" }
         val frozenReads = reads.associate { it.request.serial to it.frozen() }
-        // 組 → 結果。読めたプロファイルは、頼んだ組の分がちょうどいる
+        // プロファイル別パッケージ → 結果。読めたプロファイルは、リクエストした分がちょうどそろう
         val byKey = HashMap<PackageKey, MaterialRead>()
         for (profile in frozenReads.values) {
             if (!profile.complete) continue
@@ -109,7 +109,7 @@ public object IndexRules {
                     .map { it.key }
                     .toSet() == asked.toSet(),
             ) {
-                "材料の読み取りが頼みと合わない: プロファイル ${profile.request.serial}"
+                "アプリ情報の取得結果がリクエストと一致しない: プロファイル ${profile.request.serial}"
             }
             profile.packages.forEach { (job, read) -> byKey[job.key] = read }
         }
@@ -122,7 +122,7 @@ public object IndexRules {
         }
         for (key in plan.keys) {
             if (!applicable(key)) continue
-            val current = checkNotNull(plan.previous.packages[key]?.current) { "検索に使う値のない組のキーだけを作る: $key" }
+            val current = checkNotNull(plan.previous.packages[key]?.current) { "現在の有効データがないプロファイル別パッケージの検索キーだけを生成しようとした: $key" }
             val materials = Materials(current.materialKey, current.labels, current.localized, current.signerDns)
             packages[key] = PreparedPackage(key, observed(plan, key), read = false, retryOnly = false, materials, null, emptyMap())
         }
@@ -130,11 +130,11 @@ public object IndexRules {
     }
 
     /**
-     * 次の写しを作る。
+     * 次のスナップショットを作る。
      *
      * @param prepared [prepare] の結果
-     * @param genres ジャンルの問い合わせの結果。頼んだ入口（[SyncPlan.genres]）のほかの入口のジャンルがあれば止まる
-     * @param built 生成器の結果。[PreparedSync.jobs] のすべての入口の分がちょうどいる
+     * @param genres ジャンルの問い合わせ結果。リクエストした起動用 Activity（[SyncPlan.genres]）以外のジャンルがあれば止まる
+     * @param built 生成器の結果。[PreparedSync.jobs] のすべての起動用 Activity の分がちょうどそろう
      */
     public fun apply(
         prepared: PreparedSync,
@@ -143,11 +143,11 @@ public object IndexRules {
     ): SyncOutcome {
         require(
             built.keys == prepared.jobs.toSet(),
-        ) { "生成の結果が頼みと合わない: ${built.keys - prepared.jobs.toSet()} ${prepared.jobs - built.keys}" }
+        ) { "検索キー生成の結果がリクエストと一致しない: ${built.keys - prepared.jobs.toSet()} ${prepared.jobs - built.keys}" }
         val plan = prepared.plan
         val genreResult = genres.frozen()
         if (genreResult is GenreResult.Found) {
-            require(plan.genres.targets.containsAll(genreResult.byEntry.keys)) { "頼んでいない入口のジャンル" }
+            require(plan.genres.targets.containsAll(genreResult.byEntry.keys)) { "リクエストしていない起動用 Activity のジャンル" }
         }
         val previous = plan.previous
         val observation = plan.observation
@@ -182,8 +182,8 @@ public object IndexRules {
         return SyncOutcome(IndexSnapshot(next, listings), valid, consumable, staleIcons)
     }
 
-    // プロファイルごとの判定（消えたプロファイルは除く）。一覧の状態・更新・削除・知らせの消費は、すべてこれだけから決める。
-    // 一覧が最後まで読めて、材料を読んだなら読み終えた後も読めたプロファイルだけが COMPLETE
+    // プロファイルごとの判定（消えたプロファイルは除く）。一覧の状態・更新・削除・パッケージ変更通知の消費は、すべてこれだけから決める。
+    // 一覧が最後まで読めて、アプリ情報を取得したなら読み終えた後も読めたプロファイルだけが COMPLETE
     private fun statuses(
         plan: SyncPlan,
         reads: Map<Long, ProfileReads>,
@@ -194,7 +194,7 @@ public object IndexRules {
                 if (listing.status == ListingStatus.COMPLETE) reads[serial]?.status ?: ListingStatus.COMPLETE else listing.status
             }
 
-    // 比べるのは最後に試した鍵（検索に使う値の鍵ではない）。失敗しても試した鍵は今の値になるので、同じ鍵では読み直さない
+    // 比べるのは直近の試行記録の変更検知キー（現在の有効データのキーではない）。失敗しても試したキーは現在の値になるので、同じキーでは読み直さない
     private fun readReasons(
         attempt: Attempt?,
         observed: PackageObservation,
@@ -207,10 +207,10 @@ public object IndexRules {
         if (attempt.materialKey != MaterialKey.of(observed, env)) reasons += ReadReason.KEY_CHANGED
         if (noticed) reasons += ReadReason.NOTICE
         if (attempt.retry) reasons += ReadReason.RETRY
-        // 版が変われば、欠けのある組は KEYS だけの欠けでも材料から読み直す。版の更新はまれで、キーだけを作り直す経路を残すと規則が増えるため
+        // バージョンが変われば、取得・生成エラーのあるプロファイル別パッケージは KEYS だけのエラーでもアプリ情報の取得からやり直す。バージョン更新はまれで、キーだけを再生成する経路を残すと規則が増えるため
         if (issue != null && issue.version != env.appVersion) reasons += ReadReason.VERSION
         if (issue != null && attempt.derivedKey != DerivedKey.of(env)) reasons += ReadReason.DERIVED_CHANGED
-        // 回数が取れない端末では読み直さない。プロセスがない間の更新の取りこぼしは知らせに頼る
+        // 再起動回数が取得できない端末では読み直さない。プロセスがない間の更新の見落としはパッケージ変更通知に頼る
         if (observed.keyless && env.bootCount != null && attempt.bootCount != env.bootCount) reasons += ReadReason.BOOT
         return reasons
     }
@@ -223,9 +223,9 @@ public object IndexRules {
             plan.observation.profiles[key.profileSerial]
                 ?.packages
                 ?.get(key.packageName),
-        ) { "一覧にない組: $key" }
+        ) { "一覧にないプロファイル別パッケージ: $key" }
 
-    // 一覧の時点で鍵がなければ前後を比べない（片方がない比較では替わったかを決められない）
+    // 一覧取得時点で変更検知キーがなければ前後を比べない（片方がない比較では差し替わったかを判定できない）
     private fun changedDuringRead(
         observed: PackageObservation,
         read: MaterialRead,
@@ -248,22 +248,22 @@ public object IndexRules {
             failure: Failure,
             labels: Map<String, String>,
         ) = PreparedPackage(key, observed, read = true, job.retryOnly, null, stage to failure, labels)
-        // 読んでいる間に替わったなら、段の失敗より先に扱う（替わった APK の決定的な失敗を確定せず、再試行するため）
+        // 読み取り中に差し替わったなら、処理工程の失敗より先に扱う（差し替わった APK の同一条件エラーを確定せず、再試行するため）
         if (changedDuringRead(observed, read)) {
             val labels = (read as? MaterialRead.Read)?.labels ?: (read as MaterialRead.Failed).labels
             return failed(Stage.ENTRY, Failure(Failure.CHANGED_DURING_READ, IssueCategory.TRANSIENT), labels)
         }
         return when (read) {
             is MaterialRead.Failed -> {
-                require(read.stage != Stage.KEYS) { "読み取りの失敗に KEYS の段: $key" }
+                require(read.stage != Stage.KEYS) { "アプリ情報の取得失敗に KEYS の処理工程が指定された: $key" }
                 failed(read.stage, read.failure, read.labels)
             }
 
             is MaterialRead.Read -> {
-                // アーカイブ済みに補助の材料が来たら、別の頼みの結果か読み手の誤り。採ると APK のない組に古い提供元が付く
-                require(job.auxiliary || (read.localized.isEmpty() && read.signerDns.isEmpty())) { "補助の材料を頼んでいない組の補助の材料: $key" }
-                // 表示名の欠けた成功を受けると、パッケージ名のキーを今の鍵で確定し、次の同期で読み直さない
-                require(read.labels.keys == observed.entries) { "表示名が一覧の入口と合わない: $key ${read.labels.keys} ${observed.entries}" }
+                // アーカイブ済みに追加のアプリ情報が来たら、別のリクエストの結果か読み取り処理の誤り。採用すると APK のないプロファイル別パッケージに古い提供元が付く
+                require(job.auxiliary || (read.localized.isEmpty() && read.signerDns.isEmpty())) { "追加のアプリ情報をリクエストしていない対象に追加情報がある: $key" }
+                // 表示名の不足した成功を受けると、パッケージ名のキーを現在の変更検知キーで確定し、次の同期で読み直さない
+                require(read.labels.keys == observed.entries) { "表示名が一覧の起動用 Activity と一致しない: $key ${read.labels.keys} ${observed.entries}" }
                 val localized = read.localized.filter { (entry, names) -> entry in observed.entries && names.isNotEmpty() }
                 val materials = Materials(MaterialKey.of(observed, env), read.labels, localized, read.signerDns)
                 PreparedPackage(key, observed, read = true, job.retryOnly, materials, null, read.labels)
@@ -271,10 +271,10 @@ public object IndexRules {
         }
     }
 
-    // 全部が成功した組だけ検索に使う値を置き換える。失敗した組は前の値を保ち、一覧から消えた入口だけを落とす（消えた入口が後で戻ったとき、
-    // 前の APK の提供元などのキーを戻さないため）。値のない入口は代わりの表示名で出す: この回に取れた表示名、なければ一覧に残り続けた入口の
-    // 前の代わりの表示名、それもなければパッケージ名。最後の試みには今の鍵と欠けを書く。再試行の枠は、一時的な失敗で、
-    // 再試行だけがきっかけの回でなければ立てる
+    // 全工程が成功したプロファイル別パッケージだけ現在の有効データを置き換える。失敗したものは以前の値を保持し、一覧から消えた起動用 Activity だけを削除する
+    // （消えた起動用 Activity が後で戻ったとき、以前の APK の提供元などのキーを復活させないため）。有効データのない起動用 Activity はフォールバック用の表示名で出す:
+    // この回に取得できた表示名、なければ一覧に残り続けた起動用 Activity の前回のフォールバック表示名、それもなければパッケージ名。直近の試行記録には現在の変更検知キーと
+    // 取得・生成エラーを書く。再試行フラグは、一時的な失敗で、再試行だけがきっかけの回でなければ立てる
     private fun settle(
         pkg: PreparedPackage,
         prev: PackageState?,
@@ -320,7 +320,7 @@ public object IndexRules {
         return PackageState(pkg.key, pkg.observed, current, substitutes, attempt, prev?.genres.orEmpty())
     }
 
-    // ジャンルは「成功した空」と「失敗」を分ける。失敗した回は既存のジャンルを保つ（新しい入口はジャンルなし）
+    // ジャンルは「該当データなし（正常）」と「失敗」を分ける。失敗した回は既存のジャンルを保持する（新しい起動用 Activity はジャンルなし）
     private fun genresOf(
         key: PackageKey,
         observed: PackageObservation,
@@ -365,7 +365,7 @@ public object IndexRules {
             )
         }
 
-    // キーの語の区切りまで写し取る（外側のリストだけを写すと、呼ぶ側の区切りのリストの変更が公開した写しに及ぶ）
+    // キーの単語境界リストまでコピーする（外側のリストだけをコピーすると、呼ぶ側の変更が公開したスナップショットに及ぶ）
     @JvmName("frozenOutcomes")
     private fun Map<KeyJob, KeyOutcome>.frozen(): Map<KeyJob, KeyOutcome> =
         mapValues { (_, outcome) ->
@@ -382,7 +382,7 @@ public object IndexRules {
         }
 }
 
-/** 作り直しの材料（読めた回の値か、キーだけを作る回の検索に使う値）。 */
+/** 作り直しのアプリ情報（取得できた回の値か、検索キーだけを再生成する回の現在の有効データ）。 */
 internal class Materials(
     val key: MaterialKey,
     val labels: Map<String, String>,
@@ -390,7 +390,7 @@ internal class Materials(
     val signerDns: List<String>,
 )
 
-/** 結果を待つ組 1 つ。[materials] は読み取りが成功したかキーだけを作る組で、[failed] は読み取りの本当の失敗。 */
+/** 結果を待つプロファイル別パッケージ 1 つ。[materials] は取得が成功したか検索キーだけを再生成するもので、[failed] は取得の実際の失敗。 */
 @Suppress("LongParameterList")
 internal class PreparedPackage(
     val key: PackageKey,
@@ -401,7 +401,7 @@ internal class PreparedPackage(
     val failed: Pair<Stage, Failure>?,
     val fallbackLabels: Map<String, String>,
 ) {
-    /** 入口 → 生成器への頼み。読み取りが失敗した組は空。 */
+    /** 起動用 Activity → 生成器へのリクエスト。取得が失敗したプロファイル別パッケージは空。 */
     val jobs: Map<String, KeyJob> =
         materials
             ?.labels
@@ -420,8 +420,8 @@ internal class PreparedPackage(
 }
 
 /**
- * 材料の結果を受け、キーの生成を待つ同期 1 回（[IndexRules.prepare] の結果）。計画・材料と生成の頼みを 1 つに束ね、
- * [IndexRules.apply] がこれと生成の結果だけを受け取るようにする（別々に渡すと、別の回のものを組み合わせても気づけないため）。
+ * アプリ情報の取得結果を受け、検索キー生成を待つ同期 1 回（[IndexRules.prepare] の結果）。計画・アプリ情報と生成リクエストを 1 つに束ね、
+ * [IndexRules.apply] がこれと生成結果だけを受け取るようにする（別々に渡すと、別の回のものを組み合わせても気づけないため）。
  */
 public class PreparedSync internal constructor(
     internal val plan: SyncPlan,
@@ -429,16 +429,16 @@ public class PreparedSync internal constructor(
     internal val today: String,
     internal val packages: Map<PackageKey, PreparedPackage>,
 ) {
-    /** 生成器に頼む入口。 */
+    /** 生成器にリクエストする起動用 Activity。 */
     public val jobs: List<KeyJob> = packages.values.flatMap { it.jobs.values }
 
-    /** 一覧と材料の両方が有効で、結果を当てるプロファイル。 */
+    /** 一覧とアプリ情報の両方が有効で、結果を適用するプロファイル。 */
     public val appliedProfiles: Set<Long> = statuses.filterValues { it == ListingStatus.COMPLETE }.keys
 }
 
-/** 生成器を通さない代わりのキー。読みを作らず、表示名の厳密形と緩い形だけにする。 */
+/** 生成器を通さないフォールバック用の検索キー。読みを生成せず、表示名の厳密形と緩い形だけにする。 */
 public object SubstituteKeys {
-    /** 表示名 [label] の代わりのキー。NFKC をかけてから正規化する。空なら空。 */
+    /** 表示名 [label] のフォールバック用の検索キー。NFKC をかけてから正規化する。空なら空。 */
     public fun of(label: String): List<SearchKey> {
         val strict = TextNormalizer.strict(Normalizer.normalize(label, Normalizer.Form.NFKC))
         if (strict.isEmpty) return emptyList()
@@ -447,7 +447,7 @@ public object SubstituteKeys {
             if (loose != strict) listOf(SearchKey(loose, SearchKeyKind.NAME, form = KeyForm.LOOSE)) else emptyList()
     }
 
-    // 代わりのキーまで例外ならキー 0 個にする（入口があれば読み直しは止まる）
+    // フォールバック用の検索キー生成まで例外ならキー 0 個にする（起動用 Activity が索引にあれば再取得ループは止まる）
     internal fun orEmpty(label: String): List<SearchKey> =
         try {
             of(label)

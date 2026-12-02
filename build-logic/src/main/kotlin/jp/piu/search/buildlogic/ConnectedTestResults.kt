@@ -7,21 +7,21 @@ import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * 計器テストの前後の検査の中身（Gradle に依存しない部分）。
+ * インストルメンテーションテストの前後の検査の中身（Gradle に依存しない部分）。
  *
- * - 前: 端末に応答なしの窓（ANR）が出ていないか。SystemUI の ANR の窓が残ると、HOME キーなどが失われ、
+ * - 前: 端末に ANR ダイアログ（「応答なし」ダイアログ）が出ていないか。SystemUI の ANR ダイアログが残ると、HOME キーなどが失われ、
  *   60 秒待った末に「画面が前に出ない」と落ちて原因がわかりにくい（M5-02）
  * - 後: 端末ごとに、想定した数のテストが回ったか。本体の APK が入らないと、テストが 0 件のまま
  *   `connectedDebugAndroidTest` が成功する（API 26 の INSTALL_FAILED_ALREADY_EXISTS。2026-11-02）
  */
 object ConnectedTestResults {
-    /** 応答なしの窓の題。AOSP の `AppNotRespondingDialog` が言語によらずこの英語で付ける。 */
+    /** ANR ダイアログのタイトル。AOSP の `AppNotRespondingDialog` が言語によらずこの英語で付ける。 */
     const val ANR_WINDOW_TITLE = "Application Not Responding"
 
     /**
-     * `dumpsys window windows` の出力から、応答なしの窓を出したプロセスの名前を抜き出す。
+     * `dumpsys window windows` の出力から、ANR ダイアログを出したプロセスの名前を抜き出す。
      *
-     * 同じ窓が一覧・入力の焦点などの複数の行に出るので、名前でまとめる。
+     * 同じダイアログが一覧・入力フォーカスなどの複数の行に出るので、名前でまとめる。
      */
     fun anrProcesses(dumpsys: String): List<String> =
         ANR_WINDOW

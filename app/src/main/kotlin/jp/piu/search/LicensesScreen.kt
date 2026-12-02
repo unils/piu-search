@@ -34,16 +34,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** テストからライセンスの画面の一覧を探すための印。 */
+/** テストからライセンスの画面の一覧を探すためのテストタグ。 */
 const val LICENSES_LIST_TAG = "licenses_list"
 
-/** テストからライセンスの全文の画面を探すための印。 */
+/** テストからライセンスの全文の画面を探すためのテストタグ。 */
 const val LICENSE_TEXT_TAG = "license_text"
 
-/** テストから「このアプリのライセンス」を探すための印。 */
+/** テストから「このアプリのライセンス」を探すためのテストタグ。 */
 const val APP_LICENSE_TAG = "app_license"
 
-/** テストから依存のライセンスの全文の行を探すための印。 */
+/** テストから依存のライセンスの全文の行を探すためのテストタグ。 */
 fun licenseTextTag(identifier: String): String = "license_text_$identifier"
 
 /**

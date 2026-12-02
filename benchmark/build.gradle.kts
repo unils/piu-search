@@ -64,12 +64,12 @@ tasks.named { it == "connectedNonMinifiedReleaseAndroidTest" }.configureEach {
     dependsOn(":test-apps:installTestApps")
 }
 
-// 本体（jp.piu.search）を入れて消すほかの計器テストと、同時に回さない
+// 本体（jp.piu.search）を入れて消すほかのインストルメンテーションテストと、同時に回さない
 tasks.named { it.startsWith("connected") && it.endsWith("AndroidTest") }.configureEach {
     mustRunAfter(":app:connectedDebugAndroidTest", ":release-test:connectedBenchmarkReleaseAndroidTest")
 }
 
-// variant ごとに回すテストを絞るので、ソースの @Test の数とは比べない。応答なしの窓の検査は掛ける
+// variant ごとに回すテストを絞るので、ソースの @Test の数とは比べない。ANR ダイアログの検査は掛ける
 connectedTestChecks {
     countTests.set(false)
 }

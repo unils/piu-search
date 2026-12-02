@@ -13,8 +13,8 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 
 /**
- * 索引の DB（index.db）。索引の写しだけを持つ。記録の DB とは別のファイルで、形が変われば捨てて作り直す
- * （`fallbackToDestructiveMigration`。索引は端末から作り直せるので、移行を書かない）。
+ * 索引 DB（index.db）。索引のスナップショットだけを持つ。記録 DB とは別のファイルで、構造が変われば破棄して作り直す
+ * （`fallbackToDestructiveMigration`。索引は端末から作り直せるので、マイグレーションを書かない）。
  */
 @Database(
     entities = [PackageStateRow::class, ListingRow::class, SavedRow::class],
@@ -25,12 +25,12 @@ internal abstract class IndexRoomDatabase : RoomDatabase() {
     abstract fun indexDao(): IndexStateDao
 
     companion object {
-        /** 表の定義と、行のバイト列（[StateCodec]）の形の版。どちらかを変えたら上げる。 */
+        /** テーブル定義と、行のバイト列（[StateCodec]）の形式のバージョン。どちらかを変えたら上げる。 */
         const val VERSION = 1
     }
 }
 
-/** 組 1 つの状態（[StateCodec] のバイト列）。 */
+/** プロファイル別パッケージ 1 つの状態（[StateCodec] のバイト列）。 */
 @Entity(tableName = "package_state", primaryKeys = ["profile_serial", "package_name"])
 internal class PackageStateRow(
     @ColumnInfo(name = "profile_serial") val profileSerial: Long,

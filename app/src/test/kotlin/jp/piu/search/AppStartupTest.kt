@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
-// 0.2.0 の版 6 の piu.db がある端末で、製品の組み立てのまま起動する。記録が残り、索引の表は落ち、消えたプロファイルの記録は
+// 0.2.0 の版 6 の piu.db がある端末で、本番と同じ構成のまま起動する。記録が残り、索引の表は落ち、消えたプロファイルの記録は
 // 検索画面を開かずに整理される（DB の層の移行そのものは data の RecordsMigrationTest）
 @RunWith(AndroidJUnit4::class)
 class AppStartupTest {
@@ -48,7 +48,7 @@ class AppStartupTest {
         val next = AppContainer(context)
         try {
             runBlocking { withTimeout(TIMEOUT_MILLIS) { next.records.refresh().await() } }
-            // 記録と索引の書き手は別のスレッドで読み込む。索引の読み戻しが終わるのを待つ
+            // 記録と索引のアクターは別のスレッドで読み込む。索引の読み戻しが終わるのを待つ
             val index = runBlocking { withTimeout(TIMEOUT_MILLIS) { next.index.status.first { it.loaded } } }
             val records = checkNotNull(next.records.state.value.records)
             assertTrue(
@@ -84,7 +84,7 @@ class AppStartupTest {
         }
     }
 
-    // 更新の後の仕事のためにプロセスが起きたとき（画面を開かず、記録の頼みもない）も、部品を作った時点で記録の DB の移行が済む
+    // 更新後のジョブのためにプロセスが起きたとき（画面を開かず、記録のリクエストもない）も、部品を作った時点で記録の DB の移行が済む
     @Test
     fun creatingTheContainerAloneMigratesTheRecordsDatabase() {
         shadowOf(context.getSystemService(UserManager::class.java)).setSerialNumberForUser(Process.myUserHandle(), 0)
@@ -111,7 +111,7 @@ class AppStartupTest {
         }
     }
 
-    // 書き手が止まり、DB を閉じるまで待つ。子の coroutine は画面のスレッドに戻って終わるので、画面のスレッドを回しながら待つ
+    // アクターが止まり、DB を閉じるまで待つ。子の coroutine はメインスレッドに戻って終わるので、メインスレッドを回しながら待つ
     private fun stop(container: AppContainer) {
         container.cancel()
         val job = checkNotNull(container.appScope.coroutineContext[Job])

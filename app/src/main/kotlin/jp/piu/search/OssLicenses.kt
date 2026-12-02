@@ -73,7 +73,7 @@ data class OssLicenses(
          */
         val LICENSE_TEXT_ASSETS: Map<String, String> = mapOf("Apache-2.0" to "licenses/Apache-2.0.txt")
 
-        /** [assets] から読む。画面のスレッドで呼ばない（合わせて 100 KB ほどを読む）。 */
+        /** [assets] から読む。メインスレッドで呼ばない（合わせて 100 KB ほどを読む）。 */
         fun load(assets: AssetManager): OssLicenses {
             fun read(path: String) = assets.open(path).use { it.readBytes().toString(Charsets.UTF_8) }
             return OssLicenses(
