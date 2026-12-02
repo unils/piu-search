@@ -28,7 +28,7 @@
         <!--
             excludeFromRecents: 検索の道具を履歴画面に並べない。
             singleTask: アイコン・アシスタント・タイルのどれから何度呼んでも、画面を 1 つにまとめる。
-            入口ごとに intent の action が違う（MAIN・ASSIST・タイルは action なし）ので、standard と singleTop では、
+            起動経路ごとに intent の action が違う（MAIN・ASSIST・タイルは action なし）ので、standard と singleTop では、
             画面が残っているときに 2 つ目が積まれる。既にあれば onNewIntent で受け、空の検索語に戻す。
             adjustResize: キーボードの高さを insets で受け取り、検索窓を上げるため
         -->
@@ -50,7 +50,7 @@
         </activity>
 
         <!--
-            学習の一覧。検索の画面の長押しのメニューと、設定画面から開く。ほかのアプリからは開かせない。
+            学習データの一覧。検索画面の長押しメニューと、設定画面から開く。ほかのアプリからは開かせない。
             検索の画面のタスクに積むので、履歴画面には出ない
         -->
         <activity
@@ -74,8 +74,8 @@
         </activity>
 
         <!--
-            索引の状態。設定画面と、検索の画面の索引の知らせから開く。ほかのアプリからは開かせない。
-            報告用の文はクリップボードに入れるだけで、送らない
+            索引の状態。設定画面と、検索画面の索引に関する通知から開く。ほかのアプリからは開かせない。
+            報告用の診断情報はクリップボードに入れるだけで、送らない
         -->
         <activity
             android:name=".IndexStatusActivity"
@@ -89,7 +89,7 @@
             android:label="@string/licenses_title" />
 
         <!--
-            更新の知らせ（MY_PACKAGE_REPLACED）を受け、索引の同期を預ける。OS（system_server）からの放送は exported でなくても届く
+            更新の通知（MY_PACKAGE_REPLACED）を受け、索引の同期を登録する。OS（system_server）からのブロードキャストは exported でなくても届く
             （AOSP の ActivityManager.checkComponentPermission が、system と root の uid には exported を見ずに許す）。
             ほかのアプリからは送らせない
         -->
@@ -102,7 +102,7 @@
         </receiver>
 
         <!--
-            更新の後の索引の同期。BIND_JOB_SERVICE はこのアプリの権限ではなく、結び付けられる相手を OS（JobScheduler）に限る印
+            更新の後の索引の同期。BIND_JOB_SERVICE はこのアプリの権限ではなく、結び付けられる相手を OS（JobScheduler）に限る指定
         -->
         <service
             android:name=".IndexRebuildJob"
@@ -111,7 +111,7 @@
 
         <!--
             クイック設定のタイル（ui.md の「すばやく開く方法」）。BIND_QUICK_SETTINGS_TILE はこのアプリの権限ではなく、
-            結び付けられる相手を OS（SystemUI）に限る印。TileService はこれと QS_TILE の intent-filter を求める
+            結び付けられる相手を OS（SystemUI）に限る指定。TileService はこれと QS_TILE の intent-filter を求める
         -->
         <service
             android:name=".SearchTileService"

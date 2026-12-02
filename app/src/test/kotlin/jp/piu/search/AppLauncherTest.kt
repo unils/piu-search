@@ -54,7 +54,7 @@ class AppLauncherTest {
         addWorkProfile(paused = false)
         val prepared = launcher.prepare(AppId("io.example.app", "Main", WORK))
         assertTrue(prepared.recordsChoice)
-        // 保存を待つ間にプロファイルが消えた。準備の時点の識別子では頼まない
+        // 保存を待つ間にプロファイルが消えた。準備の時点の識別子ではリクエストしない
         removed += WORK
         assertFalse(prepared.launch())
         assertEquals(0, launches)

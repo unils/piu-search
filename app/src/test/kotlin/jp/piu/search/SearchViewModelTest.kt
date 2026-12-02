@@ -53,7 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // 検索の画面の状態（ui.md の「検索画面」「画面の振る舞い」）。索引を読む前に打っても落ちず、索引が届いたら今の検索語で出し直すこと。
-// 画面のスレッドは仮想の時計の Dispatcher、読みと派生の索引の裏の仕事は、止めたい場面だけ ManualDispatcher で溜める
+// メインスレッドは仮想の時計の Dispatcher、読みと派生インデックスのバックグラウンド処理は、止めたい場面だけ ManualDispatcher で溜める
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class SearchViewModelTest {
@@ -227,7 +227,7 @@ class SearchViewModelTest {
                 derived.runNext()
                 search.settle()
             }
-            // 起動の記録だけ・同じ学習の中身・知らせだけの変化では、派生の索引を作り直さない
+            // 起動の記録だけ・同じ学習の中身・通知だけの変化では、派生インデックスを作り直さない
             search.launches(LaunchHistory.EMPTY.recorded(MAPS_WORK, NOW))
             search.learn(LearnedMemory.EMPTY)
             search.indexPort.searchIndex.value = PROFILE_INDEX
@@ -269,7 +269,7 @@ class SearchViewModelTest {
             search.type("めーる")
             assertEquals(listOf(MAIL_WORK), search.rows().map { it.app })
 
-            // 仕事用が消えた。派生の索引を作り直す仕事は止めたまま
+            // 仕事用が消えた。派生インデックスを作り直す処理は止めたまま
             search.profiles.value = Profiles(0, emptySet(), workPaused = false)
             search.settle()
             assertEquals(SearchContent.NoMatch(), search.content)
@@ -368,7 +368,7 @@ class SearchViewModelTest {
     fun workProfileAppsAreSearchedOnlyAfterSwitching() =
         test {
             val search = SearchHarness(this, PROFILE_INDEX)
-            // ProfileWatcher が仕事用と知らない番号のアプリは出さない（消えたプロファイルの組は次の同期まで索引に残るため）
+            // ProfileWatcher が仕事用と知らない番号のアプリは出さない（消えたプロファイルのパッケージ（PackageKey）は次の同期まで索引に残るため）
             search.type("めーる")
             assertEquals(SearchContent.NoMatch(), search.content)
 
@@ -432,7 +432,7 @@ class SearchViewModelTest {
             assertEquals(listOf(MAIL_WORK), search.rows().map { it.app })
             search.type("ちず")
             assertEquals(setOf(MAPS, MAPS_WORK), search.rows().map { it.app }.toSet())
-            // 混ぜて出すときだけ、仕事用の行に印を付ける（読み上げで同名のアプリを区別するため）
+            // 混ぜて出すときだけ、仕事用の行にフラグを付ける（読み上げで同名のアプリを区別するため）
             assertEquals(setOf(MAPS to false, MAPS_WORK to true), search.rows().map { it.app to it.isWork }.toSet())
             search.type("ぴざ")
             assertEquals(SearchContent.NoMatch(workMatches = 0), search.content)
@@ -440,7 +440,7 @@ class SearchViewModelTest {
             assertNull(search.state.profileSwitch)
             search.vm.showAllApps(true)
             assertEquals(4, (search.content as SearchContent.AllApps).rows.size)
-            // 仕事用のアプリが結果に出うるので、一時停止の知らせは常に出す
+            // 仕事用のアプリが結果に出うるので、一時停止の通知は常に出す
             assertEquals(true, search.state.workPausedNotice)
         }
 
@@ -543,14 +543,14 @@ class SearchViewModelTest {
 
             val rescue = LearnedPair(NormalizedText("ぴざ"), ROAD)
             assertEquals(LearningDecision(null, listOf(rescue)), search.lastDecision)
-            // 学習と起動の記録を 1 つの頼みにする。救済の知らせの表示名は、選んだ時点の行の名前
+            // 学習と起動の記録を 1 つのリクエストにする。自動学習（R2）の通知の表示名は、選んだ時点の行の名前
             val open = search.records.opens.single()
             assertEquals(ROAD, open.launched)
             assertEquals(mapOf(rescue to "道テスト"), open.labels)
             // 判定したら、打った文字の列を捨てる
             assertEquals(0, tracker.size)
 
-            // 記録が届くと、次の入力を待たずに今の検索語で出し直す。出た理由は「学習」
+            // 記録が届くと、次の入力を待たずに今の検索語で出し直す。一致項目は「学習した語」
             search.vm.reset()
             search.type("ぴざ")
             search.learn(LearnedMemory.EMPTY.recorded(search.lastDecision, NOW))
@@ -572,7 +572,7 @@ class SearchViewModelTest {
             search.type("ち")
             search.type("ちず")
             search.open(MAPS)
-            // 地図テストは見えていたので救済にしない。「ち」は同じ試行
+            // 地図テストは見えていたので自動学習（R2）にしない。「ち」は同じ試行
             assertEquals(LearningDecision(LearnedPair(NormalizedText("ちず"), MAPS), emptyList()), search.lastDecision)
         }
 
@@ -586,7 +586,7 @@ class SearchViewModelTest {
             search.vm.onScreenStopped(changingConfigurations = false)
             assertEquals(0, tracker.size)
 
-            // 別の語を打って開いても、離れる前の「ぴざ」は救済の候補にならない
+            // 別の語を打って開いても、離れる前の「ぴざ」は自動学習（R2）の候補にならない
             search.type("ちず")
             search.open(MAPS)
             assertEquals(emptyList<LearnedPair>(), search.lastDecision.rescues)
@@ -697,7 +697,7 @@ class SearchViewModelTest {
             search.indexPort.searchIndex.value = INDEX
             search.settle()
             assertEquals(listOf("道テスト"), search.labels())
-            // 届いた索引の結果で道テストが見えていたので、一覧から開いても救済にしない
+            // 届いた索引の結果で道テストが見えていたので、一覧から開いても自動学習（R2）にしない
             search.vm.showAllApps(true)
             search.open(ROAD)
             assertEquals(emptyList<LearnedPair>(), search.lastDecision.rescues)
@@ -754,11 +754,11 @@ class SearchViewModelTest {
             search.type("ぴざ")
             search.vm.showAllApps(true)
             search.open(ROAD)
-            // 保存を待つ間は開かず、知らせも出さず、閉じない
+            // 保存を待つ間は開かず、通知も出さず、閉じない
             assertTrue(search.launcher.launched.isEmpty())
             assertTrue(search.messages.shown.isEmpty())
             assertTrue(finished.isEmpty())
-            // 連打しても、頼みと起動は 1 回
+            // 連打しても、リクエストと起動は 1 回
             search.open(ROAD)
             assertEquals(1, search.records.requests.size)
 
@@ -769,7 +769,7 @@ class SearchViewModelTest {
             assertEquals(listOf(search.screen), finished)
             assertFalse(search.openRecordFailed.value)
             assertEquals(listOf(true), search.timing.launches)
-            // 今回の救済の知らせは、次の検索まで出さない
+            // 今回の自動学習（R2）の通知は、次の検索まで出さない
             assertTrue(search.state.notices.isEmpty())
             search.vm.reset()
             assertEquals(1, search.state.notices.size)
@@ -891,7 +891,7 @@ class SearchViewModelTest {
             backgroundScope.launchCollect(search.vm.finishRequests, finished)
             search.vm.showAllApps(true)
             search.open(ROAD)
-            // 回転で作り直した画面は別の札。古い完了は元の画面の札にだけ届く
+            // 回転で作り直した画面は別の Activity インスタンスの識別値。古い完了は元の画面の識別値にだけ届く
             val recreated = ScreenToken()
             reply.complete(RecordsResult.Success())
             search.settle()
@@ -904,7 +904,7 @@ class SearchViewModelTest {
             assertEquals(listOf(search.screen, recreated), finished)
         }
 
-    // 以下、救済の知らせと記録の失敗の知らせ
+    // 以下、自動学習（R2）の通知と記録の失敗の通知
 
     @Test
     fun noticesAreShownUndoneAndConsumedWithoutLosingTheUndoWhileSaving() =
@@ -916,14 +916,14 @@ class SearchViewModelTest {
             val notice = search.state.notices.single()
             assertEquals("道テスト", notice.label)
 
-            // 取り消しの保存中に表示が終わっても、消費しない（材料を保つ）
+            // 取り消しの保存中に表示が終わっても、消費しない（取り消し用の変更前データを保つ）
             val reply = CompletableDeferred<RecordsResult>()
             search.records.reply = { reply }
             search.vm.undo(notice)
             search.vm.noticeDone(notice)
             assertTrue(search.state.notices.isEmpty())
             assertTrue(search.records.consumed.isEmpty())
-            // 失敗したら知らせを残し、もう一度取り消せる
+            // 失敗したら通知を残し、もう一度取り消せる
             reply.complete(RecordsResult.Failure(RecordsFailure.WRITE_FAILED))
             search.settle()
             assertEquals(UserMessage.RecordsFailed(RecordsFailure.WRITE_FAILED), search.messages.shown.last())
@@ -941,7 +941,7 @@ class SearchViewModelTest {
             search.records.commit(RecordsRequest.Open(decision, ROAD, NOW))
             search.settle()
             val notice = search.state.notices.single()
-            // ViewModel を閉じる（Activity が終わった）。出しかけの知らせを消費する
+            // ViewModel を閉じる（Activity が終わった）。出しかけの通知を消費する
             search.clear()
             assertEquals(listOf(notice.id), search.records.consumed)
         }
@@ -954,15 +954,15 @@ class SearchViewModelTest {
             search.records.commit(RecordsRequest.Open(old, ROAD, NOW))
             search.settle()
             val shown = search.state.notices.single()
-            // 今回の起動の保存で、新しい救済の知らせが 1 つ生じる
+            // 今回の起動の保存で、新しい自動学習（R2）の通知が 1 つ生じる
             val fresh = LearningDecision(null, listOf(LearnedPair(NormalizedText("すし"), MAPS)))
             search.records.reply = { CompletableDeferred(search.records.commit(RecordsRequest.Open(fresh, MAPS, NOW))) }
 
-            // 知らせを出している間に、打たずに最近使ったアプリから別のアプリを開き、画面が閉じる
+            // 通知を出している間に、打たずに最近使ったアプリから別のアプリを開き、画面が閉じる
             assertTrue(search.content is SearchContent.Suggestions)
             search.open(MAPS)
             search.clear()
-            // 前の知らせは消費し、今回の起動の知らせだけを次の検索に残す
+            // 前の通知は消費し、今回の起動の通知だけを次の検索に残す
             assertEquals(listOf(shown.id), search.records.consumed)
             val kept =
                 search.records.state.value.notices
@@ -1003,7 +1003,7 @@ class SearchViewModelTest {
             search.vm.rebuiltNoticeShown()
             search.records.rebuiltAfterCorruption.value = false
             search.settle()
-            // 書き手の印を下ろしても、この画面では打ち始めるまで出す
+            // アクターのフラグを下ろしても、この画面では打ち始めるまで出す
             assertTrue(search.state.recordsRebuilt)
             assertEquals(1, search.records.acknowledged)
             search.type("ち")
@@ -1023,7 +1023,7 @@ class SearchViewModelTest {
             search.indexPort.status.value = failed
             search.settle()
             assertEquals(IndexNotice.SYNC_FAILED, search.state.indexNotice)
-            // 同じ写しのまま回復した
+            // 同じスナップショットのまま回復した
             search.indexPort.status.value = IndexStatusFixtures.writer()
             search.settle()
             assertNull(search.state.indexNotice)

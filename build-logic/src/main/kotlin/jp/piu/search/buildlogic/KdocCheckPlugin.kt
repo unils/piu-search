@@ -9,7 +9,7 @@ import org.gradle.api.Project
 /**
  * 公開 API に KDoc がないことを detekt で検出し、`check` に含める。
  *
- * 規則は根の `config/detekt/detekt.yml` に置き、モジュールごとに設定を書かずに済ませる。
+ * 規則はルートの `config/detekt/detekt.yml` に置き、モジュールごとに設定を書かずに済ませる。
  * テストのコードは公開 API ではないので、`src/main/kotlin` だけを見る。
  */
 class KdocCheckPlugin : Plugin<Project> {
@@ -26,7 +26,7 @@ class KdocCheckPlugin : Plugin<Project> {
     }
 
     private companion object {
-        /** 根のプロジェクトからの、detekt の設定の道。 */
+        /** ルートプロジェクトからの、detekt の設定ファイルのパス。 */
         const val CONFIG_PATH = "config/detekt/detekt.yml"
     }
 }

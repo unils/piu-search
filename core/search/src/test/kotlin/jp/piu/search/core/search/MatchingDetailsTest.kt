@@ -26,7 +26,7 @@ class MatchingDetailsTest {
     }
 
     @Test
-    fun `表にない英数字は区切り、空白をまたいでブランドを作らない`() {
+    fun `ブランド名辞書にない英数字は区切り、空白をまたいでブランドを作らない`() {
         val apps = listOf(app("org.example.line", "LINE2"), app("org.example.split", "Qoo 10"), app("org.example.suffix", "Qoo10Plus"))
         val engine = SearchEngine(SearchIndex.build(apps, TestAnalyzers.generator))
         assertEquals(listOf("LINE2"), engine.search(SearchQuery.of("らいん")).map { it.label })
@@ -61,7 +61,7 @@ class MatchingDetailsTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["ぐ", "gu", "ぐる", "guru", "ggr", "ーー"])
-    fun `提供元の緩い形とローマ字でも短い前方一致と部分一致と飛ばし一致を認めない`(raw: String) {
+    fun `提供元の緩い形とローマ字でも短い前方一致と部分一致と頭文字・部分列一致を認めない`(raw: String) {
         assertTrue(providerEngine().search(SearchQuery.of(raw)).isEmpty())
     }
 

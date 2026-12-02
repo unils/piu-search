@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // 仕事用プロファイルの切り替え・「仕事用アプリに N 件」・一時停止中の仕事用アプリを開いたときの OS の確認（M3-02）。
-// 仕事用プロファイルを作った端末でだけ確かめる（作り方は CONTRIBUTING.md）。ない端末（CI）では記録して戻る。
+// 仕事用プロファイルを作った端末でだけ確かめる（作り方は docs/developer-guide.md の「仕事用プロファイル」）。ない端末（CI）では記録して戻る。
 // Assume で飛ばすと AGP の結果の XML に failure として残り紛らわしいため（data の InstalledAppReaderInstrumentedTest と同じ）
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -78,7 +78,7 @@ class WorkProfileInstrumentedTest {
         workUser = work
         setQuietMode(work, enabled = true)
         compose.waitUntilAtLeastOneExists(hasTestTag(WORK_PAUSED_TAG), DeviceShell.TIMEOUT_MILLIS)
-        // 一時停止中も入口の一覧に出る（出なければ、同期で索引から消え、開けなくなる）
+        // 一時停止中も起動用 Activity の一覧に出る（出なければ、同期で索引から消え、開けなくなる）
         assertTrue(context.getSystemService(LauncherApps::class.java).getActivityList(DeviceShell.GAME, work).isNotEmpty())
 
         compose.onNodeWithText(game).performClick()

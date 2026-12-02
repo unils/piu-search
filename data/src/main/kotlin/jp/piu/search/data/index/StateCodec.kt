@@ -25,10 +25,10 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /**
- * 組 1 つの状態（[PackageState] から組を除いたもの）を、index.db の 1 行のバイト列にする。
+ * プロファイル別パッケージ 1 つの状態（[PackageState] からキーを除いたもの）を、index.db の 1 行のバイト列にする。
  *
- * 表の列に分けないのは、入れ子（入口ごとのキーと語の区切り）が深く、列と表に分けると保存の部品が大きくなるため。
- * その代わり、形を変えたら [IndexRoomDatabase.VERSION] を上げる（上げれば Room が DB を捨てて作り直す）。
+ * テーブルの列に分けないのは、入れ子（起動用 Activity ごとの検索キーと語の区切り）が深く、列とテーブルに分けると保存の部品が大きくなるため。
+ * その代わり、形式を変えたら [IndexRoomDatabase.VERSION] を上げる（上げれば Room が DB を破棄して作り直す）。
  * 上げ忘れは、決まった状態のバイト列を固定したテスト（`StateCodecTest`）で気づく。
  * 集まりは並べてから書き、同じ状態から同じバイト列を作る。
  */
@@ -45,7 +45,7 @@ internal object StateCodec {
         return bytes.toByteArray()
     }
 
-    /** [bytes] を組 [key] の状態に戻す。形が合わなければ [IOException] か [IllegalArgumentException]（列挙の名前が知らない値）。 */
+    /** [bytes] をプロファイル別パッケージ [key] の状態に戻す。形が合わなければ [IOException] か [IllegalArgumentException]（列挙の名前が知らない値）。 */
     fun decode(
         key: PackageKey,
         bytes: ByteArray,

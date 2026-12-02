@@ -10,10 +10,10 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import jp.piu.search.core.state.RecordsFailure
 
-/** 画面が閉じても出す短い知らせ（Toast）。 */
+/** 画面が閉じても出す短い通知（Toast）。 */
 sealed interface UserMessage {
     /**
-     * 記録の読み込みか保存に失敗した（検索画面での抑制・削除・取り消し・開いたときの読み込みと忘却）。
+     * 記録の読み込みか保存に失敗した（検索画面での非表示設定・削除・取り消し・開いたときの読み込みと期限切れデータの自動削除）。
      *
      * @property failure 理由
      */
@@ -40,7 +40,7 @@ sealed interface UserMessage {
     ) : UserMessage
 
     /**
-     * 救済を覚えた（開いたアプリの上に出す）。
+     * 自動学習（R2）で覚えた（開いたアプリの上に出す）。
      *
      * @property query 検索語
      * @property label アプリの表示名
@@ -51,13 +51,13 @@ sealed interface UserMessage {
     ) : UserMessage
 }
 
-/** 知らせを出す口。テストでは偽物を渡す。 */
+/** 通知を出す口。テストでは偽物を渡す。 */
 fun interface UserMessages {
     /** [message] を出す。どのスレッドから呼んでもよい。 */
     fun show(message: UserMessage)
 }
 
-/** アプリの [Context] で Toast を出す。画面（Activity）を握らないので、画面を閉じた後に終わった操作の知らせも出せる。 */
+/** アプリの [Context] で Toast を出す。画面（Activity）を握らないので、画面を閉じた後に終わった操作の通知も出せる。 */
 class ToastMessages(
     context: Context,
 ) : UserMessages {
@@ -94,14 +94,14 @@ class ToastMessages(
 }
 
 /**
- * 計測の印を logcat（タグ `PiuTiming`、情報の水準）に出す。識別子は出さず、時間だけを残す。時刻はすべて `SystemClock.uptimeMillis()`。
+ * 計測ログを logcat（タグ `PiuTiming`、情報の水準）に出す。識別子は出さず、時間だけを残す。時刻はすべて `SystemClock.uptimeMillis()`。
  *
  * - `searchReady ms=<整数>`: プロセスの開始（`Process.getStartUptimeMillis()`）から、このプロセスで初めて空でない索引を検索の画面の状態に当てたときまで。
  *   プロセスに 1 回だけ出す
  * - `launchRequested ms=<整数> recorded=<true|false>`: 行を押して起動を受け付けたときから、`LauncherApps.startMainActivity` を呼ぶ直前まで。
  *   recorded は記録の保存を待ったか（一時停止中の仕事用アプリへの要求では待たない）
  *
- * 索引の同期の時間は、data の索引の書き手が `PiuIndexSync` に出す。
+ * 索引の同期の時間は、data の索引のアクターが `PiuIndexSync` に出す。
  */
 class LogTiming : SearchTiming {
     @Volatile private var readyLogged = false

@@ -8,12 +8,12 @@ import android.os.Looper
 import android.os.UserHandle
 
 /**
- * パッケージの追加・変更・削除の知らせ（`LauncherApps.Callback`）を、アプリの寿命で受ける。
+ * パッケージの追加・変更・削除のパッケージ変更通知（`LauncherApps.Callback`）を、プロセスの存続中に受ける。
  *
- * 知らせは [onChanged] に渡す（索引の書き手が溜め、検索画面が前面のときだけ同期する。裏で同期しないのは電池と速さのため）。
- * 同じ知らせで [invalidateIcons] も呼ぶ。同期を待たずに、更新したアプリの古いアイコンを出さないため（0.2.0 と同じ）。
+ * パッケージ変更通知は [onChanged] に渡す（索引のアクターが溜め、検索画面が前面のときだけ同期する。バックグラウンドで同期しないのは電池と速さのため）。
+ * 同じ通知で [invalidateIcons] も呼ぶ。同期を待たずに、更新したアプリの古いアイコンを出さないため（0.2.0 と同じ）。
  *
- * @param launcherApps 登録先。テストでは Robolectric の影を通す
+ * @param launcherApps 登録先。テストでは Robolectric の Shadow を通す
  */
 class PackageWatcher(
     private val launcherApps: LauncherApps,
@@ -52,7 +52,7 @@ class PackageWatcher(
             ) = changed(packageNames.toSet(), user)
         }
 
-    /** 受け取りを始める。2 度呼んでも 1 つしか登録しない。画面のスレッドから呼ぶ。 */
+    /** 受け取りを始める。2 度呼んでも 1 つしか登録しない。メインスレッドから呼ぶ。 */
     fun start() {
         if (started) return
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))

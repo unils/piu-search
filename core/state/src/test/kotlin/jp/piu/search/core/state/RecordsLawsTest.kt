@@ -14,22 +14,22 @@ import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
 /**
- * 法則 6（記録は、DB に書けたときだけ変わる）を、乱数の頼みと書き込みの失敗の列で確かめる。
+ * 法則 6（記録は、DB に書けたときだけ変わる）を、乱数のリクエストと書き込みの失敗の列で確かめる。
  *
- * 純粋な層では DB の代わりに、書き込みの中身を当てる表（[FakeDb]）を置き、成功した書き込みの後に表と写しが一致することを確かめる。種ごとに [STEPS] 個の出来事
- * （頼み・読み込みの成否・プロファイルの増減・その場の確認・整理）を作り、書き込みは [WRITE_FAILURE_RATE]% で失敗させる。
+ * 純粋な層では DB の代わりに、書き込みの中身を当てる表（[FakeDb]）を置き、成功した書き込みの後に表とスナップショットが一致することを確かめる。種ごとに [STEPS] 個の出来事
+ * （リクエスト・読み込みの成否・プロファイルの増減・その場の確認・整理）を作り、書き込みは [WRITE_FAILURE_RATE]% で失敗させる。
  *
- * プロファイルは、書き手が頼みを処理するその場で問い合わせる（1/4 で確かめられない）。存在するプロファイルを整理の対象にしないことと、
+ * プロファイルは、アクターがリクエストを処理するその場で問い合わせる（1/4 で確かめられない）。存在するプロファイルを整理の対象にしないことと、
  * 確かめた不在が、表の行のある番号に漏れなく効く（整理の対象・書き込みの拒否・取り消しの無効化）ことを確かめる。
- * 期待値は、規則の出力ではなく頼みの中身と前の行から直に決める（抑制した行の印・起動の回数と時刻・整理した番号の行の不在・
+ * 期待値は、規則の出力ではなくリクエストの中身と前の行から直に決める（非表示設定・起動の回数と時刻・整理した番号の行の不在・
  * 古い取り消しで表が変わらないこと）。
  */
 class RecordsLawsTest {
     @Test
-    fun `法則 6 - 書き込みに失敗した頼みは、写しも DB も変えない`() {
+    fun `法則 6 - 書き込みに失敗したリクエストは、スナップショットも DB も変えない`() {
         forAllSeeds("記録の法則", SEEDS) { random, log ->
             val db = FakeDb()
-            // 回数が上限の救済の行。同じ時刻の後の選択でも行の値が変わらないので、取り消しの無効化を値の差だけに頼ると見落とす
+            // 回数が上限の自動学習の行。同じ時刻の後の選択でも行の値が変わらないので、取り消しの無効化を値の差だけに頼ると見落とす
             db.apply(
                 RecordsWrite(
                     learnedPut =
@@ -84,7 +84,7 @@ class RecordsLawsTest {
                     }
 
                     2 -> {
-                        // 前面への復帰・プロファイルの変化の知らせ: その場で問い合わせて当てる
+                        // フォアグラウンドへの復帰・プロファイル変更の通知: その場で問い合わせて当てる
                         val check = query()
                         val rows = db.serials()
                         state = RecordsRules.checked(state, check)
@@ -129,16 +129,16 @@ class RecordsLawsTest {
                     }
                 }
                 state.saved?.let { saved ->
-                    law(db.records() == saved) { "DB と保存した写しが違う: db=${db.records()} 写し=$saved" }
-                    // 画面に出す写しは、整理を待つ番号の記録を整理の前から除く
-                    law(state.records == saved.without(state.pendingPrune)) { "画面に出す写しに整理を待つプロファイルの記録が残る" }
+                    law(db.records() == saved) { "DB と保存済みスナップショットが違う: db=${db.records()} スナップショット=$saved" }
+                    // 画面に出すスナップショットは、整理を待つ番号の記録を整理の前から除く
+                    law(state.records == saved.without(state.pendingPrune)) { "画面に出すスナップショットに整理を待つプロファイルの記録が残る" }
                 }
                 law(state.pendingPrune.none { it in existing }) { "存在するプロファイル ${state.pendingPrune.intersect(existing)} を整理の対象にした" }
             }
         }
     }
 
-    // 書けた頼みの、頼みの中身から直に決まる結果
+    // 書けたリクエストの、リクエストの中身から直に決まる結果
     private fun checkRequest(
         before: RecordsState,
         request: RecordsRequest,
@@ -153,7 +153,7 @@ class RecordsLawsTest {
             is RecordsRequest.Suppress -> {
                 if (accepts(request.pair.app.profileSerial)) {
                     val row = db.records().learned.records[request.pair]
-                    law(row?.suppressed == true) { "抑制した ${request.pair} の行に印がない: $row" }
+                    law(row?.suppressed == true) { "非表示設定した ${request.pair} の行にフラグがない: $row" }
                 }
             }
 
@@ -168,7 +168,7 @@ class RecordsLawsTest {
             }
 
             is RecordsRequest.Import -> {
-                // 受けた記録ごとに、前の行（同じ頼みで先に合わせた行を含む）と合わせた値を、頼みと前の行から直に計算する
+                // 受けた記録ごとに、前の行（同じリクエストで先に合わせた行を含む）と合わせた値を、リクエストと前の行から直に計算する
                 val expected = dbBefore.learned.records.toMutableMap()
                 for (record in request.records.filter { accepts(it.app.profileSerial) }) {
                     val old = expected[record.pair]
@@ -195,8 +195,8 @@ class RecordsLawsTest {
         }
     }
 
-    // 開いた頼みを当てた後: 同じ組を後で保存した取り消しは、行の値が変わらなくても無効になる。
-    // 使った学習のキー（救済になったことがあり、印のない組）は、最後に使った時刻が進む
+    // 開いたリクエストを当てた後: 同じ組を後で保存した取り消しは、行の値が変わらなくても無効になる。
+    // 使った学習のキー（自動学習になったことがあり、非表示設定のない組）は、最後に使った時刻が進む
     private fun checkOpen(
         before: RecordsState,
         after: RecordsState,
@@ -243,15 +243,15 @@ class RecordsLawsTest {
         log += "$label → 書き込み=${write != null} 成功=$written"
         after(written)
         if (!written) {
-            // 法則 6: 失敗した頼みは写しを変えない。DB の側（トランザクションが途中で失敗したら何も残らないこと）は、
-            // この表では確かめられない（失敗した回は当てないだけなので）。Room の故障の試験で確かめる
+            // 法則 6: 失敗したリクエストはスナップショットを変えない。DB の側（トランザクションが途中で失敗したら何も残らないこと）は、
+            // この表では確かめられない（失敗した回は当てないだけなので）。Room の故障のテストで確かめる
             law(next == state) { "法則 6: 書けなかったのに状態が変わった: $label" }
             law(RecordsRules.resultOf(change, written) == RecordsResult.Failure(RecordsFailure.WRITE_FAILED)) { "失敗を返さない: $label" }
         }
         return next
     }
 
-    // 頼みが対象にするのは、できたことのあるプロファイルだけ（まだないプロファイルのアプリは選べない）
+    // リクエストが対象にするのは、できたことのあるプロファイルだけ（まだないプロファイルのアプリは選べない）
     private fun randomRequest(
         random: Random,
         state: RecordsState,

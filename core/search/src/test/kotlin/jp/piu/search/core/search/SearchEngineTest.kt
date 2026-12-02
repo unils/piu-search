@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource
 
 class SearchEngineTest {
     /**
-     * matching.md の「照合の段階と順位」の表の例と、「カタカナの名前を英字で打つ場合」「ローマ字」の例。
+     * matching.md の「照合の段階と順位」の表の例と、「カタカナの名前を英字で入力する場合」「ローマ字」の例。
      * 列: 検索語・出てほしいアプリ・段階・当たったキーの種類。
      */
     @ParameterizedTest(name = "{0} → {1}（{2}）")
@@ -129,7 +129,7 @@ chizu       | Google マップ        | GENRE       | GENRE
     }
 
     @Test
-    fun `出た理由に当たったキーとジャンルを持つ`() {
+    fun `一致項目に当たったキーとジャンルを持つ`() {
         val genre = engine.search(query("ちず")).first { it.label == "Google マップ" }.reason
         assertEquals(GenreId("maps"), genre.genre)
         assertEquals("ちず", genre.matchedText.value)
@@ -147,7 +147,7 @@ chizu       | Google マップ        | GENRE       | GENRE
     }
 
     @Test
-    fun `部分一致と飛ばし一致は合わせて上限まで、前方一致はすべて返す`() {
+    fun `部分一致と頭文字・部分列一致は合わせて上限まで、前方一致はすべて返す`() {
         // 「てすと〜ぎんこう」は部分一致、「ぎんこう〜ばん」は前方一致。語の区切りが入らないよう、形態素解析器を使わない
         val names = (1..30).map { "てすと${'か' + it}ぎんこう" } + (1..25).map { "ぎんこう${it}ばん" }
         val index = indexOf(names, SearchKeyGenerator(NoReadingAnalyzer, LatinWordReader(TestAnalyzers.brands)))
@@ -190,8 +190,8 @@ chizu       | Google マップ        | GENRE       | GENRE
     }
 
     @Test
-    fun `段階を上げる幅が元の段階の差に届いたアプリだけが、その段階の先頭に並ぶ`() {
-        // 「のりかえ」: 完全一致（段階 1）・前方一致（段階 2）・語の頭からの一致（段階 3）
+    fun `段階を引き上げる幅が元の段階の差に届いたアプリだけが、その段階の先頭に並ぶ`() {
+        // 「のりかえ」: 完全一致（段階 1）・前方一致（段階 2）・単語境界からの前方一致（段階 3）
         val names = listOf("のりかえ", "のりかえ港", "ジョルダンのりかえ", "ジョルダンのりかえ駅")
 
         fun ranked(lift: Map<String, Int>): List<String> {
@@ -277,7 +277,7 @@ chizu       | Google マップ        | GENRE       | GENRE
     }
 
     @Test
-    fun `頭文字・飛ばし一致は 1 字目をキーか語の頭に当てる`() {
+    fun `頭文字・部分列一致は 1 字目をキーか単語境界に当てる`() {
         assertTrue(isAnchoredSubsequence("googlemaps", intArrayOf(6), "gmp"))
         assertTrue(isAnchoredSubsequence("googlemaps", intArrayOf(6), "mps"))
         assertFalse(isAnchoredSubsequence("googlemaps", intArrayOf(6), "oms"))

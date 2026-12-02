@@ -14,7 +14,7 @@ kotlin {
     jvmToolchain(libs.versions.jdkToolchain.get().toInt())
     explicitApi()
     compilerOptions {
-        // Android（data）から使うので、Android のモジュールと同じ版のバイトコードにそろえる
+        // Android（data）から使うので、Android のモジュールと同じバージョンのバイトコードにそろえる
         jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvmTarget.get()))
         allWarningsAsErrors.set(true)
     }
@@ -33,7 +33,7 @@ lint {
 }
 
 dependencies {
-    // 写しが AppId・SearchKey・LearnedMemory などを公開するので api にする
+    // スナップショットが AppId・SearchKey・LearnedMemory などを公開するので api にする
     api(project(":core:search"))
 
     testImplementation(platform(libs.junit.bom))

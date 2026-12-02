@@ -31,19 +31,19 @@ import jp.piu.search.core.state.Stage
 import jp.piu.search.core.text.NormalizedText
 import java.io.IOException
 
-// 索引の側のテストに共通の材料。自分の番号は 0、仕事用は 11
+// 索引側のテストに共通のテスト用データ。自分の番号は 0、仕事用は 11
 
 internal const val OWN = 0L
 internal const val WORK = 11L
 
-/** 仕事用のユーザーの識別子（uid の幅は AOSP の `UserHandle.PER_USER_RANGE`）。 */
+/** 仕事用のユーザーの識別子（UID の幅は AOSP の `UserHandle.PER_USER_RANGE`）。 */
 internal val WORK_USER: UserHandle = UserHandle.getUserHandleForUid(10 * 100_000)
 internal val OWN_USER: UserHandle = Process.myUserHandle()
 
 internal val TRANSIENT = Failure("java.io.IOException", IssueCategory.TRANSIENT)
 internal val BUG = Failure("java.lang.IllegalStateException", IssueCategory.SUSPECTED_BUG)
 
-/** 偽の端末の組 1 つ。 */
+/** 偽の端末のプロファイル別パッケージ 1 つ。 */
 internal data class FakeApp(
     val labels: Map<String, String>,
     val apkKey: String? = "apk-1",
@@ -59,8 +59,8 @@ internal fun app(
 ) = FakeApp(mapOf("Main" to label), signers = signers)
 
 /**
- * 偽の [DeviceReader]。読んだ組を数え、材料の読み取りに本当の失敗を注入できる。
- * [duringRead] は材料の読み取りの中（書き手の列の中）で呼ぶ。同期の途中に届く頼みを再現する。
+ * 偽の [DeviceReader]。読んだプロファイル別パッケージを数え、アプリ情報の読み取りに本当の失敗を注入できる。
+ * [duringRead] はアプリ情報の読み取りの中（アクターのキューの中）で呼ぶ。同期の途中に届くリクエストを再現する。
  */
 internal class FakeReader : DeviceReader {
     override var readerVersion = 1
@@ -137,7 +137,7 @@ internal class FakeReader : DeviceReader {
         )
 }
 
-/** 偽のキーの生成。入力と版から決まるキーを返し、呼ばれた回数と頼みを数える。 */
+/** 偽の検索キー生成。入力とバージョンから決まる検索キーを返し、呼ばれた回数とリクエストを数える。 */
 internal class FakeKeys : KeyFactory {
     override var generatorVersion = 7
     override var brandTableHash = "brand-1"
@@ -196,14 +196,14 @@ internal class FaultyIndexStorage(
     }
 }
 
-/** 組の、検索に使うキーの語（照合の材料から）。 */
+/** プロファイル別パッケージの、検索に使うキーの語（照合用の検索キーから）。 */
 internal fun IndexSnapshot.keyTexts(key: PackageKey): Set<String> =
     checkNotNull(packages[key])
         .apps()
         .flatMap { app -> app.keys.map { it.text.value } }
         .toSet()
 
-/** 偽の端末から、規則だけで写しを作る（書き手を通さない。保存の部品のテストの材料）。 */
+/** 偽の端末から、規則だけでスナップショットを作る（アクターを通さない。保存処理のテスト用データ）。 */
 internal fun snapshotOf(
     reader: FakeReader,
     keys: FakeKeys = FakeKeys(),

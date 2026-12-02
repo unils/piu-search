@@ -28,8 +28,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // 学習を本物の Android で通す（M4-02 の完了の条件）。「おかね」→ 一致なし →「すべてのアプリ」→ テスト用のアプリ（PayPay の代わり）を開く →
-// 次に「おかね」でそのアプリが出る。知らせで取り消すと出ない。「この検索語では表示しない」で出なくなる。
-// 学習の一覧（M4-03）から消すと出なくなる
+// 次に「おかね」でそのアプリが出る。通知で取り消すと出ない。「この検索語では表示しない」で出なくなる。
+// 学習データの一覧（M4-03）から消すと出なくなる
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class LearningInstrumentedTest {
@@ -45,7 +45,7 @@ class LearningInstrumentedTest {
     @After
     fun forgetTheQuery() {
         device.shell("am force-stop ${DeviceShell.TRANSIT}")
-        // 前のテストや手で試した記録（印を含む）を残さない
+        // 前のテストや手で試した記録（非表示設定を含む）を残さない
         records.forget(QUERY)
     }
 
@@ -54,7 +54,7 @@ class LearningInstrumentedTest {
         learnByOpeningFromAllApps()
 
         ActivityScenario.launch(SearchActivity::class.java).use {
-            // 前に開いたときの救済の知らせ
+            // 前に開いたときの自動学習（R2）の通知
             compose.waitUntilAtLeastOneExists(hasText(undoLabel()), DeviceShell.TIMEOUT_MILLIS)
             compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput(QUERY)
             compose.waitUntilAtLeastOneExists(hasText(transit), DeviceShell.TIMEOUT_MILLIS)
@@ -114,7 +114,7 @@ class LearningInstrumentedTest {
             compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput(QUERY)
             compose.waitUntilAtLeastOneExists(hasText(transit), DeviceShell.TIMEOUT_MILLIS)
 
-            // 入口: 行の長押しのメニューの「学習データの一覧」
+            // 導線: 行の長押しメニューの「学習データの一覧」
             compose.onNode(hasText(transit) and hasClickAction()).performTouchInput { longClick() }
             compose.onNodeWithTag(rowActionTag(RowAction.MANAGE_LEARNING)).performClick()
             val delete = hasContentDescription(DeviceShell.label("「$QUERY」と $transit の組を消す", "Delete “$QUERY” for $transit"))

@@ -56,7 +56,7 @@ LINE2	LLINE O2
 
     @Test
     fun `英字の語に読みを付ける解析器でも、英字の語は自前で分ける`() {
-        // ReadingAnalyzer の約束に反する実装でも、英字の語の読みはブランド表に任せる
+        // ReadingAnalyzer の約束に反する実装でも、英字の語の読みはブランド名辞書に任せる
         val tokens = listOf(ReadingToken("Wi-Fi", "わいふぁい", 0))
         assertEquals("LWi LFi", describe("Wi-Fi", tokens))
     }

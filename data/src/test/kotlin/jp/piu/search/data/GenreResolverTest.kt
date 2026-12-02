@@ -25,7 +25,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowApplicationPackageManager
 
-// 判定の表（GENRE_RULES・APP_CATEGORY_GENRES）と、手がかりを入口に結び付ける規則を、Robolectric の PackageManager で確かめる。
+// 判定の表（GENRE_RULES・APP_CATEGORY_GENRES）と、手がかりを起動用 Activity に結び付ける規則を、Robolectric の PackageManager で確かめる。
 // intent filter の照合は Android の IntentFilter.match（Robolectric が持つ本物のコード）が行う
 @RunWith(AndroidJUnit4::class)
 class GenreResolverTest {
@@ -42,7 +42,7 @@ class GenreResolverTest {
     fun everyRuleFindsAnAppDeclaringItsIntent() {
         val apps =
             GENRE_RULES.mapIndexed { index, rule ->
-                // 実際のアプリと同じく、受け口は起動の入口とは別の Activity に置く（パッケージのすべての入口に付くこと）
+                // 実際のアプリと同じく、受け口は起動用 Activity とは別の Activity に置く（パッケージのすべての起動用 Activity に付くこと）
                 install("test.rule$index", handlers = mapOf("Handler" to listOf(filterFor(rule.intent))))
             }
         val genres = resolver(sdkInt = 37).resolve(apps)
@@ -85,7 +85,7 @@ class GenreResolverTest {
 
     @Test
     fun handlerThatIsAnEntryTagsOnlyThatEntry() {
-        // 1 つのパッケージに「電話」と「連絡先」の入口がある機種の形
+        // 1 つのパッケージに「電話」と「連絡先」の起動用 Activity がある機種の形
         val (phone, contacts) =
             installEntries(
                 "test.dialer",
@@ -283,13 +283,14 @@ class GenreResolverTest {
                 }.sorted()
         val medianMillis = (nanos[4] + nanos[5]) / 2_000_000.0
         println(
-            "ジャンル 500 入口・10 回: 中央値 $medianMillis ms、最小 ${nanos.first() / 1_000_000.0} ms、最大 ${nanos.last() / 1_000_000.0} ms（Robolectric）",
+            "ジャンル 500 起動用 Activity・10 回: 中央値 $medianMillis ms、" +
+                "最小 ${nanos.first() / 1_000_000.0} ms、最大 ${nanos.last() / 1_000_000.0} ms（Robolectric）",
         )
     }
 
     private fun resolver(sdkInt: Int = 37) = GenreResolver(packageManager, sdkInt)
 
-    /** 起動の入口を 1 つ（`Main`）持つアプリを入れる。 */
+    /** 起動用 Activity を 1 つ（`Main`）持つアプリを入れる。 */
     private fun install(
         packageName: String,
         category: Int = ApplicationInfo.CATEGORY_UNDEFINED,
@@ -303,7 +304,7 @@ class GenreResolverTest {
             handlers = handlers,
         ).single()
 
-    /** [entries] を起動の入口、[handlers] を入口でない Activity として入れ、入口を返す。 */
+    /** [entries] を起動用 Activity、[handlers] を起動用でない Activity として入れ、起動用 Activity を返す。 */
     private fun installEntries(
         packageName: String,
         category: Int = ApplicationInfo.CATEGORY_UNDEFINED,

@@ -34,8 +34,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// アーカイブ済みのアプリ（API 35 以上）が、入口の一覧の ApplicationInfo で isArchived になることを本物の端末で確かめる
-// （architecture.md の「アーカイブ済みのアプリ」）。`pm archive` はインストーラのないアプリを拒む（「No installer found」）ので、
+// アーカイブ済みのアプリ（API 35 以上）が、起動用 Activity の一覧の ApplicationInfo で isArchived になることを本物の端末で確かめる
+// （architecture.md の「失敗の分け方」のアーカイブ済みのアプリ）。`pm archive` はインストーラのないアプリを拒む（「No installer found」）ので、
 // 先にインストーラを shell にする。API 37 のエミュレータで 2026-11-15 に、`pm set-installer` の後の `pm archive` と、
 // `pm install` での戻しが通ることを確かめた
 @RunWith(AndroidJUnit4::class)
@@ -75,7 +75,7 @@ class ArchivedAppInstrumentedTest {
         val info = entry()
         Log.i(TAG, "アーカイブ済み: isArchived=${info.applicationInfo.isArchived} sourceDir=${info.applicationInfo.sourceDir}")
         assertTrue(info.applicationInfo.isArchived)
-        // 読み手（AppSource）を通しても、一覧の段でアーカイブ済みと分かる。APK がないので APK の鍵はない（失敗ではない）
+        // 読み取り処理（AppSource）を通しても、一覧取得時点でアーカイブ済みと分かる。APK がないので APK 変更検知キーはない（失敗ではない）
         val stamp =
             AppSource(context)
                 .stampProfiles(withUpdateTime = true)
@@ -84,7 +84,7 @@ class ArchivedAppInstrumentedTest {
                 .single { it.id.packageName == GAME }
         assertTrue(stamp.isArchived)
         assertEquals(null, stamp.apkFingerprint)
-        // 索引の書き手を通すと: 補助の材料を読まずに空で成功するので欠けにならず、表示名で引ける
+        // 索引アクターを通すと: 追加のアプリ情報を読まずに空で成功するのでエラーにならず、表示名で引ける
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val writer =
             IndexActor.open(

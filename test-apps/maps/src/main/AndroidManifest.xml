@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
-     geo: を開けるアプリ（ジャンル: 地図）。CATEGORY_APP_MAPS は、AOSP のアプリと同じく起動の入口の intent filter に書く。
+     geo: を開けるアプリ（ジャンル: 地図）。CATEGORY_APP_MAPS は、AOSP のアプリと同じく起動用 Activity の intent filter に書く。
      既定の名前を英語にし、日本語を values-ja に置く（多くの海外のアプリと同じ形）
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

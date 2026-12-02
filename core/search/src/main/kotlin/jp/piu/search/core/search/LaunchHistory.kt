@@ -16,7 +16,7 @@ public data class LaunchRecord(
 /**
  * このアプリから起動したアプリの記録。照合の加点（[asRankingSignals]）と、空の検索語で出す一覧（[suggestions]）に使う。
  *
- * 変更しない。起動したら [recorded] で新しいものを作って差し替える（画面のスレッドと記録のスレッドで共有するため）。
+ * 変更しない。起動したら [recorded] で新しいものを作って差し替える（メインスレッドと記録のスレッドで共有するため）。
  * 記録は索引の表とつながず、アプリを識別子の 3 つの組で持つので、索引にない（消えた）アプリの記録も残る。
  * 引く側（[suggestions]）は索引にあるアプリだけを返す。
  *
@@ -41,7 +41,7 @@ public class LaunchHistory(
      * [app] の起動の回数と新しさによる加点（仮の値。[USAGE_POINTS_PER_LAUNCH] など）。時刻 [now] から見た新しさで決める。
      *
      * 回数の加点に上限を置き、何十回開いたアプリでも同じ段階の中で少し上がるだけにする。
-     * 段階をまたがないのは [SearchEngine] の並べ方が保つ。
+     * 段階を引き上げないのは [SearchEngine] の並べ方が保つ。
      */
     public fun usageBoost(
         app: AppId,

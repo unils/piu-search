@@ -46,6 +46,6 @@ abstract class CoreDependencyCheckTask : DefaultTask() {
         )
     }
 
-    // 実行時に Project を触らないよう、タスクの道から組み立てる
+    // 実行時に Project を触らないよう、タスクのパスから組み立てる
     private fun projectPathForHint(): String = path.substringBeforeLast(':')
 }

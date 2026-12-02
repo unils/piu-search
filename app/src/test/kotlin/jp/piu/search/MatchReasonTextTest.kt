@@ -19,7 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-// 出た理由の文（ui.md）。日本語の端末で、種類ごとの文と、ジャンルの名前の漏れがないことを確かめる
+// 一致項目の表示テキスト（ui.md）。日本語の端末で、種類ごとの文と、ジャンルの名前の漏れがないことを確かめる
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP")
 class MatchReasonTextTest {

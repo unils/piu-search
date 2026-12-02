@@ -12,7 +12,7 @@ class LearningPolicyTest {
     private val policy = LearningPolicy()
 
     @Test
-    fun `64 コードポイントを超える語は選択にも救済にも判定しない`() {
+    fun `64 コードポイントを超える語は選択にも自動学習にも判定しない`() {
         for (word in listOf("あ", "𠮷")) {
             val longQuery = word.repeat(65)
             val decision = policy.decide(listOf(typed(0, longQuery), opened(1, PAYPAY, LaunchRoute.SEARCH_RESULT, longQuery)))
@@ -36,7 +36,7 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `例2 おかね → 何も出ない → 消して paypay → PayPay は救済と選択`() {
+    fun `例2 おかね → 何も出ない → 消して paypay → PayPay は自動学習と選択`() {
         val decision =
             policy.decide(
                 listOf(
@@ -56,11 +56,11 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `例3 やふ → やふー → Yahoo!天気は同じ試行なので選択だけ`() {
+    fun `例3 やふ → やふー → Yahoo!天気は同じ検索試行なので選択だけ`() {
         val decision =
             policy.decide(
                 listOf(
-                    // 「やふ」の時点では見えていなくても、代表の「やふー」で見えていたので救済にしない
+                    // 「やふ」の時点では初期表示範囲になくても、最長入力語の「やふー」で初期表示範囲にあったので自動学習にしない
                     typed(0, "やふ", OTHER),
                     typed(1, "やふー", WEATHER, OTHER),
                     opened(2, WEATHER, LaunchRoute.SEARCH_RESULT, "やふー"),
@@ -70,7 +70,7 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `例4 てんき → 8 番目をスクロールして開くと救済と選択`() {
+    fun `例4 てんき → 8 番目をスクロールして開くと自動学習と選択`() {
         val decision =
             policy.decide(
                 listOf(
@@ -83,13 +83,13 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `例5 ぎんこう → すべてのアプリ → ゆうちょは救済だけ`() {
+    fun `例5 ぎんこう → すべてのアプリ → ゆうちょは自動学習だけ`() {
         val decision = policy.decide(ginkoSession())
         assertEquals(LearningDecision(null, listOf(pair("ぎんこう", YUCHO))), decision)
     }
 
     @Test
-    fun `例6 ぎんこう → 救済の知らせで取り消すと何も記録しない`() {
+    fun `例6 ぎんこう → 自動学習の通知で取り消すと何も記録しない`() {
         val decision = policy.decide(ginkoSession()).withoutRescue(pair("ぎんこう", YUCHO))
         assertTrue(decision.isEmpty)
         assertEquals(LearnedMemory.EMPTY.records, LearnedMemory.EMPTY.recorded(decision, s(10)).records)
@@ -104,14 +104,14 @@ class LearningPolicyTest {
     // R2 の条件
 
     @Test
-    fun `試行の終わりから 60 秒を過ぎたら救済にしない`() {
+    fun `検索試行の終わりから 60 秒を過ぎたら自動学習にしない`() {
         fun session(openAt: Int) = listOf(typed(0, "おかね"), typed(5, ""), opened(openAt, PAYPAY, LaunchRoute.SUGGESTION, ""))
         assertEquals(listOf(pair("おかね", PAYPAY)), policy.decide(session(60)).rescues)
         assertEquals(emptyList<LearnedPair>(), policy.decide(session(61)).rescues)
     }
 
     @Test
-    fun `試行の終わりは最後の入力で、一覧を眺めていた時間を数える`() {
+    fun `検索試行の終わりは最後の入力で、一覧を眺めていた時間を数える`() {
         val decision =
             policy.decide(
                 listOf(typed(0, "ぎんこう"), SessionEvent.AllAppsShown(s(1)), opened(61, YUCHO, LaunchRoute.ALL_APPS, "ぎんこう")),
@@ -120,14 +120,14 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `1 字の検索語は救済にしない`() {
+    fun `1 字の検索語は自動学習にしない`() {
         assertEquals(LearningDecision.NONE, policy.decide(listOf(typed(0, "ぎ"), opened(2, YUCHO, LaunchRoute.ALL_APPS, "ぎ"))))
         assertEquals(LearningDecision.NONE, policy.decide(listOf(typed(0, "g"), opened(2, YUCHO, LaunchRoute.ALL_APPS, "g"))))
         assertEquals(listOf(pair("go", YUCHO)), policy.decide(listOf(typed(0, "go"), opened(2, YUCHO, LaunchRoute.ALL_APPS, "go"))).rescues)
     }
 
     @Test
-    fun `前の試行が開いたときの検索語の前の部分なら救済にしない`() {
+    fun `前の検索試行が開いたときの検索語の前方部分なら自動学習にしない`() {
         // 「やふー」を消してから「やふーてんき」と打ち直した: 打ち直しの途中にすぎない
         val decision =
             policy.decide(
@@ -142,8 +142,8 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `前の試行の代表に戻る途中は同じ試行で、続きでなくなったら次の試行`() {
-        // 「やふー」→「やふ」→「y」: 「やふ」は同じ試行、「y」から次の試行（learning.md の「用語の定義」）
+    fun `前の検索試行の最長入力語に戻る途中は同じ検索試行で、続きでなくなったら次の検索試行`() {
+        // 「やふー」→「やふ」→「y」: 「やふ」は同じ検索試行、「y」から次の検索試行（learning.md の「用語の定義」）
         val decision =
             policy.decide(
                 listOf(
@@ -160,13 +160,13 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `空の検索語の一覧から開いたら、前の試行が救済になり選択はない`() {
+    fun `空の検索語の一覧から開いたら、前の検索試行が自動学習になり選択はない`() {
         val decision = policy.decide(listOf(typed(0, "おかね"), typed(2, ""), opened(4, PAYPAY, LaunchRoute.SUGGESTION, "")))
         assertEquals(LearningDecision(null, listOf(pair("おかね", PAYPAY))), decision)
     }
 
     @Test
-    fun `同じ検索語で結果が出し直されたら後の結果で見えていたかを決める`() {
+    fun `同じ検索語で結果が出し直されたら後の結果で初期表示範囲にあったかを決める`() {
         // 漢字の検索語は、表記のままの結果の後に、読みを付けた結果が出る
         val decision =
             policy.decide(
@@ -180,7 +180,7 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `同じ代表の試行が 2 回あっても救済は 1 つ`() {
+    fun `同じ最長入力語の検索試行が 2 回あっても自動学習は 1 つ`() {
         val decision =
             policy.decide(
                 listOf(
@@ -218,7 +218,7 @@ class LearningPolicyTest {
     }
 
     @Test
-    fun `見えていたとみなす件数は画面に収まる件数と下限の大きいほう`() {
+    fun `初期表示範囲にあったとみなす件数は画面に収まる件数と下限の大きいほう`() {
         assertEquals(5, LearningConfig.DEFAULT.visibleCount(3))
         assertEquals(8, LearningConfig.DEFAULT.visibleCount(8))
     }

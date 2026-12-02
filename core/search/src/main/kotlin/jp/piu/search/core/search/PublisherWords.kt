@@ -7,7 +7,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * 署名の証明書の DN から、提供元の語の材料になる組織名（`O=`）を取り出す（M6-01）。
+ * 署名証明書の DN から、提供元の語の元になる組織名（`O=`）を取り出す（M6-01）。
  *
  * Android の端末の外で決めたい（JVM でテストする）ので、`javax.naming`（Android にない）や `X500Principal` に頼らず自前で読む。
  */

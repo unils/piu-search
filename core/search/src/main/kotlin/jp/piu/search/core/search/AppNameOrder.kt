@@ -9,7 +9,7 @@ import java.text.Normalizer
  * 「すべてのアプリ」の一覧の 1 行（[AppNameOrder.sort] の結果）。
  *
  * @property app アプリ
- * @property section 頭文字の索引の見出し（`A`〜`Z`・`あ` `か` … `わ`・[AppNameOrder.OTHER_SECTION]）
+ * @property section 頭文字インデックスの見出し（`A`〜`Z`・`あ` `か` … `わ`・[AppNameOrder.OTHER_SECTION]）
  */
 public data class NameOrderedApp(
     val app: IndexedApp,
@@ -31,7 +31,7 @@ public object AppNameOrder {
     /** 数字・記号・ほかの文字で始まる名前の見出し。 */
     public const val OTHER_SECTION: String = "#"
 
-    /** [apps] を並べ、見出しを付ける。同じ並びの鍵なら表示名・識別子の順にして、毎回同じ順にする。 */
+    /** [apps] を並べ、見出しを付ける。同じソートキーなら表示名・識別子の順にして、毎回同じ順にする。 */
     public fun sort(apps: List<IndexedApp>): List<NameOrderedApp> =
         apps
             .map { SortEntry(it, classify(it)) }

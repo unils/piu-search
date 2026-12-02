@@ -15,9 +15,9 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 
 /**
- * 呼び出しの入口（デジタルアシスタント・クイック設定のタイル）を、利用者に OS で設定してもらう操作。初回の案内のボタンから使う。
+ * 起動経路（デジタルアシスタント・クイック設定のタイル）を、利用者に OS で設定してもらう操作。初回の案内のボタンから使う。
  *
- * 既定のアシスタントは、アプリから頼んで変えられない（PermissionController の roles.xml で ASSISTANT は requestable="false"。
+ * 既定のアシスタントは、アプリからリクエストして変えられない（PermissionController の roles.xml で ASSISTANT は requestable="false"。
  * `RoleManager.createRequestRoleIntent` は断られる）。そのため設定の画面を開き、利用者に選んでもらう。
  */
 class EntrySetup(
@@ -51,11 +51,11 @@ class EntrySetup(
         return false
     }
 
-    /** タイルを足すよう OS に頼めるか（Android 13 以降の `StatusBarManager.requestAddTileService`）。 */
+    /** タイルを足すよう OS にリクエストできるか（Android 13 以降の `StatusBarManager.requestAddTileService`）。 */
     val canRequestTile: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     /**
-     * クイック設定にタイルを足すよう OS に頼む。OS が確認の画面を出し、利用者が決める。権限は要らない。
+     * クイック設定にタイルを足すよう OS にリクエストする。OS が確認の画面を出し、利用者が決める。権限は要らない。
      * すでに足してあれば、そのことを知らせる。[canRequestTile] が false なら何もしない。
      */
     fun requestAddTile() {

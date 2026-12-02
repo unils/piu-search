@@ -12,7 +12,7 @@ import jp.piu.search.core.search.AppId
 import jp.piu.search.core.search.GenreId
 
 /**
- * プロファイルの中のパッケージ 1 つ（組）。読み取りの単位。同期の規則の組（`core.state.PackageKey`）と同じ値で、読み手の中だけで使う。
+ * プロファイル別パッケージ 1 つ。読み取りの単位。同期規則の `core.state.PackageKey` と同じ値で、読み取り処理の中だけで使う。
  *
  * @property profileSerial プロファイルのシリアル番号
  * @property packageName パッケージ名
@@ -23,13 +23,13 @@ internal data class PackageKey(
 )
 
 /**
- * 索引の読み手（`index.DeviceAppsReader`）が端末に問い合わせること。判断の部分を端末なしで（Robolectric と偽物で）テストできるよう分ける。
+ * 索引の読み取り処理（`index.DeviceAppsReader`）が端末に問い合わせること。判断の部分を端末なしで（Robolectric とフェイクで）テストできるよう分ける。
  */
 internal interface DeviceApps {
     /** Callback の通知元を保存用のシリアル番号へ変える。分からなければ次の同期で再試行する。 */
     fun profileSerial(user: UserHandle): Long? = null
 
-    /** OS のビルド。変われば資源も変わり得るため全件を作り直す。 */
+    /** OS のビルド。変わればリソースも変わり得るため全件を作り直す。 */
     fun buildFingerprint(): String = Build.FINGERPRINT
 
     /** 再起動の回数（`Settings.Global.BOOT_COUNT`）。取れなければ null。 */
@@ -39,24 +39,24 @@ internal interface DeviceApps {
     fun locales(): String
 
     /**
-     * 一覧の観測（入口の集合・アーカイブ済みか・鍵）をプロファイルごとに返す。[withUpdateTime] が false なら時刻は null。
-     * 一覧を読めなかったプロファイルを正常な空にしない。
+     * パッケージ観測情報（起動用 Activity の集合・アーカイブ済みか・変更検知キー）をプロファイルごとに返す。[withUpdateTime] が false なら時刻は null。
+     * 一覧を読めなかったプロファイルを空の一覧として正常扱いしない。
      */
     fun stampProfiles(withUpdateTime: Boolean): Map<Long, ProfileRead<ActivityStamp>>
 
     /**
-     * 直前の [stampProfiles] の一覧で、[targets] の組の詳細を段ごとに読む（[InstalledAppReader.readPackages]）。
+     * 直前の [stampProfiles] の一覧で、[targets] のプロファイル別パッケージの詳細を工程ごとに読む（[InstalledAppReader.readPackages]）。
      */
     fun readPackages(targets: Map<PackageKey, List<ActivityStamp>>): Map<Long, ProfileRead<PackageRead>>
 
-    /** APK の変化によらないジャンルの材料を毎回問い合わせる。 */
+    /** APK の変化によらないジャンル判定用の情報を毎回問い合わせる。 */
     fun genres(stamps: List<ActivityStamp>): Map<AppId, List<GenreId>> = emptyMap()
 }
 
 /**
  * 本物の端末の [DeviceApps]。このアプリ自身は索引に入れない（ui.md の「このアプリ自身は検索結果に出さない」）。
  *
- * @param bootCountOverride 再起動の回数を差し替える。計器テストで、再起動の代わりに回数を変えるため
+ * @param bootCountOverride 再起動の回数を差し替える。インストルメンテーションテストで、再起動の代わりに回数を変えるため
  */
 internal class AndroidDeviceApps(
     context: Context,
@@ -86,7 +86,7 @@ internal class AndroidDeviceApps(
             .configuration.locales
             .toLanguageTags()
 
-    // 同期は 1 つずつ（索引の書き手の列）なので、直前の一覧を持っておき、詳細を読む組の表示名と鍵の観測に使う
+    // 同期は 1 つずつ（索引アクターのキュー）なので、直前の一覧を持っておき、詳細を読むプロファイル別パッケージの表示名と変更検知キーの観測に使う
     @Volatile private var listing: Listing? = null
 
     override fun stampProfiles(withUpdateTime: Boolean): Map<Long, ProfileRead<ActivityStamp>> {

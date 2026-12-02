@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * 学習の一覧の画面の状態。
+ * 学習データの一覧画面の状態。
  *
  * @property learning 学習。読めていなければ null（一覧を出さない。「まだ何も覚えていません」を一瞬出さないため）
  * @property index 表示名を引く索引
@@ -35,9 +35,9 @@ data class LearnedListState(
 )
 
 /**
- * 学習の一覧の ViewModel。記録の写し・索引・プロファイル・結果の箱を組み合わせる。
+ * 学習データの一覧の ViewModel。記録のスナップショット・索引・プロファイル・未消費の結果を一時保持する [ResultBox] を組み合わせる。
  *
- * 操作（削除・全消去・書き出し・読み込み）はアプリの寿命の scope で最後まで行い、結果を箱に入れる。画面を閉じた後に終わった結果も、
+ * 操作（削除・全消去・書き出し・読み込み）はプロセス存続中の `CoroutineScope` で最後まで行い、結果を [ResultBox] に入れる。画面を閉じた後に終わった結果も、
  * 次に一覧を開いたときに出すため（ui.md の「学習の操作結果」）。
  */
 class LearnedListViewModel(
@@ -54,7 +54,7 @@ class LearnedListViewModel(
             LearnedListState(recordsState.records?.learned, searchIndex, current.own, outcome)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, LearnedListState())
 
-    /** 画面が前に出た。読めていなければ読み直し、読めなければ知らせる。索引は表示名を引くためだけに使う（設定から先に開いたときのため同期を頼む）。 */
+    /** 画面が前に出た。読めていなければ読み直し、読めなければ知らせる。索引は表示名を引くためだけに使う（設定から先に開いたときのため同期をリクエストする）。 */
     fun onScreenStarted() {
         index.requestSync()
         appScope.launch {

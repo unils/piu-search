@@ -7,19 +7,19 @@ import jp.piu.search.core.search.AppEntry
 import jp.piu.search.core.search.AppId
 
 /**
- * 組 1 つの詳細の読み取り結果（architecture.md の「取得・生成エラーの記録」）。段ごとの結果と失敗、読む前後の鍵の観測を別々に持つ。
- * 成否の判断（一覧の鍵との比較による `CHANGED_DURING_READ` を含む）は同期の規則（`IndexRules`）が行う。
+ * プロファイル別パッケージ 1 つの詳細の読み取り結果（architecture.md の「取得・生成エラーの記録」）。工程ごとの結果と失敗、読む前後の変更検知キーの観測を別々に持つ。
+ * 成否の判断（一覧の変更検知キーとの比較による `CHANGED_DURING_READ` を含む）は同期規則（`IndexRules`）が行う。
  *
- * @property key プロファイルとパッケージの組
- * @property listed 一覧の入口（一覧の観測）
- * @property before 詳細を読む前の鍵
- * @property after 詳細を読んだ後の鍵
- * @property labels 一覧の表示名。取得が例外になった入口は null
- * @property entryFailure `ENTRY` の段の最初の失敗（詳細の問い合わせ・表示名の取得の例外、`VANISHED`）。前後の鍵の比較は含まない
- * @property localized 入口ごとの別の言語の名前
- * @property labelFailures `LABEL` の段の失敗。入口の順、同じ入口の中は言語の順。ないことが決まっているもの（資源がない）も含む
+ * @property key プロファイル別パッケージ
+ * @property listed 一覧の起動用 Activity（パッケージ観測情報）
+ * @property before 詳細を読む前の変更検知キー
+ * @property after 詳細を読んだ後の変更検知キー
+ * @property labels 一覧の表示名。取得が例外になった起動用 Activity は null
+ * @property entryFailure `ENTRY` 工程の最初の失敗（詳細の問い合わせ・表示名の取得の例外、`VANISHED`）。前後の変更検知キー比較は含まない
+ * @property localized 起動用 Activity ごとの別の言語の名前
+ * @property labelFailures `LABEL` 工程の失敗。起動用 Activity の順、同じ起動用 Activity の中は言語の順。該当データなし（正常）（リソースがない）も含む
  * @property signers 署名の DN
- * @property signerFailure `SIGNER` の段の失敗
+ * @property signerFailure `SIGNER` 工程の失敗
  */
 internal class PackageRead(
     val key: PackageKey,
@@ -35,10 +35,10 @@ internal class PackageRead(
 )
 
 /**
- * 組 1 つを段ごとに読む。各段の catch は段の境界で、元の例外を [ReadFailure] に包んで運ぶ（architecture.md の「失敗の分け方」）。
+ * プロファイル別パッケージ 1 つを工程ごとに読む。各工程の catch は工程の境界で、元の例外を [ReadFailure] に包んで運ぶ（architecture.md の「失敗の分け方」）。
  * 端末の部品は関数で渡す。偽の端末のテストも、この組み立てと分類を通すため。
  *
- * `Error` は捕まえない（続けて動かせる状態ではない）。
+ * `Error` は捕捉しない（続けて動かせる状態ではない）。
  */
 internal fun readPackage(
     key: PackageKey,
@@ -68,7 +68,7 @@ internal fun readPackage(
             entryFailure = entryFailure ?: ReadFailure.of(e)
             null
         }
-    // 一覧にあった入口が詳細にない。競合かもしれず、削除とは決めない
+    // 一覧にあった起動用 Activity が詳細にない。競合かもしれず、削除とは断定しない
     if (activities != null && listed.any { it.id !in activities }) {
         entryFailure = entryFailure ?: ReadFailure.code(MaterialCauses.VANISHED)
     }
@@ -78,7 +78,7 @@ internal fun readPackage(
     var signers = emptyList<String>()
     var signerFailure: ReadFailure? = null
     val present = activities?.let { found -> listed.mapNotNull { found[it.id] } }.orEmpty()
-    // アーカイブ済みの組は APK がないので補助の材料を読まない（正常な不在）。詳細を読めなかった組も、どの版の材料か分からないので読まない
+    // アーカイブ済みのプロファイル別パッケージは APK がないので追加のアプリ情報を読まない（取得対象外、正常）。詳細を読めなかった場合も、どのバージョンの情報か分からないので読まない
     val auxiliaryRead = activities != null && !archived && present.isNotEmpty()
     if (auxiliaryRead) {
         for (activity in present) {
@@ -115,13 +115,13 @@ internal fun readPackage(
 }
 
 /**
- * 端末のアプリから、索引の材料を読む。
+ * 端末のアプリから、索引のアプリ情報を読む。
  *
  * [AppSource] の一覧に、[LocalizedLabelReader] の別の言語の名前と [SignerReader] の署名者の DN を足す。
- * アプリの資源を開くので、画面のスレッドでは呼ばない。
+ * アプリのリソースを開くので、メインスレッドでは呼ばない。
  */
 public class InstalledAppReader(
-    /** 入口の一覧。 */
+    /** 起動用 Activity の一覧。 */
     public val source: AppSource,
     private val labels: LocalizedLabelReader,
     private val genres: GenreResolver,
@@ -136,7 +136,7 @@ public class InstalledAppReader(
     )
 
     /**
-     * 読めるプロファイルの起動できるアプリ。入口ごとに 1 件。計器テストと調べもの用で、段の失敗は読めた材料だけで返す。
+     * 読めるプロファイルの起動できるアプリ。起動用 Activity ごとに 1 件。インストルメンテーションテストと調査用で、工程の失敗は読めたアプリ情報だけで返す。
      */
     public fun readAll(): List<AppEntry> {
         val listing = source.listing(withUpdateTime = false)
@@ -159,9 +159,9 @@ public class InstalledAppReader(
     }
 
     /**
-     * [targets] の組を、一覧 [listing] の情報で読む。対象はプロファイルとパッケージの組で、ほかのプロファイルの同じパッケージは読まない。
+     * [targets] のプロファイル別パッケージを、一覧 [listing] の情報で読む。対象はプロファイル別パッケージ単位で、ほかのプロファイルの同じパッケージは読まない。
      *
-     * 読み終えた後にプロファイルを確かめ直し、読めなくなっていたら結果を捨てる（読み取り中の一時停止を正常な空にしないため）。
+     * 読み終えた後にプロファイルを確かめ直し、読めなくなっていたら結果を捨てる（読み取り中の一時停止を空の一覧として正常扱いしないため）。
      */
     internal fun readPackages(
         listing: Listing,
@@ -171,7 +171,7 @@ public class InstalledAppReader(
             val profile = listing.profile(serial) ?: return@mapValues ProfileRead(ProfileReadStatus.UNAVAILABLE)
             val reads =
                 packages.map { (key, listed) ->
-                    val info = checkNotNull(listing.info(listed.first().id)) { "一覧にない入口" }
+                    val info = checkNotNull(listing.info(listed.first().id)) { "一覧にない起動用 Activity" }
                     readPackage(
                         key = key,
                         listed = listed,

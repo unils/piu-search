@@ -46,7 +46,7 @@ import org.junit.runner.RunWith
 import java.io.IOException
 import java.security.cert.CertificateException
 
-// 0.2.0 の読み手の結果を、同期の規則の入力の形に変えることを、0.2.0 のテストと同じ偽の端末（本物の readPackage と分類を通す）で確かめる
+// 0.2.0 の読み取り処理の結果を、同期規則の入力の形に変えることを、0.2.0 のテストと同じ偽の端末（本物の readPackage と分類を通す）で確かめる
 @RunWith(AndroidJUnit4::class)
 class DeviceAppsReaderTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -103,7 +103,7 @@ class DeviceAppsReaderTest {
         val failedEntry = reads.getValue("io.example.entry") as MaterialRead.Failed
         assertEquals("java.lang.SecurityException", failedEntry.failure.cause)
         assertEquals(Stage.ENTRY, failedEntry.stage)
-        // アーカイブ済みは補助の材料を読まないので、署名の失敗も起きない
+        // アーカイブ済みは追加のアプリ情報を読まないので、署名の失敗も起きない
         assertEquals(MaterialRead.Read::class, reads.getValue("io.example.archived")::class)
         val read = reads.getValue("io.example.fine") as MaterialRead.Read
         assertEquals(mapOf("io.example.fine.Main" to listOf("Fine")), read.localized)
@@ -112,8 +112,8 @@ class DeviceAppsReaderTest {
         assertEquals("apk:1000", read.before.apkKey)
     }
 
-    // 一覧と詳細の食い違い（入口が詳細から消えた・一覧の表示名が取れない）は ENTRY の一時的な失敗。読む前後の鍵は、そのまま規則に渡す
-    // （前後の鍵の比較による CHANGED_DURING_READ は core:state の IndexRulesTest が確かめる）
+    // 一覧と詳細の食い違い（起動用 Activity が詳細から消えた・一覧の表示名が取れない）は ENTRY の一時的な失敗。読む前後の変更検知キーは、そのまま規則に渡す
+    // （前後の変更検知キーの比較による CHANGED_DURING_READ は core:state の IndexRulesTest が確かめる）
     @Test
     fun entriesMissingFromTheDetailsAndListingLabelFailuresFailTheEntryStageAndTheKeysAreObservedAroundTheRead() {
         val vanished = installed("io.example.gone", "消える")
@@ -145,7 +145,7 @@ class DeviceAppsReaderTest {
         assertEquals(2_000L, moved.after.updatedAt)
     }
 
-    // 一覧の問い合わせの失敗と、詳細を読んだ後の確かめ直しの失敗は、プロファイルの単位の失敗（組の結果なし）
+    // 一覧の問い合わせの失敗と、詳細を読んだ後の確かめ直しの失敗は、プロファイル単位の失敗（プロファイル別パッケージの結果なし）
     @Test
     fun aFailedListingOrRecheckIsAFailureOfTheWholeProfile() {
         device.install(installed("io.example.maps", "地図"), installed("io.example.mail", "メール", profile = WORK))
@@ -187,7 +187,7 @@ class DeviceAppsReaderTest {
         assertEquals("java.lang.IllegalStateException", (reader.genres(plan.genres) as GenreResult.Failed).cause)
     }
 
-    // UserManager で削除を確かめた後も LauncherApps の一覧が古いまま仕事用の入口を返す。写しから落とした組が、次の同期でも戻らず、材料も読まない
+    // UserManager で削除を確かめた後も LauncherApps の一覧が古いまま仕事用の起動用 Activity を返す。スナップショットから落としたプロファイル別パッケージが、次の同期でも戻らず、アプリ情報も読まない
     @Test
     fun aProfileConfirmedAsRemovedIsNotRestoredByAStaleListing() =
         runTest {
@@ -280,7 +280,7 @@ class DeviceAppsReaderTest {
     // API 30 以下の経路（自分のプロファイルの createPackageContext）を、仕事用にしかないアプリで再現する
     private fun workOnlyLabels() =
         LocalizedLabelReader(ApplicationProvider.getApplicationContext()) { activity, _ ->
-            check(activity.user != Process.myUserHandle()) { "この試験は仕事用の組だけ" }
+            check(activity.user != Process.myUserHandle()) { "この試験は仕事用のプロファイル別パッケージだけ" }
             throw PackageManager.NameNotFoundException(activity.id.packageName)
         }
 

@@ -44,18 +44,18 @@ import java.util.Base64
 import jp.piu.search.core.state.PackageKey as StateKey
 import jp.piu.search.data.PackageKey as DeviceKey
 
-// 本物の読み手（LocalizedLabelReader・SignerReader）の結果が、索引の読み手・同期の規則・保存・再試行まで正しくつながること（testing.md の「分類」）。
-// 偽装するのは読み手の入力（言語ごとの資源と、PackageManager の PackageInfo・証明書）だけにする。
-// FakeDevice の既定の経路は読み手の結果を直に返すので、署名が空でも正常に終わり、言語の一部の欠けも偽の端末が決めてしまう
+// 本物の読み取り処理（LocalizedLabelReader・SignerReader）の結果が、索引の読み取り処理・同期規則・保存・再試行まで正しくつながること（testing.md の「索引の同期」）。
+// 偽装するのは読み取り処理の入力（言語ごとのリソースと、PackageManager の PackageInfo・証明書）だけにする。
+// FakeDevice の既定の経路は読み取り処理の結果を直に返すので、署名が空でも正常に終わり、言語の一部のエラーも偽の端末が決めてしまう
 @RunWith(AndroidJUnit4::class)
 class RealReadersSyncTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val opened = ArrayList<IndexDatabase>()
 
-    /** パッケージと言語（`ja`・`en` など）ごとの表示名の資源。ない組は `Resources.NotFoundException` になる。 */
+    /** パッケージと言語（`ja`・`en` など）ごとの表示名リソース。ない組み合わせは `Resources.NotFoundException` になる。 */
     private val labelTexts = HashMap<Pair<String, String>, String>()
 
-    /** パッケージと言語ごとの、表示名の資源を引くときの失敗。[labelTexts] より先に効く。 */
+    /** パッケージと言語ごとの、表示名リソースを引くときの失敗。[labelTexts] より先に効く。 */
     private val labelFailures = HashMap<Pair<String, String>, RuntimeException>()
 
     private val device =
@@ -73,7 +73,7 @@ class RealReadersSyncTest {
     @Test
     fun realReaderResultsAreSavedAndRetriedByTheirCategories() =
         runTest {
-            // 表示名が日本語の資源にだけある（英語と端末の言語の資源がない）。署名は読める
+            // 表示名が日本語のリソースにだけある（英語と端末の言語のリソースがない）。署名は読める
             labelTexts[MAPS to "ja"] = "地図テスト"
             installPackage(MAPS, signed = true)
             // 署名が空（NO_SIGNERS）。別の言語の名前は読める
@@ -83,7 +83,7 @@ class RealReadersSyncTest {
             // PackageManager から引けない（一覧の後に消えた。NameNotFoundException で一時的）
             labelTexts[GAME to "ja"] = "ゲームテスト"
             labelTexts[GAME to "en"] = "Test Game"
-            // 仕事用は APK のファイルから読む。パスがなければ ARCHIVE_UNREADABLE
+            // 仕事用は APK ファイルから読む。パスがなければ ARCHIVE_UNREADABLE
             labelTexts[MAIL to "ja"] = "メールテスト"
             labelTexts[MAIL to "en"] = "Test Mail"
             val apps = listOf(app(MAPS, "テスト地図"), app(NOTES, "テストメモ"), app(GAME, "テストゲーム"), app(MAIL, "テストメール", WORK))
@@ -91,7 +91,7 @@ class RealReadersSyncTest {
 
             val actor = actor()
             actor.requestSync().await()
-            // その言語に名前の資源がない・署名がないは、ないことが決まっているので成功した空。欠けにしない
+            // その言語に表示名のリソースがない・署名がないは、該当データなし（正常）としてエラーにしない
             val first = issues(actor)
             assertEquals(
                 mapOf(
@@ -103,7 +103,7 @@ class RealReadersSyncTest {
             assertEquals(IssueCategory.TRANSIENT, first.getValue(StateKey(OWN, GAME)).failure.category)
             assertEquals(IssueCategory.DETERMINISTIC, first.getValue(StateKey(WORK, MAIL)).failure.category)
             assertEquals(setOf(StateKey(OWN, GAME)), retrying(actor))
-            // 読めた言語の名前・読めた署名は索引に入る。失敗した組は一覧の表示名だけで引ける
+            // 読めた言語の名前・読めた署名は索引に入る。失敗したプロファイル別パッケージは一覧の表示名だけで引ける
             assertEquals(listOf("テスト地図"), actor.found("地図テスト"))
             assertEquals(listOf("テストメモ"), actor.found("Test Notes"))
             assertEquals(listOf("テスト地図"), actor.found("signer"))
@@ -111,12 +111,12 @@ class RealReadersSyncTest {
             assertEquals(emptyList<String>(), actor.found("Test Game"))
             assertEquals(listOf("テストゲーム"), actor.found("テストゲーム"))
 
-            // 一時的な欠けだけを 1 回読み直し、また欠ければ以後は読まない
+            // 一時的なエラーだけを 1 回読み直し、また失敗すれば以後は読まない
             assertEquals(listOf(DeviceKey(OWN, GAME)), readsOfNextSync(actor))
             assertEquals(emptySet<StateKey>(), retrying(actor))
             assertEquals(emptyList<DeviceKey>(), readsOfNextSync(actor))
 
-            // 開き直しても同じ欠けを読み戻し、版が変わると欠けのある組をすべて 1 回読み直す
+            // 開き直しても同じエラーを読み戻し、バージョンが変わるとエラーのあるプロファイル別パッケージをすべて 1 回読み直す
             actor.job.cancelAndJoin()
             opened.forEach(IndexDatabase::close)
             opened.clear()
@@ -124,11 +124,11 @@ class RealReadersSyncTest {
             assertEquals(setOf(DeviceKey(OWN, GAME), DeviceKey(WORK, MAIL)), readsOfNextSync(upgraded).toSet())
             assertEquals(first.keys, issues(upgraded).keys)
             assertEquals(first.mapValues { it.value.firstFailedOn }, issues(upgraded).mapValues { it.value.firstFailedOn })
-            // 版の変更は通常のきっかけなので、一時的な欠けにはまた 1 回の再試行が付く
+            // バージョン変更は通常のきっかけなので、一時的なエラーにはまた 1 回の再試行が付く
             assertEquals(listOf(DeviceKey(OWN, GAME)), readsOfNextSync(upgraded))
             assertEquals(emptyList<DeviceKey>(), readsOfNextSync(upgraded))
 
-            // APK が替わって英語の資源と署名が入ると、引けるようになる
+            // APK が替わって英語のリソースと署名が入ると、引けるようになる
             labelTexts[MAPS to "en"] = "Test Map"
             installPackage(NOTES, signed = true)
             device.install(app(MAPS, "テスト地図", time = 2_000), app(NOTES, "テストメモ", time = 2_000))
@@ -141,7 +141,7 @@ class RealReadersSyncTest {
     @Test
     fun aMissingResourceInOneLanguageDoesNotHideATransientFailureInALaterOne() =
         runTest {
-            // 日本語の資源はない（ないことが決まっている）。続く英語の読み取りは一時的に失敗する（binder の切断）
+            // 日本語のリソースはない（該当データなし、正常）。続く英語の読み取りは一時的に失敗する（binder の切断）
             labelFailures[MAPS to "en"] = RuntimeException(DeadObjectException())
             installPackage(MAPS, signed = true)
             device.install(app(MAPS, "テスト地図"))
@@ -150,7 +150,7 @@ class RealReadersSyncTest {
             val issue = issues(actor).getValue(StateKey(OWN, MAPS))
             assertEquals(Stage.LABEL to IssueCategory.TRANSIENT, issue.stage to issue.failure.category)
             assertEquals("android.os.DeadObjectException", issue.failure.cause)
-            // 組の全部か無か（0.3.0）は変えない: 読めた署名も前の値のまま。一時的なので次の同期で 1 回読み直し、読めたら入る
+            // プロファイル別パッケージ単位の一括更新（0.3.0）は変えない: 読めた署名も前の値のまま。一時的なので次の同期で 1 回読み直し、読めたら入る
             assertEquals(emptyList<String>(), actor.found("signer"))
             assertEquals(setOf(StateKey(OWN, MAPS)), retrying(actor))
             labelFailures.clear()
@@ -163,7 +163,7 @@ class RealReadersSyncTest {
     @Test
     fun anIndexSavedByTheOlderReaderIsReadAgainOnce() =
         runTest {
-            // 前の読み手の版で、英語の名前がないまま欠けなしとして保存した索引（前の版では、英語の一時的な失敗もこの形で残った）
+            // 前の読み取り処理のバージョンで、英語の名前がないままエラーなしとして保存した索引（前のバージョンでは、英語の一時的な失敗もこの形で残った）
             labelTexts[MAPS to "ja"] = "地図テスト"
             installPackage(MAPS, signed = true)
             device.install(app(MAPS, "テスト地図"))
@@ -174,7 +174,7 @@ class RealReadersSyncTest {
             opened.forEach(IndexDatabase::close)
             opened.clear()
 
-            // 今の版で開き直すと、鍵が変わらなくても材料を 1 度読み直し、読めるようになった英語の名前で引ける
+            // 今のバージョンで開き直すと、変更検知キーが変わらなくてもアプリ情報を 1 度読み直し、読めるようになった英語の名前で引ける
             labelTexts[MAPS to "en"] = "Test Map"
             val current = actor()
             assertEquals(listOf(DeviceKey(OWN, MAPS)), readsOfNextSync(current))
@@ -182,7 +182,7 @@ class RealReadersSyncTest {
             assertEquals(emptyList<DeviceKey>(), readsOfNextSync(current))
         }
 
-    /** 読み手の版だけを 0.3.0 の 1 にした読み手。 */
+    /** 読み取り処理のバージョンだけを 0.3.0 の 1 にした読み取り処理。 */
     private class OlderReader(
         private val reader: DeviceReader,
     ) : DeviceReader by reader {
@@ -251,8 +251,8 @@ class RealReadersSyncTest {
         shadowOf(context.packageManager).installPackage(info)
     }
 
-    /** 表示名の資源 [text] だけを持つ資源。null なら、その言語に資源がない（本物の OS と同じく `Resources.NotFoundException`）。 */
-    @Suppress("DEPRECATION") // 偽の資源を作るため。資源の表は元の資源のものを使い、表示名の引き方だけを替える
+    /** 表示名リソース [text] だけを持つリソース。null なら、その言語にリソースがない（本物の OS と同じく `Resources.NotFoundException`）。 */
+    @Suppress("DEPRECATION") // 偽のリソースを作るため。リソースの表は元のリソースのものを使い、表示名の引き方だけを替える
     private class LabelResources(
         base: Resources,
         private val text: String?,

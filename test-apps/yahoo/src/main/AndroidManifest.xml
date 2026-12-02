@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
-     英字のブランド名を持つアプリ。別の言語の資源を持たないので、どの言語でも表示名と同じ名前になる
+     英字のブランド名を持つアプリ。別の言語のリソースを持たないので、どの言語でも表示名と同じ名前になる
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

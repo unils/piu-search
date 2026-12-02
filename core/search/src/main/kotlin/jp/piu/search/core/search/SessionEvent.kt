@@ -12,7 +12,7 @@ public enum class LaunchRoute {
     /** 空の検索語の一覧（最近・よく使うアプリ）。 */
     SUGGESTION,
 
-    /** すべてのアプリの一覧。検索語を残したまま開けば、その検索語が救済（R2）の候補になる。 */
+    /** すべてのアプリの一覧。検索語を残したまま開けば、その検索語が自動学習（R2）の候補になる。 */
     ALL_APPS,
 }
 
@@ -26,11 +26,11 @@ public sealed interface SessionEvent {
     public val at: Long
 
     /**
-     * 検索語を打って [query] にし、結果の上位 [visibleResults] が画面に出た。[at] は入力の時刻で、試行の終わりの時刻になる。
+     * 検索語を打って [query] にし、結果の上位 [visibleResults] が画面に出た。[at] は入力の時刻で、検索試行の終わりの時刻になる。
      *
-     * [visibleResults] は「見えていた」とみなす上位（[LearningConfig.visibleCount] 件まで）。
+     * [visibleResults] は「初期表示範囲にあった」とみなす上位（[LearningConfig.visibleCount] 件まで）。
      * 打たずに同じ検索語の結果だけが変わったとき（索引・記録・タブ・読みの更新）は、新しい出来事を送らず、記録する側がこの出来事の
-     * [visibleResults] を置き換える。同じ検索語でもう一度送ると、入力の時刻が進み、救済の期限（60 秒）を過ぎた試行が期限の内に戻るため。
+     * [visibleResults] を置き換える。同じ検索語でもう一度送ると、入力の時刻が進み、自動学習の期限（60 秒）を過ぎた検索試行が期限の内に戻るため。
      *
      * @property query 打たれたままの検索語（正規化しない）
      */
@@ -40,7 +40,7 @@ public sealed interface SessionEvent {
         val visibleResults: List<AppId>,
     ) : SessionEvent
 
-    /** 結果をスクロールした。今の規則（R2 の「見えていた」は最初に出た上位で決める）では判定を変えない。 */
+    /** 結果をスクロールした。今の規則（R2 の「初期表示範囲にあった」は最初に出た上位で決める）では判定を変えない。 */
     public data class Scrolled(
         override val at: Long,
     ) : SessionEvent

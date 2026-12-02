@@ -32,9 +32,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 本物の OS の値が、索引の読み手と同期の規則でどう扱われるかを、分類ごとのテスト用のアプリで確かめる（testing.md の「分類」）。
-// Robolectric の偽の資源は、本物と同じ条件で Resources.NotFoundException を投げないため、ここで確かめる。
-// 各アプリは :test-apps:installTestApps が入れる（split は base と split の組で入る）
+// 本物の OS の値が、索引の読み取り処理と同期規則でどう扱われるかを、分類ごとのテスト用のアプリで確かめる（testing.md の「索引の同期」）。
+// Robolectric の偽リソースは、本物と同じ条件で Resources.NotFoundException を投げないため、ここで確かめる。
+// 各アプリは :test-apps:installTestApps が入れる（split はベース APK と分割 APK の組み合わせで入る）
 @RunWith(AndroidJUnit4::class)
 class MaterialIssueInstrumentedTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -64,21 +64,21 @@ class MaterialIssueInstrumentedTest {
         Log.i(TAG, "最初の同期: ${actor.status.value}")
         val snapshot = actor.snapshot.value
         val testApps = snapshot.packages.filterKeys { it.profileSerial == mySerial && it.packageName.startsWith(PREFIX) }
-        Log.i(TAG, "テスト用のアプリの欠け: ${testApps.mapValues { it.value.attempt.issue }.filterValues { it != null }}")
+        Log.i(TAG, "テスト用のアプリの取得・生成エラー: ${testApps.mapValues { it.value.attempt.issue }.filterValues { it != null }}")
 
-        // 表示名が values-ja/ にだけある: 英語の名前の資源がないのは、ないことが決まっているので成功した空（欠けにしない）。
+        // 表示名が values-ja/ にだけある: 英語の名前のリソースがないのは、該当データなし（正常）としてエラーにしない。
         // 日本語の名前（表示名か別の言語の名前）で引ける
         val jaOnly = testApps.getValue(PackageKey(mySerial, JA_ONLY))
-        assertNull("values-ja だけの名前は欠けなし: ${jaOnly.attempt.issue}", jaOnly.attempt.issue)
-        assertNotNull("検索に使う値がある", jaOnly.current)
+        assertNull("values-ja だけの名前はエラーなし: ${jaOnly.attempt.issue}", jaOnly.attempt.issue)
+        assertNotNull("現在の有効データがある", jaOnly.current)
         Log.i(TAG, "values-ja だけのアプリの表示名: ${labelsOf(snapshot, JA_ONLY)}")
         assertTrue("日本語の名前で引ける", JA_ONLY in found(snapshot, "日本語だけテスト"))
 
-        // 表示名をマニフェストに直に書いた: 別の言語の名前は正常な不在で、欠けにならない
+        // 表示名をマニフェストに直書きした: 別の言語の名前は該当データなし（正常）で、エラーにならない
         assertNull(testApps.getValue(PackageKey(mySerial, INLINE)).attempt.issue)
         assertTrue("直書きの名前で引ける", INLINE in found(snapshot, "直書きテスト"))
 
-        // split を持つ: 欠けにならず、APK の鍵に split の APK が入る（仕事用は APK の鍵で変化を見るので、split を替えれば鍵が変わる）
+        // split を持つ: エラーにならず、APK 変更検知キーに分割 APK が入る（仕事用は APK 変更検知キーで変化を見るので、分割 APK を替えればキーが変わる）
         val split = testApps.getValue(PackageKey(mySerial, SPLIT))
         assertNull(split.attempt.issue)
         val info =
@@ -90,8 +90,8 @@ class MaterialIssueInstrumentedTest {
                 .applicationInfo
         assertEquals("split の APK が 1 つ入っている", 1, info.splitSourceDirs?.size ?: 0)
         val apkKey = split.observed.apkKey
-        assertNotNull("split のあるアプリにも APK の鍵がある", apkKey)
-        assertTrue("APK の鍵に split の APK が入る: $apkKey", info.splitSourceDirs!!.single() in apkKey!!)
+        assertNotNull("split のあるアプリにも APK 変更検知キーがある", apkKey)
+        assertTrue("APK 変更検知キーに split の APK が入る: $apkKey", info.splitSourceDirs!!.single() in apkKey!!)
 
         // 同じ状態の 2 回目は何も読み直さず、テスト用のアプリの状態もそのまま
         runBlocking { actor.requestSync().await() }

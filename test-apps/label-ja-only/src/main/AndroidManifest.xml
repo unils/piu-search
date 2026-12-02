@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
      表示名が values-ja/ にだけあり、既定の values/ にないアプリ（architecture.md の「失敗の分け方」）。
-     英語の名前を読むと Resources.NotFoundException になり、決定的な欠け（LABEL）になる。日本語の名前と表示名では引ける。
-     Robolectric の偽の資源は本物と同じ条件でこの例外を投げないので、計器テスト（MaterialIssueInstrumentedTest）で確かめる
+     英語の名前を読むと Resources.NotFoundException になる（「ないことが決まっているもの」として、エラーにせず空の値で扱う）。日本語の名前と表示名では引ける。
+     Robolectric の偽のリソースは本物と同じ条件でこの例外を投げないので、インストルメンテーションテスト（MaterialIssueInstrumentedTest）で確かめる
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

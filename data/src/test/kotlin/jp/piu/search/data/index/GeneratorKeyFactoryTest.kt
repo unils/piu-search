@@ -21,14 +21,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 本物のキーの生成（GeneratorKeyFactory）の失敗の単位と、欠けに残すもの（architecture.md の「失敗の分け方」）。
-// 生成に失敗した組の扱い（前の値か代わりのキー・再試行しない）は core:state の IndexRulesTest が確かめる
+// 本物の検索キー生成（GeneratorKeyFactory）の失敗の単位と、取得・生成エラーに残すもの（architecture.md の「失敗の分け方」）。
+// 生成に失敗したプロファイル別パッケージの扱い（現在の有効データかフォールバック用の検索キー・再試行しない）は core:state の IndexRulesTest が確かめる
 @RunWith(AndroidJUnit4::class)
 class GeneratorKeyFactoryTest {
     private val reader = FakeReader()
     private val analyzer = CountingAnalyzer()
 
-    // 辞書の初期化の失敗の単位は、キーを作る入口すべて。入口ごとに読み込みを試し直さない
+    // 辞書の初期化の失敗の単位は、検索キーを作る起動用 Activity すべて。Activity ごとに読み込みを試し直さない
     @Test
     fun aWarmUpFailureFailsEveryJobOnceWithoutGeneratingAndErrorsAreNotCaught() {
         reader.install(PackageKey(OWN, "io.example.maps"), app("地図テスト"))
@@ -56,7 +56,7 @@ class GeneratorKeyFactoryTest {
         assertThrows(OutOfMemoryError::class.java) { factory.build(jobs()) }
     }
 
-    // 生成の失敗は入口ごと。落ちた入力の種類と形だけを残し、文字列そのものは残さない
+    // 生成の失敗は起動用 Activity ごと。処理に失敗した入力の種類と形だけを残し、文字列そのものは残さない
     @Test
     fun aGenerationFailureFailsOnlyItsEntryAndNamesTheInputWithoutItsText() {
         analyzer.failOn = "爆"

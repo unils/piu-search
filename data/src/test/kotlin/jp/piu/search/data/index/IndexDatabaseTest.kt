@@ -67,7 +67,7 @@ class IndexDatabaseTest {
         db.save(first, 1)
         reader.install(MAPS, app("地図2").copy(apkKey = "apk-2"))
         val second = snapshotOf(reader, previous = first)
-        // 組と一覧を消して書き直した後、時刻を書くところで失敗させる
+        // プロファイル別パッケージと一覧を消して書き直した後、時刻を書くところで失敗させる
         raw { it.execSQL("CREATE TRIGGER fail_saved BEFORE INSERT ON saved BEGIN SELECT RAISE(ABORT, '書き込みの失敗'); END") }
         assertThrows(RuntimeException::class.java) { db.save(second, 2) }
         assertEquals(first, db.load().snapshot)
@@ -82,7 +82,7 @@ class IndexDatabaseTest {
     fun aDatabaseOfAnotherVersionIsDiscarded() {
         open().save(snapshotOf(reader), 1)
         opened.forEach(IndexDatabase::close)
-        // 新しい版を試した後に古い版を入れ直したときの形（版が上）。下がるときも Room が捨てる
+        // 新しいバージョンを試した後に古いバージョンを入れ直したときの形（バージョンが上）。下がるときも Room が破棄する
         raw {
             it.execSQL("CREATE TABLE future (id INTEGER)")
             it.version = IndexRoomDatabase.VERSION + 1
@@ -99,7 +99,7 @@ class IndexDatabaseTest {
     fun aDatabaseWhoseSchemaDoesNotMatchItsVersionIsDeletedAndRebuilt() {
         open().save(snapshotOf(reader), 1)
         opened.forEach(IndexDatabase::close)
-        // 版は同じで形が違う（版を上げ忘れた変更）。Room のスキーマの検証が落ちる
+        // バージョンは同じで構造が違う（バージョンを上げ忘れた変更）。Room のスキーマ検証が落ちる
         raw { it.execSQL("UPDATE room_master_table SET identity_hash = 'other'") }
         val db = open()
         assertEquals(IndexSnapshot.EMPTY, db.load().snapshot)
@@ -137,7 +137,7 @@ class IndexDatabaseTest {
             )
         }
         val restored = open().load().snapshot
-        // 合わない組は写しに入れず、次の同期でまだない組として作り直す
+        // 合わないプロファイル別パッケージはスナップショットに入れず、次の同期で未登録のものとして作り直す
         assertEquals(setOf(MAIL), restored.packages.keys)
         assertEquals(snapshot.packages[MAIL], restored.packages[MAIL])
         assertTrue(restored.listings.isNotEmpty())

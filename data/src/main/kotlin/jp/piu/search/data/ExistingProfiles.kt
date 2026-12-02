@@ -7,7 +7,7 @@ import android.os.Process
 import android.os.UserManager
 
 /**
- * 同じグループに存在するユーザーのシリアル番号。静止・ロック・LauncherApps の可視性で存在を決めない。
+ * 同じグループに存在するユーザーのシリアル番号。一時停止・ロック・LauncherApps の可視性で存在を決めない。
  * 自分のユーザーを含まない一覧や、番号を取得できない一覧は、問い合わせ失敗として null にする。
  */
 public class ExistingProfiles(

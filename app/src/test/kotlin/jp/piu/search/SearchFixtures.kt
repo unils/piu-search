@@ -38,7 +38,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlin.coroutines.CoroutineContext
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
-/** 頼まれた仕事を溜め、テストが進めたときだけ動かす Dispatcher（裏のスレッドの代わり）。 */
+/** 登録された処理を溜め、テストが進めたときだけ動かす Dispatcher（バックグラウンドスレッドの代わり）。 */
 internal class ManualDispatcher : CoroutineDispatcher() {
     val queue = ArrayDeque<Runnable>()
 
@@ -49,13 +49,13 @@ internal class ManualDispatcher : CoroutineDispatcher() {
         queue.addLast(block)
     }
 
-    /** 溜まった仕事を 1 つ動かす。 */
+    /** 溜まった処理を 1 つ動かす。 */
     fun runNext() {
         queue.removeFirst().run()
     }
 }
 
-/** 偽の記録の書き手。頼みを覚え、結果は [reply] で決める（既定はすぐ成功）。 */
+/** 偽の記録のアクター。リクエストを覚え、結果は [reply] で決める（既定はすぐ成功）。 */
 internal class FakeRecords : RecordsPort {
     override val state = MutableStateFlow(loaded())
     override val rebuiltAfterCorruption = MutableStateFlow(false)
@@ -83,7 +83,7 @@ internal class FakeRecords : RecordsPort {
         acknowledged++
     }
 
-    /** 学習 [learning] と起動の記録 [history] を読めた写しにする。 */
+    /** 学習 [learning] と起動の記録 [history] を読めたスナップショットにする。 */
     fun set(
         learning: LearnedMemory = LearnedMemory.EMPTY,
         history: LaunchHistory = LaunchHistory.EMPTY,
@@ -91,14 +91,14 @@ internal class FakeRecords : RecordsPort {
         state.value = loaded(learning, history)
     }
 
-    /** 今の写しに、アプリを開いた頼み [open] を書けたものとして当てる（知らせも作る）。 */
+    /** 今のスナップショットに、アプリを開いたリクエスト [open] を書けたものとして当てる（通知も作る）。 */
     fun commit(open: RecordsRequest.Open): RecordsResult {
         val change = RecordsRules.change(state.value, open, ProfileCheck.Unknown)
         state.value = RecordsRules.commit(change, written = true)
         return RecordsRules.resultOf(change, written = true)
     }
 
-    /** 送った頼みのうち、アプリを開く頼み。 */
+    /** 送ったリクエストのうち、アプリを開くリクエスト。 */
     val opens: List<RecordsRequest.Open> get() = requests.filterIsInstance<RecordsRequest.Open>()
 
     companion object {
@@ -109,14 +109,14 @@ internal class FakeRecords : RecordsPort {
     }
 }
 
-/** 偽の索引の書き手。 */
+/** 偽の索引のアクター。 */
 internal class FakeIndex : IndexPort {
     override val searchIndex = MutableStateFlow(SearchIndex.EMPTY)
     override val snapshot = MutableStateFlow(IndexSnapshot.EMPTY)
     override val status = MutableStateFlow(IndexWriterStatus(loaded = true))
     val foreground = ArrayList<Boolean>()
 
-    /** 頼まれた同期の返事。テストが終わらせるまで終わらない。 */
+    /** リクエストされた同期の返事。テストが終わらせるまで終わらない。 */
     val syncReplies = ArrayList<CompletableDeferred<Unit>>()
     val syncs: Int get() = syncReplies.size
 
@@ -142,7 +142,7 @@ internal class FakeLauncher : Launcher {
         }
 }
 
-/** 出した知らせを覚える。 */
+/** 出した通知を覚える。 */
 internal class FakeMessages : UserMessages {
     val shown = ArrayList<UserMessage>()
 
@@ -151,7 +151,7 @@ internal class FakeMessages : UserMessages {
     }
 }
 
-/** 計測の印を覚える。 */
+/** 計測の記録を覚える。 */
 internal class FakeTiming : SearchTiming {
     var ready = 0
     val launches = ArrayList<Boolean>()
@@ -171,8 +171,8 @@ internal class FakeTiming : SearchTiming {
 }
 
 /**
- * 偽の部品で組んだ [SearchViewModel]。画面のスレッドは [scope] の仮想の時計の Dispatcher（`Dispatchers.setMain` で渡しておく）、
- * 読みと派生の索引は既定で同じ時計で動かし、止めたいときは [ManualDispatcher] を渡す。
+ * 偽の部品で組んだ [SearchViewModel]。メインスレッドは [scope] の仮想の時計の Dispatcher（`Dispatchers.setMain` で渡しておく）、
+ * 読みと派生インデックスは既定で同じ時計で動かし、止めたいときは [ManualDispatcher] を渡す。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SearchHarness(
@@ -249,7 +249,7 @@ internal class SearchHarness(
         settle()
     }
 
-    /** 画面のスレッドと、止めていない裏の仕事を、することがなくなるまで進める。 */
+    /** メインスレッドと、止めていないバックグラウンド処理を、することがなくなるまで進める。 */
     fun settle() {
         scope.runCurrent()
     }
@@ -294,7 +294,7 @@ internal class SearchHarness(
         settle()
     }
 
-    /** 送った最後のアプリを開く頼みの判定。 */
+    /** 送った最後のアプリを開くリクエストの判定。 */
     val lastDecision: LearningDecision get() = records.opens.last().decision
 
     companion object {

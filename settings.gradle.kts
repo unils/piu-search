@@ -18,7 +18,7 @@ pluginManagement {
 
 plugins {
     // PC に JRE しかなくても、コンパイルとテストに使う JDK を Gradle が取得できるようにする。
-    // settings のプラグインには版の一覧を使えないので、版をここに書く
+    // settings のプラグインにはバージョン一覧を使えないので、バージョンをここに書く
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
@@ -42,17 +42,17 @@ include(
     ":core:text",
     ":core:reading",
     ":core:search",
-    // 索引と記録の写しと、同期・記録の規則（data の記録の書き手から使う。app からはまだ使わない）
+    // 索引と記録のスナップショットと、同期・記録の規則（data の記録のアクターから使う。app からはまだ使わない）
     ":core:state",
     ":data",
     ":app",
-    // R8 を通した版（app の benchmarkRelease）を外から試す計器テスト（APK に入らない）
+    // R8 を通した版（app の benchmarkRelease）を外から試すインストルメンテーションテスト（APK に入らない）
     ":release-test",
     // 起動の速さの計測と Baseline Profile の生成（APK に入らない。check に入れない）
     ":benchmark",
-    // 辞書の資源の検査（APK に入らない）
+    // 辞書リソースの検査（APK に入らない）
     ":tools:dict",
-    // 計器テストで端末に入れるテスト用のアプリ（APK に入らない）。確かめることは各アプリの AndroidManifest.xml の冒頭
+    // インストルメンテーションテストで端末に入れるテスト用のアプリ（APK に入らない）。確かめることは各アプリの AndroidManifest.xml の冒頭
     ":test-apps:common",
     ":test-apps:transit",
     ":test-apps:maps",

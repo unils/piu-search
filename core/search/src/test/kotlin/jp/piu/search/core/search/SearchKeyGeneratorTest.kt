@@ -48,7 +48,7 @@ class SearchKeyGeneratorTest {
 
     @Test
     fun `ジョルダン乗換案内 は語の頭の位置を持つ`() {
-        // matching.md の段階 3 の例:「あんない」で語の頭から一致させるため、読みとローマ字に あんない の頭の位置がある
+        // matching.md の段階 3 の例:「あんない」で単語境界から前方一致させるため、読みとローマ字に あんない の頭の位置がある
         assertKeys(
             """
             NAME じょるだん乗換案内 [5, 7]
@@ -176,7 +176,7 @@ class SearchKeyGeneratorTest {
     }
 
     @Test
-    fun `空白と記号で分かれる英字の名前は語ごとに表を引く`() {
+    fun `空白と記号で分かれる英字の名前は語ごとにブランド名辞書を引く`() {
         assertKeys(
             """
             NAME wifi [2]
@@ -206,7 +206,7 @@ class SearchKeyGeneratorTest {
             """,
             app("Uber Eats"),
         )
-        // アポストロフィは語の中に入れ、表の綴り mcdonalds で引く
+        // アポストロフィは語の中に入れ、辞書の綴り mcdonalds で引く
         assertKeys(
             """
             NAME mcdonalds []
@@ -242,8 +242,8 @@ class SearchKeyGeneratorTest {
     }
 
     @Test
-    fun `読みの補いの表の語は辞書の読みに加えて補いの読みを持つ`() {
-        // Kuromoji は 通帳 を かよいちょう、市場 を しじょう と読む。辞書の読みを先に残し、補いの読みを足す
+    fun `読みの補足辞書の語は辞書の読みに加えて補足辞書の読みを持つ`() {
+        // Kuromoji は 通帳 を かよいちょう、市場 を しじょう と読む。辞書の読みを先に残し、補足辞書の読みを足す
         val readings =
             generator
                 .generate(app("ゆうちょ通帳アプリ"))
