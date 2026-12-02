@@ -22,13 +22,14 @@ import java.text.Normalizer
  *    組み合わせを作り、[maxReadingCombinations] 個で止める。どの語も先頭の読み（最も一般的な読み）を使う組み合わせが最初に来る
  * 3. ローマ字（[SearchKeyKind.ROMAJI]）: 2 の各々の標準形のローマ字と、英字の語を綴りのまま残した形の標準形のローマ字
  * 4. パッケージ名の語（[SearchKeyKind.PACKAGE_NAME]）と、そのブランド名辞書の読み（`yahoo` → `やふー`）
- * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名証明書の組織名の語と、その読み（[PublisherWords]）
+ * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名証明書の組織名の語とその読み、法人の種類などを除いた表記の連結形（[PublisherWords]）
  * 6. ジャンル（[SearchKeyKind.GENRE]）
  *
  * 1〜5 には緩い形（[KeyForm.LOOSE]）も、厳密形と違うときだけ作る。
  * パッケージ名と提供元の読みのローマ字は、段階と一致項目を引き継いで [SearchIndex] が組み立てる。
  * 同じ文字列のキーは、比べる相手（検索語のローマ字・かなと英字・ジャンル）が同じなら 1 つにし、先に作った種類を残す
- * （名前 → 別の言語の名前 → 読み → ローマ字 → パッケージ名 → 提供元 → ジャンルの順。厳密形が先）。
+ * （名前 → 別の言語の名前 → 読み → ローマ字 → パッケージ名 → 提供元の語 → ジャンルの順。厳密形が先）。
+ * 提供元の連結形は、既存の緩い形での一致も残すため、これらの後に足す。
  *
  * 表示名の頭の「Y!」（Yahoo! の略。「Y!乗換案内」）は、やふー と読み、綴りの形では `yahoo` とも書く（1 字の読み わい も残す）。
  *
@@ -48,7 +49,7 @@ public class SearchKeyGenerator(
     }
 
     /**
-     * [app] の検索キーの一覧。厳密形のキーが先、緩い形のキーが後に並ぶ。中の順は毎回同じ。
+     * [app] の検索キーの一覧。厳密形、緩い形、提供元の連結形の順に並ぶ。中の順は毎回同じ。
      *
      * 入力 1 つの処理が例外になったら、どの入力かを [KeyGenerationException] に包んで投げる。
      * 呼び出し側が、文字列を残さずに入力の種類と形だけを報告に残せるようにするため（architecture.md の「失敗の分け方」）。
@@ -75,7 +76,7 @@ public class SearchKeyGenerator(
                 latinReader.readings(word.value).forEach { keys.add(SearchKey(it, SearchKeyKind.PACKAGE_NAME)) }
             }
         }
-        publisherKeys(app.signerNames).forEach(keys::add)
+        addPublisherKeys(app.signerNames, keys)
         app.genres.forEach { keys.add(SearchKey(NormalizedText(it.value), SearchKeyKind.GENRE)) }
         return keys.build()
     }
@@ -145,22 +146,42 @@ public class SearchKeyGenerator(
     }
 
     /**
-     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。英字の語は綴りとブランド名辞書の読み、かな・漢字の語は表記と形態素解析器の読み。
+     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。検索語の空白は正規化で消えるため、組織名ごとに表記をつないだキーも作る。
      */
-    private fun publisherKeys(signerNames: List<String>): List<SearchKey> {
+    private fun addPublisherKeys(
+        signerNames: List<String>,
+        keys: KeyCollector,
+    ) {
         val spellings = ArrayList<NormalizedText>()
         val readings = ArrayList<NormalizedText>()
-        val words =
-            signerNames.flatMapIndexed { i, signer ->
-                val found = ArrayList<NameWord>()
-                attributed(KeyInput.SIGNER, i) {
-                    for (organization in PublisherWords.organizations(signer)) {
-                        val nfkc = Normalizer.normalize(organization, Normalizer.Form.NFKC)
-                        found += splitNameWords(nfkc, analyzer.analyze(nfkc), latinReader)
-                    }
+        signerNames.forEachIndexed { i, signer ->
+            attributed(KeyInput.SIGNER, i) {
+                for (organization in PublisherWords.organizations(signer)) {
+                    val nfkc = Normalizer.normalize(organization, Normalizer.Form.NFKC)
+                    val words = splitNameWords(nfkc, analyzer.analyze(nfkc), latinReader)
+                    addPublisherWords(words, spellings, readings)
+                    val withoutLegalNames = PublisherWords.withoutJapaneseLegalNames(nfkc)
+                    val joinedWords =
+                        if (withoutLegalNames ==
+                            nfkc
+                        ) {
+                            words
+                        } else {
+                            splitNameWords(withoutLegalNames, analyzer.analyze(withoutLegalNames), latinReader)
+                        }
+                    joinedPublisherKey(joinedWords)?.let(keys::add)
                 }
-                found
             }
+        }
+        spellings.forEach { keys.add(SearchKey(it, SearchKeyKind.PUBLISHER)) }
+        readings.forEach { keys.add(SearchKey(it, SearchKeyKind.PUBLISHER)) }
+    }
+
+    private fun addPublisherWords(
+        words: List<NameWord>,
+        spellings: MutableList<NormalizedText>,
+        readings: MutableList<NormalizedText>,
+    ) {
         for (word in words) {
             val spelling = TextNormalizer.strict(word.surface)
             when (word.kind) {
@@ -183,7 +204,29 @@ public class SearchKeyGenerator(
                 WordKind.OTHER, WordKind.PLUS -> {}
             }
         }
-        return (spellings + readings).distinct().map { SearchKey(it, SearchKeyKind.PUBLISHER) }
+    }
+
+    /** 数字と 1 字の英字は、単独で照合すると候補が増えすぎるが、社名全体を区別するため連結には残す。 */
+    private fun joinedPublisherKey(words: List<NameWord>): SearchKey? {
+        val parts =
+            words.mapNotNull { word ->
+                val spelling = TextNormalizer.strict(word.surface).value
+                val keep =
+                    when (word.kind) {
+                        WordKind.LATIN -> !PublisherWords.isLatinLegalWord(spelling)
+                        WordKind.JAPANESE -> !PublisherWords.isJapaneseLegalWord(word.surface)
+                        WordKind.OTHER -> spelling.codePoints().allMatch(Character::isDigit)
+                        WordKind.PLUS -> false
+                    }
+                spelling.takeIf { keep && it.isNotEmpty() }
+            }
+        if (parts.size < 2) return null
+        val joined = Joined.of(parts)
+        val strict = TextNormalizer.strict(joined.text)
+        if (strict.value == joined.text) return joined.toKey(SearchKeyKind.PUBLISHER)
+        // 空白を除いた後に結合文字が合成される場合は、連結後の文字列に合わせて語の頭の位置も直す
+        val starts = joined.wordStarts.map { TextNormalizer.strict(joined.text.substring(0, it)).value.length }
+        return SearchKey(strict, SearchKeyKind.PUBLISHER, cleanStarts(starts, strict.value.length)).takeIf { it.isJoinedPublisher }
     }
 
     /** 語の読みの候補。読みがなければ表記の厳密形を代わりに使う（読みのキーの中に表記のまま残す）。 */
@@ -389,17 +432,23 @@ internal fun packageWords(packageName: String): List<NormalizedText> =
  */
 private class KeyCollector {
     private val strictKeys = ArrayList<SearchKey>()
+    private val joinedPublisherKeys = ArrayList<SearchKey>()
 
     fun add(key: SearchKey) {
-        if (!key.text.isEmpty) strictKeys.add(key)
+        if (key.text.isEmpty) return
+        val target = if (key.isJoinedPublisher) joinedPublisherKeys else strictKeys
+        target.add(key)
     }
 
     fun build(): List<SearchKey> {
         val seen = HashSet<Pair<String, KeySpace>>()
-        val result = ArrayList<SearchKey>(strictKeys.size * 2)
-        val unique = strictKeys.filter { seen.add(it.text.value to it.kind.space) }
-        result.addAll(unique)
-        unique.mapNotNullTo(result) { key -> looseOf(key)?.takeIf { seen.add(it.text.value to it.kind.space) } }
+        val result = ArrayList<SearchKey>((strictKeys.size + joinedPublisherKeys.size) * 2)
+        // 連結形の厳密形が、同じ文字列の名前などの緩い形を消さないようにする
+        for (group in listOf(strictKeys, joinedPublisherKeys)) {
+            val unique = group.filter { seen.add(it.text.value to it.kind.space) }
+            result.addAll(unique)
+            unique.mapNotNullTo(result) { key -> looseOf(key)?.takeIf { seen.add(it.text.value to it.kind.space) } }
+        }
         return result
     }
 
@@ -433,7 +482,10 @@ private class KeyCollector {
                         loosen(text.substring(0, start + 1)).length == before
                 if (absorbed) before - 1 else before
             }
-        return SearchKey(NormalizedText(loose), key.kind, cleanStarts(starts, loose.length), KeyForm.LOOSE)
+        val looseStarts = cleanStarts(starts, loose.length)
+        // 長音だけの語などが消えて 1 語になった形を、連結形として扱わない
+        if (key.isJoinedPublisher && looseStarts.isEmpty()) return null
+        return SearchKey(NormalizedText(loose), key.kind, looseStarts, KeyForm.LOOSE)
     }
 }
 

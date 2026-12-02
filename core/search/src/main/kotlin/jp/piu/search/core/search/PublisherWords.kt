@@ -33,10 +33,17 @@ public object PublisherWords {
      *
      * `Rakuten Securities, Inc.` の語のうち `rakuten`・`securities` が残る。語に分けるのは [SearchKeyGenerator]（かな・漢字に読みを付けるため）。
      */
-    public fun isPublisherWord(word: String): Boolean = word.length >= MIN_WORD_LENGTH && word !in LEGAL_WORDS && !word.all { it.isDigit() }
+    public fun isPublisherWord(word: String): Boolean =
+        word.length >= MIN_WORD_LENGTH && !isLatinLegalWord(word) && !word.all { it.isDigit() }
+
+    /** 連結する表記からも除く英字の法人の種類・つなぎの語か。 */
+    internal fun isLatinLegalWord(word: String): Boolean = word in LEGAL_WORDS
 
     /** 日本語の法人の種類の語（「株式会社」など）か。 */
     public fun isJapaneseLegalWord(word: String): Boolean = TextNormalizer.strict(word).value in JAPANESE_LEGAL_WORDS
+
+    /** 形態素解析器が分ける場合にも法人の種類を除けるよう、複数字の法人の種類を先に空白へ置き換える。 */
+    internal fun withoutJapaneseLegalNames(nfkc: String): String = JAPANESE_LEGAL_NAMES.replace(nfkc, " ")
 
     /**
      * 提供元を表さないと確かめた DN か（2026-11-06 に実物の証明書で確かめた）。
@@ -141,6 +148,10 @@ public object PublisherWords {
 
     private val JAPANESE_LEGAL_WORDS: Set<String> =
         setOf("株式会社", "有限会社", "合同会社", "合資会社", "合名会社", "株", "有", "一般社団法人", "社団法人", "財団法人", "一般財団法人")
+
+    // 「一般社団法人」を先に除き、「一般」が残らないようにする。1 字の略称は単独の語に限る（「有楽町」などを残すため）
+    private val JAPANESE_LEGAL_NAMES =
+        Regex(JAPANESE_LEGAL_WORDS.filter { it.length > 1 }.sortedByDescending { it.length }.joinToString("|", transform = Regex::escape))
 }
 
 /**

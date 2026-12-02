@@ -562,3 +562,14 @@ meet	Meet	any	英字のブランド
 つうち	ntfy	any	学習
 ばっくあっぷ	Round Sync	any	学習
 せきゅりてぃ	Auditor	any	学習
+
+# ---- 署名証明書の組織名 ----
+rakuten securities	iSPEED|iSPEED FX	all	英字のブランド	提供元の組織名を空白入りで打つ
+rakutensecurities	iSPEED|iSPEED FX	all	英字のブランド	提供元の組織名を続けて打つ
+rakuten secu	iSPEED|iSPEED FX	all	途中まで	提供元の組織名の 2 語目の途中まで打つ
+yahoo japan	Yahoo!乗換案内	any	英字のブランド	旧署名鍵の組織名で探す。名前が完全一致する Yahoo! JAPAN も当たる
+東京メト	東京メトロmy!アプリ	any	漢字の検索語	名前の前方一致を、サンプルノートの組織名の一致より先に出す
+とうきょうめと	東京メトロmy!アプリ	any	途中まで	読みの前方一致を、サンプルノートの組織名の一致より先に出す
+toukyoumeto	東京メトロmy!アプリ	any	ローマ字	ローマ字の前方一致を、サンプルノートの組織名から作るローマ字の一致より先に出す
+かふえ	カフェ	any	表記ゆれ	カフェの名前の緩い形の完全一致を、かふえっこの前方一致より先に出す
+bluebird	Zeta Notes	any	英字のブランド	提供元の単独の語の完全一致を、Alpha Notes の連結形の前方一致より先に出す

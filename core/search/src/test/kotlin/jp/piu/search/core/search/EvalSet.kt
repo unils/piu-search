@@ -33,6 +33,7 @@ internal data class EvalApp(
     val englishName: String,
     val packageName: String,
     val genres: List<String>,
+    val signerNames: List<String> = emptyList(),
 )
 
 /** 正解の判定の仕方。 */
@@ -62,7 +63,7 @@ internal data class EvalQuery(
 
 /** 評価セットの読み込みと検査。M1-06b の評価もここで読む。 */
 internal object EvalSet {
-    val APP_COLUMNS = listOf("表示名", "英語名", "パッケージ名", "ジャンル", "確かめ方", "メモ")
+    val APP_COLUMNS = listOf("表示名", "英語名", "パッケージ名", "ジャンル", "確かめ方", "メモ", "署名証明書の DN")
     val QUERY_COLUMNS = listOf("検索語", "正解", "判定", "分類", "メモ")
 
     /** docs/design/matching.md の「intent filter とカテゴリによるジャンル」の表の id。 */
@@ -91,7 +92,7 @@ internal object EvalSet {
             "social",
         )
 
-    val VERIFICATIONS = setOf("play", "f-droid", "source", "docs", "要確認")
+    val VERIFICATIONS = setOf("play", "f-droid", "source", "docs", "fixture", "要確認")
 
     /** M1 のタスクカードの分類に、短い一般語の誤一致を見る「短い語」と、学習で埋める想定の「学習」を足したもの。 */
     val CATEGORIES =
@@ -138,7 +139,7 @@ internal object EvalSet {
 
     fun apps(table: TsvTable): List<EvalApp> =
         table.rows.map {
-            EvalApp(it["表示名"], it["英語名"], it["パッケージ名"], splitList(it["ジャンル"]))
+            EvalApp(it["表示名"], it["英語名"], it["パッケージ名"], splitList(it["ジャンル"]), splitList(it["署名証明書の DN"]))
         }
 
     fun queries(table: TsvTable): List<EvalQuery> =
