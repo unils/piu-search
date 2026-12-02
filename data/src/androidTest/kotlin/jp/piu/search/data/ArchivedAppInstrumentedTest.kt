@@ -75,13 +75,16 @@ class ArchivedAppInstrumentedTest {
         val info = entry()
         Log.i(TAG, "アーカイブ済み: isArchived=${info.applicationInfo.isArchived} sourceDir=${info.applicationInfo.sourceDir}")
         assertTrue(info.applicationInfo.isArchived)
-        // 読み取り処理（AppSource）を通しても、一覧取得時点でアーカイブ済みと分かる。APK がないので APK 変更検知キーはない（失敗ではない）
+        // 読み取り処理（AppSource）を通しても、一覧取得時点でアーカイブ済みと分かる。APK がないので APK 変更検知キーはない（失敗ではない）。
+        // 仕事用プロファイルにも game が入っている端末では 2 件出るので、アーカイブした自分のプロファイルに絞る
+        val source = AppSource(context)
+        val mySerial = source.profiles().single { it.isCurrent }.serial
         val stamp =
-            AppSource(context)
+            source
                 .stampProfiles(withUpdateTime = true)
                 .values
                 .flatMap { it.items }
-                .single { it.id.packageName == GAME }
+                .single { it.id.packageName == GAME && it.id.profileSerial == mySerial }
         assertTrue(stamp.isArchived)
         assertEquals(null, stamp.apkFingerprint)
         // 索引アクターを通すと: 追加のアプリ情報を読まずに空で成功するのでエラーにならず、表示名で引ける

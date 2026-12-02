@@ -39,7 +39,7 @@ public data class Profiles(
 )
 
 /**
- * プロファイルの状態のストリーム（[profiles]）。アプリの寿命で仕事用プロファイルのブロードキャスト（追加・削除・一時停止・再開）を受け、読み直す。
+ * プロファイルの状態のストリーム（[profiles]）。アプリの寿命で仕事用プロファイルのブロードキャスト（追加・削除・一時停止・再開・ロック解除）を受け、読み直す。
  *
  * 存在の一覧（`UserManager.getUserProfiles`）は持たない。記録と索引のアクターは、リクエストと同期のたびに自分で問い合わせる。
  * 画面は「自分と仕事用の番号だけを出す」ので、消えたプロファイルは `getProfiles` から消えた時点で隠れる。
@@ -107,6 +107,10 @@ public class ProfileWatcher internal constructor(
                 addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
                 addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
                 addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+                // 再開（AVAILABLE）は仕事用プロファイルのロック解除より先に届き、その時点の同期では仕事用を読めない（AppSource は
+                // ロック解除まで UNAVAILABLE にする）。ロック解除でもう一度読み直さないと、次のきっかけまで仕事用が戻らない
+                // （API 37 のエミュレータで、AVAILABLE から約 0.8 秒後にロック解除だった。2026-12-02）
+                addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
             }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
