@@ -50,6 +50,9 @@ class SearchActivity : ComponentActivity() {
     // 離れたら 0 に戻して、フォーカスを待っている古い合図を取り消す
     private var restoreKeyboardKey by mutableIntStateOf(0)
 
+    // 画面を離れた（onStop の）回数。変わったら長押しのメニューを閉じる
+    private var screenStops by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 状態バーとナビゲーションバーの裏まで描き、余白は insets で取る
         enableEdgeToEdge()
@@ -89,6 +92,7 @@ class SearchActivity : ComponentActivity() {
                     onboarding = if (state.onboardingShown) onboardingActions() else null,
                     focusKey = state.focusKey,
                     restoreKeyboardKey = restoreKeyboardKey,
+                    menuResetKey = screenStops,
                     notices = state.notices,
                     onUndoNotice = viewModel::undo,
                     onNoticeDone = viewModel::noticeDone,
@@ -135,6 +139,9 @@ class SearchActivity : ComponentActivity() {
     override fun onStop() {
         // 何も開かずに画面を離れた（アプリ情報を開いた・ホームに戻った）なら、打った文字の列を残さない
         viewModel.onScreenStopped(isChangingConfigurations)
+        // 長押しのメニューを開いたままホームに戻り、呼び出し直すと、同じ行が残ればメニューも開いたまま残った
+        // （直す前の版でも、2026-12 に API 37 のエミュレータで確かめた）
+        screenStops++
         super.onStop()
     }
 
