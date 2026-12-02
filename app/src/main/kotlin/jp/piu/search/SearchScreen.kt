@@ -177,6 +177,7 @@ data class ProfileSwitch(
  * @param restoreKeyboardKey 変わるたびに（0 を除く）、ウィンドウが入力フォーカスを得てからキーボードを出し直す。
  *   ほかの画面から戻ったときに、離れる前にキーボードが出ていた場合だけ変える。0 に戻すと、まだ出していない合図を取り消す。
  *   出す時点ですべてのアプリを出していれば出さない
+ * @param menuResetKey 変わるたびに、開いている長押しのメニューを閉じる（画面を離れたとき）
  * @param notices 出す自動学習（R2）の通知。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
  * @param onUndoNotice 通知の［取り消す］を押したとき
  * @param onNoticeDone 通知を下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
@@ -213,6 +214,7 @@ fun SearchScreen(
     onboarding: OnboardingActions? = null,
     focusKey: Int = 0,
     restoreKeyboardKey: Int = 0,
+    menuResetKey: Int = 0,
     notices: List<RescueNotice> = emptyList(),
     onUndoNotice: (RescueNotice) -> Unit = {},
     onNoticeDone: (RescueNotice) -> Unit = {},
@@ -229,7 +231,7 @@ fun SearchScreen(
     onRecordsRebuiltShown: () -> Unit = {},
     noticeBaseMillis: Long = NOTICE_MILLIS,
 ) {
-    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop)
+    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop, menuResetKey)
     val snackbar = remember { SnackbarHostState() }
     val shownFor = noticeMillis(LocalContext.current, noticeBaseMillis)
     RescueNoticeEffect(notices.firstOrNull(), query, shownFor, snackbar, onUndoNotice, onNoticeDone)
@@ -345,6 +347,7 @@ private class RowHandlers(
     val onRowCapacity: (Int) -> Unit,
     val showReasons: Boolean,
     val fromTop: Boolean,
+    val menuResetKey: Int,
 )
 
 /**
@@ -806,7 +809,7 @@ private fun ResultRowItem(
     val actions = rows.menuFor(row)
     // 混ぜて出すと同じ名前のアプリが個人用と仕事用に並ぶ。アイコンのバッジは読み上げに出ないので、状態として読ませる
     val workState = if (row.isWork) stringResource(R.string.profile_work) else null
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember(rows.menuResetKey) { mutableStateOf(false) }
     // メニューは行のすぐ下に出す。Box で行とメニューの位置を揃える
     Box {
         // combinedClickable は子の文をまとめて読ませるので、TalkBack では「名前、一致項目」と読まれる。
