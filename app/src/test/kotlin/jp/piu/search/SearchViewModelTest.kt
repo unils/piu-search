@@ -73,7 +73,7 @@ class SearchViewModelTest {
         test {
             val search = SearchHarness(this)
             search.type("のりかえ")
-            assertEquals(SearchContent.Waiting, search.content)
+            assertEquals(SearchContent.Waiting(WaitReason.BUILDING_INDEX), search.content)
 
             search.indexPort.searchIndex.value = INDEX
             search.settle()
@@ -89,7 +89,7 @@ class SearchViewModelTest {
             val search = SearchHarness(this, INDEX, reading = reading)
             // 「のり換え」は表記のままでは名前に当たらない。読みを待つ間は「見つかりません」を出さない
             search.type("のり換え")
-            assertEquals(SearchContent.Waiting, search.content)
+            assertEquals(SearchContent.Waiting(WaitReason.READING), search.content)
             reading.runNext()
             search.settle()
             assertEquals(listOf("乗換テスト"), search.labels())
@@ -475,7 +475,7 @@ class SearchViewModelTest {
             val reading = ManualDispatcher()
             val search = SearchHarness(this, PROFILE_INDEX, profiles = WORK_PAUSED, reading = reading)
             search.type("道")
-            assertEquals(SearchContent.Waiting, search.content)
+            assertEquals(SearchContent.Waiting(WaitReason.READING), search.content)
             reading.runNext()
             search.settle()
             assertEquals(SearchContent.NoMatch(workMatches = 0), search.content)
@@ -692,7 +692,7 @@ class SearchViewModelTest {
         test {
             val search = SearchHarness(this)
             search.type("みち")
-            assertEquals(SearchContent.Waiting, search.content)
+            assertEquals(SearchContent.Waiting(WaitReason.BUILDING_INDEX), search.content)
             search.now += 1_000
             search.indexPort.searchIndex.value = INDEX
             search.settle()

@@ -44,7 +44,7 @@ class SyncNoticeScreenTest {
     fun eachNoticeShowsItsTextAndDisappearsWhenCleared() {
         var notice by mutableStateOf<IndexNotice?>(IndexNotice.SYNC_FAILED)
         compose.setContent {
-            PiuTheme { SearchScreen("", {}, SearchContent.Waiting, icons, {}, {}, autoFocus = false, indexNotice = notice) }
+            PiuTheme { SearchScreen("", {}, SearchContent.IndexUnavailable, icons, {}, {}, autoFocus = false, indexNotice = notice) }
         }
         val texts =
             mapOf(
@@ -71,7 +71,7 @@ class SyncNoticeScreenTest {
                 SearchScreen(
                     "",
                     {},
-                    SearchContent.Waiting,
+                    SearchContent.IndexUnavailable,
                     icons,
                     {},
                     {},

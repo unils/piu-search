@@ -137,7 +137,10 @@ class SearchViewModel(
     private var personalEngine = SearchEngine(SearchIndex.EMPTY)
     private var workEngine = SearchEngine(SearchIndex.EMPTY)
     private var nameOrderCache: Pair<SearchIndex, SearchContent.AllApps>? = null
-    private var content: SearchContent = SearchContent.Waiting
+    private var content: SearchContent = SearchContent.Waiting(WaitReason.LOADING_INDEX)
+
+    // 索引の準備ができていないときに結果の代わりに出すもの（indexWaitOf）。使えるなら null
+    private var indexWait: SearchContent? = content
 
     private val state = MutableStateFlow(SearchUiState())
 
@@ -157,8 +160,8 @@ class SearchViewModel(
                 .collect(::applyDerived)
         }
         viewModelScope.launch { deps.index.searchIndex.collect { requestDerivation() } }
-        viewModelScope.launch { deps.index.status.collect { publish() } }
-        viewModelScope.launch { deps.index.snapshot.collect { publish() } }
+        viewModelScope.launch { deps.index.status.collect { onIndexState() } }
+        viewModelScope.launch { deps.index.snapshot.collect { onIndexState() } }
         viewModelScope.launch { records.state.collect(::onRecords) }
         viewModelScope.launch {
             records.rebuiltAfterCorruption.collect { rebuilt ->
@@ -508,6 +511,20 @@ class SearchViewModel(
         }
     }
 
+    // アクターの状態とスナップショットだけの変化では照合をやり直さない。準備の状態が変わったときだけ出し直す
+    private fun onIndexState() {
+        if (nextIndexWait() != indexWait) refresh() else publish()
+    }
+
+    private fun nextIndexWait(): SearchContent? {
+        val status = deps.index.status.value
+        val next = indexWaitOf(status, deps.index.snapshot.value, hasIndex)
+        // 最初の作成で公開したスナップショットから照合の索引を作る間は、「作っています」のまま出す（結果の直前に文が一瞬替わらないため）
+        val building = SearchContent.Waiting(WaitReason.BUILDING_INDEX)
+        val stillBuilding = status.loaded && indexWait == building && next == SearchContent.Waiting(WaitReason.LOADING_INDEX)
+        return if (stillBuilding) building else next
+    }
+
     private fun currentInput(): DerivationInput =
         DerivationInput(deps.index.searchIndex.value, learning, profiles.own, profiles.work, workProfileMode)
 
@@ -573,13 +590,14 @@ class SearchViewModel(
     }
 
     private fun computeContent(typed: Boolean): SearchContent {
-        if (showingAllApps) return allApps()
+        val wait = nextIndexWait().also { indexWait = it }
+        if (showingAllApps) return wait ?: allApps()
         val raw = query
         val searchQuery = SearchQuery.of(raw)
-        if (searchQuery.isEmpty) return suggestions().also { recordShown(it, typed) }
+        if (searchQuery.isEmpty) return (wait ?: suggestions()).also { recordShown(it, typed) }
         val refined = reading?.takeIf { it.first == raw }?.second
         val waiting = searchQuery.needsReading && refined == null
-        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hintEngine, refined ?: searchQuery, waiting)
+        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hintEngine, refined ?: searchQuery, waiting, wait)
         recordShown(shown, typed)
         if (waiting && sessionActive) wantedReading = raw to searchQuery
         return shown
@@ -638,6 +656,7 @@ class SearchViewModel(
         hint: SearchEngine?,
         searchQuery: SearchQuery,
         waitingForReading: Boolean,
+        indexWait: SearchContent?,
     ): SearchContent {
         val allowed = visibleSerials()
         val rows = results.filter { it.app.profileSerial in allowed }.map { it.toRow() }
@@ -646,8 +665,12 @@ class SearchViewModel(
                 SearchContent.Results(rows)
             }
 
-            waitingForReading || !hasIndex -> {
-                SearchContent.Waiting
+            indexWait != null -> {
+                indexWait
+            }
+
+            waitingForReading -> {
+                SearchContent.Waiting(WaitReason.READING)
             }
 
             else -> {
@@ -658,7 +681,6 @@ class SearchViewModel(
     }
 
     private fun suggestions(): SearchContent {
-        if (!hasIndex) return SearchContent.Waiting
         val allowed = visibleSerials()
         val suggestions = history.suggestions(selectedIndex)
         return SearchContent.Suggestions(
@@ -668,7 +690,6 @@ class SearchViewModel(
     }
 
     private fun allApps(): SearchContent {
-        if (!hasIndex) return SearchContent.Waiting
         val target = selectedIndex
         val allowed = visibleSerials()
         val list =

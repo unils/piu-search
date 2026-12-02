@@ -51,6 +51,7 @@ import jp.piu.search.core.search.SearchKeyGenerator
 import jp.piu.search.core.state.RescueNotice
 import jp.piu.search.core.text.NormalizedText
 import jp.piu.search.data.Profiles
+import jp.piu.search.data.index.SyncSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
 // 検索の画面の主な状態のスクリーンショット（testing.md の 4）。比較用の基準画像は src/test/screenshots にあり、check で比べる。
 // 見た目を変えたら ./gradlew :app:recordRoborazziDebug で撮り直し、差分を見てからコミットする。
@@ -197,7 +199,14 @@ class SearchScreenScreenshotTest {
             index = SearchIndex.EMPTY,
             history = LaunchHistory.EMPTY,
             indexNotice = IndexNotice.NO_INDEX,
+            indexStatus = NO_INDEX,
         )
+    }
+
+    @Test
+    fun waitingForTheFirstIndex() {
+        // 新しく入れた直後に打った。最初の作成を待つ間（待ちが長いときだけ）、結果の欄の検索窓の側に状態の文を出す
+        capture("wait_building_index", query = "ちず", index = SearchIndex.EMPTY, indexStatus = IndexWriterStatus(loaded = true))
     }
 
     @Test
@@ -237,6 +246,7 @@ class SearchScreenScreenshotTest {
             index = SearchIndex.EMPTY,
             history = LaunchHistory.EMPTY,
             indexNotice = IndexNotice.NO_INDEX,
+            indexStatus = NO_INDEX,
         )
     }
 
@@ -445,6 +455,7 @@ class SearchScreenScreenshotTest {
         searchBarOnTop: Boolean = false,
         showReasons: Boolean = true,
         indexNotice: IndexNotice? = null,
+        indexStatus: IndexWriterStatus = READY,
     ) {
         render(
             query,
@@ -459,6 +470,7 @@ class SearchScreenScreenshotTest {
             searchBarOnTop = searchBarOnTop,
             showReasons = showReasons,
             indexNotice = indexNotice,
+            indexStatus = indexStatus,
         )
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
@@ -480,6 +492,7 @@ class SearchScreenScreenshotTest {
         searchBarOnTop: Boolean = false,
         showReasons: Boolean = true,
         indexNotice: IndexNotice? = null,
+        indexStatus: IndexWriterStatus = READY,
     ) {
         val content =
             screen(
@@ -497,6 +510,7 @@ class SearchScreenScreenshotTest {
                 searchBarOnTop,
                 showReasons,
                 indexNotice,
+                indexStatus,
             )
         compose.setContent { content() }
     }
@@ -517,8 +531,9 @@ class SearchScreenScreenshotTest {
         searchBarOnTop: Boolean = false,
         showReasons: Boolean = true,
         indexNotice: IndexNotice? = null,
+        indexStatus: IndexWriterStatus = READY,
     ): @Composable () -> Unit {
-        val controller = staticSearch(index, history, learning, work)
+        val controller = staticSearch(index, history, learning, work, indexStatus)
         controller.selectProfile(tab)
         controller.onQueryChange(query)
         controller.showAllApps(allApps)
@@ -542,6 +557,8 @@ class SearchScreenScreenshotTest {
                     showReasons = showReasons,
                     onOpenSettings = {},
                     indexNotice = indexNotice,
+                    // 待ちの文は、待ちの長さによらずすぐ出して撮る
+                    waitStatusDelayMillis = 0,
                 )
             }
         }
@@ -582,6 +599,17 @@ class SearchScreenScreenshotTest {
         val WORK = Profiles(0, setOf(WORK_SERIAL), workPaused = false)
         val NO_WORK = Profiles(0, emptySet(), workPaused = false)
 
+        /** このプロセスで同期が終わり、索引が使える。 */
+        val READY = IndexWriterStatus(loaded = true, lastSync = SyncSummary(0, 0, 0, 0, 0, failed = false))
+
+        /** 索引がないまま同期全体が失敗した。 */
+        val NO_INDEX =
+            IndexWriterStatus(
+                loaded = true,
+                syncFailure = "java.lang.SecurityException",
+                lastSync = SyncSummary(0, 0, 0, 0, 0, failed = true),
+            )
+
         /**
          * メインスレッドの上で、読みと派生インデックスをその場で作る [SearchViewModel]（スクリーンショットは描く前に中身を決めるため）。
          * Robolectric のテストはメインスレッドで動くので、メインスレッドの Dispatcher（immediate）もその場で動く。
@@ -591,8 +619,13 @@ class SearchScreenScreenshotTest {
             history: LaunchHistory,
             learning: LearnedMemory,
             work: Profiles,
+            indexStatus: IndexWriterStatus,
         ): SearchViewModel {
-            val indexPort = FakeIndex().apply { searchIndex.value = index }
+            val indexPort =
+                FakeIndex().apply {
+                    searchIndex.value = index
+                    status.value = indexStatus
+                }
             val records = FakeRecords().apply { set(learning, history) }
             return SearchViewModel(
                 SearchDependencies(
