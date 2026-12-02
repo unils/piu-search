@@ -104,6 +104,43 @@ class KeyboardInstrumentedTest {
         device.waitFor("検索に戻るとキーボードが出る") { imeVisible() }
     }
 
+    @Test
+    fun returningFromSettingsRestoresTheKeyboardOnlyIfItWasShown() {
+        device.waitFor("開いたらキーボードが出る") { imeVisible() }
+        // キーボードが出きる前に離れると、API 28 は戻ったときに出し直すことがある。利用者の操作に合わせ、出きってから離れる
+        assertImeStaysVisible("開いた")
+        openSettingsAndBack()
+        // 戻った直後の insets は、離れる前のもののことがある（API 28）。出たまま続くことを見る
+        device.waitFor("戻るとキーボードが出直す") { imeVisible() }
+        assertImeStaysVisible("設定から戻った")
+
+        // 利用者が閉じてから離れたときは、戻っても出さない（下の結果を見たいという意思なので）
+        device.shell("input keyevent KEYCODE_BACK")
+        device.waitFor("戻るキーでキーボードが閉じる") { !imeVisible() }
+        openSettingsAndBack()
+        val until = SystemClock.uptimeMillis() + STAY_MILLIS
+        while (SystemClock.uptimeMillis() < until) {
+            assertTrue("閉じたまま離れて戻ったとき、キーボードが出た", !imeVisible())
+            SystemClock.sleep(POLL_MILLIS)
+        }
+    }
+
+    /**
+     * 検索窓の中の歯車から設定画面を開き、閉じて検索の画面に戻る。
+     * 設定画面は戻るキーではなく finish で閉じる。API 28 のエミュレータで shell から戻るキーを送ると、
+     * 設定画面が閉じた直後に戻った検索の画面まで閉じることがあった（6 回に 1 回ほど）
+     */
+    private fun openSettingsAndBack() {
+        assertTrue(awaitNode("設定のボタン") { it.viewIdResourceName == SETTINGS_BUTTON_TAG }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        var settings: SettingsActivity? = null
+        device.waitFor("設定画面が前に出る") {
+            settings = onMain { resumed<SettingsActivity>() }
+            settings != null && settings!!.hasWindowFocus()
+        }
+        onMain { settings!!.finish() }
+        device.waitFor("検索の画面に戻る") { searchActivity() != null }
+    }
+
     /** 結果の行を指で長押しする（ユーザー補助の長押しの操作ではなく、タッチで）。 */
     private fun longPressRow() {
         val bounds = Rect().also { awaitNode("検索の結果") { node -> node.isRow(transit) }.getBoundsInScreen(it) }

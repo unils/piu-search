@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -98,6 +99,7 @@ import jp.piu.search.core.state.RescueNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
@@ -172,6 +174,8 @@ data class ProfileSwitch(
  * @param onRowAction 長押しのメニューの項目を選んだとき
  * @param onboarding 初回の案内。出すときだけ渡す。検索語が空の間、最近・よく使うアプリの代わりに出す
  * @param focusKey 変わるたびに、検索窓へ入力を向け直してキーボードを出す（呼び出し直されたとき）
+ * @param restoreKeyboardKey 変わるたびに（0 を除く）、ウィンドウが入力フォーカスを得てからキーボードを出し直す。
+ *   ほかの画面から戻ったときに、離れる前にキーボードが出ていた場合だけ変える。すべてのアプリを出しているときは出さない
  * @param notices 出す自動学習（R2）の通知。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
  * @param onUndoNotice 通知の［取り消す］を押したとき
  * @param onNoticeDone 通知を下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
@@ -207,6 +211,7 @@ fun SearchScreen(
     onRowAction: (ResultRow, RowAction) -> Unit = { _, _ -> },
     onboarding: OnboardingActions? = null,
     focusKey: Int = 0,
+    restoreKeyboardKey: Int = 0,
     notices: List<RescueNotice> = emptyList(),
     onUndoNotice: (RescueNotice) -> Unit = {},
     onNoticeDone: (RescueNotice) -> Unit = {},
@@ -236,7 +241,16 @@ fun SearchScreen(
         ReadableWidth(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 val bar: @Composable () -> Unit = {
-                    SearchBarRow(query, onQueryChange, onSearchAction, showingAllApps, onShowAllApps, autoFocus, focusKey, onOpenSettings)
+                    SearchBarRow(
+                        query,
+                        onQueryChange,
+                        onSearchAction,
+                        showingAllApps,
+                        onShowAllApps,
+                        autoFocus,
+                        KeyboardKeys(focusKey, restoreKeyboardKey),
+                        onOpenSettings,
+                    )
                 }
                 val profile: @Composable () -> Unit = {
                     indexNotice?.let { IndexNoticeRow(it, onIndexNotice) }
@@ -289,14 +303,14 @@ private fun SearchBarRow(
     showingAllApps: Boolean,
     onShowAllApps: (Boolean) -> Unit,
     autoFocus: Boolean,
-    focusKey: Int,
+    keys: KeyboardKeys,
     onOpenSettings: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SearchField(query, onQueryChange, onSearchAction, showingAllApps, autoFocus, focusKey, onOpenSettings, Modifier.weight(1f))
+        SearchField(query, onQueryChange, onSearchAction, showingAllApps, autoFocus, keys, onOpenSettings, Modifier.weight(1f))
         Spacer(Modifier.width(4.dp))
         // 検索窓の横に常に置く。下から並べる一覧の端に置くと画面の上端になり、親指が届かないため（ui.md）
         FilledTonalIconToggleButton(
@@ -308,6 +322,17 @@ private fun SearchBarRow(
         }
     }
 }
+
+/**
+ * 検索窓へ入力を向け直す合図。
+ *
+ * @property focus 呼び出し直されたとき（[SearchScreen] の focusKey）
+ * @property restore ほかの画面から戻ったとき（[SearchScreen] の restoreKeyboardKey）
+ */
+private data class KeyboardKeys(
+    val focus: Int,
+    val restore: Int,
+)
 
 /** 結果の行の表示と操作。一覧の部品へまとめて渡す。 */
 private class RowHandlers(
@@ -410,7 +435,7 @@ private fun SearchField(
     onSearchAction: () -> Unit,
     showingAllApps: Boolean,
     autoFocus: Boolean,
-    focusKey: Int,
+    keys: KeyboardKeys,
     onOpenSettings: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -452,8 +477,9 @@ private fun SearchField(
         // 検索窓に入力フォーカスが移った（打てるようになった）ときを、画面を描き終えた時刻として OS に通知する（reportFullyDrawn）。
         // 起動の計測（:benchmark）が「呼び出してから打てるまで」を、最初の描画とは別に測るため。1 つの画面で 1 回だけ効く
         ReportDrawnWhen { focused }
-        // 開いたとき・すべてのアプリから戻ったときは打てるようにし、すべてのアプリを出したら一覧が見えるようにキーボードを下げる
-        LaunchedEffect(showingAllApps, focusKey) {
+        // 開いたとき・すべてのアプリから戻ったときは打てるようにし、すべてのアプリを出したら一覧が見えるようにキーボードを下げる。
+        // アプリの側からキーボードを下げるのは、すべてのアプリを出すときだけにする（利用者が閉じたときは出し直さない）
+        LaunchedEffect(showingAllApps, keys.focus) {
             if (showingAllApps) {
                 focusManager.clearFocus()
                 keyboard?.hide()
@@ -461,6 +487,15 @@ private fun SearchField(
                 focusRequester.requestFocus()
                 keyboard?.show()
             }
+        }
+        // ほかの画面から戻ったとき。API 30 からは OS が出し直す（AOSP の ImeVisibilityStateComputer の SHOW_RESTORE_IME_VISIBILITY）が、
+        // API 28 は出し直さなかった（2026-12 にエミュレータで確かめた）。入力フォーカスを得てから頼む（API 37 では、得る前の要求を OS が受けなかった）
+        val windowInfo = LocalWindowInfo.current
+        LaunchedEffect(keys.restore) {
+            if (keys.restore == 0 || showingAllApps) return@LaunchedEffect
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            focusRequester.requestFocus()
+            keyboard?.show()
         }
     }
 }

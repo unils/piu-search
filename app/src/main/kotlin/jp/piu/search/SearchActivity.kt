@@ -11,6 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +40,11 @@ class SearchActivity : ComponentActivity() {
 
     // この画面の Activity インスタンスの識別値。作り直した画面は別の識別値になり、作り直す前の起動の完了で閉じない
     private val screen = ScreenToken()
+
+    // 離れたとき（onPause）にキーボードが出ていたか。戻ったときに出し直すかを決める。
+    // onStop では遅い（次の画面が入力フォーカスを取った時点で、OS がキーボードを閉じている）
+    private var keyboardShownWhenPaused = false
+    private var restoreKeyboardKey by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 状態バーとナビゲーションバーの裏まで描き、余白は insets で取る
@@ -75,6 +84,7 @@ class SearchActivity : ComponentActivity() {
                     onRowAction = ::onRowAction,
                     onboarding = if (state.onboardingShown) onboardingActions() else null,
                     focusKey = state.focusKey,
+                    restoreKeyboardKey = restoreKeyboardKey,
                     notices = state.notices,
                     onUndoNotice = viewModel::undo,
                     onNoticeDone = viewModel::noticeDone,
@@ -104,6 +114,17 @@ class SearchActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onScreenStarted()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (keyboardShownWhenPaused) restoreKeyboardKey++
+        keyboardShownWhenPaused = false
+    }
+
+    override fun onPause() {
+        keyboardShownWhenPaused = ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        super.onPause()
     }
 
     override fun onStop() {
