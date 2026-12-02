@@ -5,6 +5,11 @@
     <string name="search_hint">Search apps</string>
     <string name="clear_query">Clear search</string>
     <string name="no_match">No apps found</string>
+    <!-- 結果を待つ間の状態の文（待ちが 0.5 秒を超えたときだけ出す）と、その後に準備ができた文 -->
+    <string name="wait_loading_index">Loading the app list…</string>
+    <string name="wait_building_index">Preparing the app list…</string>
+    <string name="wait_reading">Looking up the reading…</string>
+    <string name="wait_ready">Ready to search</string>
     <string name="suggestions_recent">Recent</string>
     <string name="suggestions_frequent">Frequently used</string>
     <string name="suggestions_none">Search apps by name, reading, or genre</string>

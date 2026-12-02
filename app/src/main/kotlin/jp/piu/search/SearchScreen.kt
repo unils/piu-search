@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -69,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -80,22 +82,27 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import jp.piu.search.core.search.AppId
 import jp.piu.search.core.state.RescueNotice
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
@@ -133,6 +140,9 @@ const val WORK_PAUSED_TAG = "work_paused"
 
 /** テストから索引に関する通知を探すためのテストタグ。 */
 const val INDEX_NOTICE_TAG = "index_notice"
+
+/** テストから、結果を待つ間の状態の文と、準備ができた文を探すためのテストタグ。 */
+const val WAIT_STATUS_TAG = "wait_status"
 
 /** テストから設定のボタン（検索窓の中）を探すためのテストタグ。 */
 const val SETTINGS_BUTTON_TAG = "settings_button"
@@ -194,6 +204,7 @@ data class ProfileSwitch(
  * @param onRecordsRebuiltShown [recordsRebuilt] の通知を出したとき（1 回だけ通知するため、アクターのフラグを下ろす）
  * @param workPausedNotice 仕事用アプリが一時停止中である通知を出す。既定は、切り替えで仕事用を選んでいて一時停止中のとき
  * @param onOpenSettings 設定のボタンを押したとき。null ならボタンを出さない。ボタンは検索語が空の間だけ、検索窓の中に小さく出す
+ * @param waitStatusDelayMillis 結果を待つ間（[SearchContent.Waiting]）、状態の文を出すまでの時間（ミリ秒）。これより早く結果が出れば何も出さない
  */
 @Composable
 fun SearchScreen(
@@ -230,6 +241,7 @@ fun SearchScreen(
     recordsRebuilt: Boolean = false,
     onRecordsRebuiltShown: () -> Unit = {},
     noticeBaseMillis: Long = NOTICE_MILLIS,
+    waitStatusDelayMillis: Long = WAIT_STATUS_DELAY_MILLIS,
 ) {
     val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop, menuResetKey)
     val snackbar = remember { SnackbarHostState() }
@@ -256,6 +268,7 @@ fun SearchScreen(
                     )
                 }
                 val profile: @Composable () -> Unit = {
+                    WaitStatus(content, query, waitStatusDelayMillis)
                     indexNotice?.let { IndexNoticeRow(it, onIndexNotice) }
                     if (openRecordFailed) QuietNotice(stringResource(R.string.open_record_failed))
                     if (recordsRebuilt) {
@@ -408,7 +421,8 @@ private fun Content(
     onSelectProfile: (ProfileTab) -> Unit,
 ) {
     when (content) {
-        SearchContent.Waiting -> {}
+        // 待ちの文は結果の欄の端（検索窓の側）に WaitStatus が出す。作れなかったことは索引に関する通知が出す
+        is SearchContent.Waiting, SearchContent.IndexUnavailable -> {}
 
         is SearchContent.NoMatch -> {
             NoMatch(
@@ -506,6 +520,75 @@ private fun SearchField(
             keyboard?.show()
         }
     }
+}
+
+/**
+ * 結果を待つ間の状態の文。結果の欄の、検索窓の側の端に出す。
+ *
+ * 待ちが [delayMillis] より短ければ何も出さない（索引の読み戻しや読みの付与は普通は一瞬で、文がちらつくだけになるため）。
+ * 待っていた結果が出たら準備ができた文に替え、[READY_STATUS_MILLIS] の後に消す。
+ * 同じライブリージョン（中身が変わると TalkBack が読み上げる領域）の文を更新する。
+ */
+@Composable
+private fun WaitStatus(
+    content: SearchContent,
+    query: String,
+    delayMillis: Long,
+) {
+    val reason = (content as? SearchContent.Waiting)?.reason
+    var waitShown by remember { mutableStateOf(false) }
+    var readyShown by remember { mutableStateOf(false) }
+    var readingQuery by remember { mutableStateOf<String?>(null) }
+    SideEffect {
+        // 索引は画面や検索語を替えても使うが、読みは待っていた検索語にだけ使う
+        if (reason != null) readingQuery = query.takeIf { reason == WaitReason.READING }
+    }
+    val completed =
+        when (content) {
+            is SearchContent.Results, is SearchContent.NoMatch -> readingQuery == null || readingQuery == query
+            is SearchContent.Suggestions, is SearchContent.AllApps -> readingQuery == null
+            else -> false
+        }
+    LaunchedEffect(reason != null) {
+        if (reason != null) {
+            readyShown = false
+            delay(delayMillis)
+            waitShown = true
+        } else if (waitShown) {
+            waitShown = false
+            if (completed) {
+                readyShown = true
+                delay(READY_STATUS_MILLIS)
+                readyShown = false
+            }
+        }
+    }
+    val text =
+        when {
+            reason != null -> if (waitShown) stringResource(reason.text) else ""
+
+            // 効果を待たずに文を替え、待ちと完了の間に空の文を挟まない
+            readyShown || (waitShown && completed) -> stringResource(R.string.wait_ready)
+
+            else -> ""
+        }
+    val bounds =
+        if (text.isEmpty()) {
+            // 高さが 0 だと Android のツリーから外れる。余白を増やさずにノードを残すため、文がない間は 1 ピクセルだけ重ねる
+            Modifier.zIndex(1f).layout { measurable, constraints ->
+                val placeable = measurable.measure(Constraints.fixed(1, 1))
+                layout(placeable.width, constraints.minHeight) { placeable.placeRelative(0, 0) }
+            }
+        } else {
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        }
+    Text(
+        text,
+        modifier = bounds.testTag(WAIT_STATUS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** 検索を妨げない、小さな 1 行の通知。 */
@@ -923,6 +1006,15 @@ private val MENU_PROPERTIES =
 
 /** 結果の 1 行の高さの下限。一覧に収まる行の数を見積もる。 */
 private val ROW_MIN_HEIGHT = 56.dp
+
+/**
+ * 結果を待つ間、状態の文を出すまでの時間（ミリ秒）。AndroidX の ContentLoadingProgressBar が表示を遅らせる時間（MIN_DELAY_MS）と同じにした。
+ * 2026-12 に API 37 のエミュレータで、データを消して開いた直後に打つと、結果まで 0.1〜0.2 秒ほど待った。これを超える待ちだけに出す。
+ */
+const val WAIT_STATUS_DELAY_MILLIS = 500L
+
+/** 準備ができた文を出しておく時間（ミリ秒）。読み上げを聞き終え、目でも気づける長さにした（仮）。 */
+internal const val READY_STATUS_MILLIS = 3_000L
 
 /** 自動学習（R2）の通知を出す時間（ミリ秒）。「数秒」（ui.md）。読んで［取り消す］を押せる長さにした（仮）。 */
 internal const val NOTICE_MILLIS = 6_000L

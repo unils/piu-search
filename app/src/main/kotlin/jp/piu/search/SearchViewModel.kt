@@ -84,7 +84,7 @@ class SearchDependencies(
  * 索引・記録・プロファイル・設定の流れと、自分の持つ検索語・タブ・全アプリの表示から [uiState] を作る。
  * 入力の流れはメインスレッドで受け、変化のたびに 1 か所（[refresh]）で作り直す。宣言的な `combine` にしないのは、
  * 作り直すたびに学習のセッションへ「見えていた上位」を送るので、計算の回数とスレッドを決めておく必要があるため。
- * 索引の状態と通知だけの変化では照合をやり直さない（[publish]）。
+ * 索引の準備状態が変わると照合し直す。通知だけの変化は画面に反映し、照合はやり直さない（[publish]）。
  *
  * 照合は軽い（アプリ 500 個で 0.2 ms ほど）ので、入力のたびにメインスレッドで行う。
  * 漢字の検索語は、まず表記のままで結果を出し、[SearchDependencies.readingDispatcher] で読みを付けてから出し直す（matching.md の「検索語の扱い」）。
@@ -137,7 +137,10 @@ class SearchViewModel(
     private var personalEngine = SearchEngine(SearchIndex.EMPTY)
     private var workEngine = SearchEngine(SearchIndex.EMPTY)
     private var nameOrderCache: Pair<SearchIndex, SearchContent.AllApps>? = null
-    private var content: SearchContent = SearchContent.Waiting
+    private var content: SearchContent = SearchContent.Waiting(WaitReason.LOADING_INDEX)
+
+    // 索引の準備ができていないときに結果の代わりに出すもの（indexWaitOf）。使えるなら null
+    private var indexWait: SearchContent? = content
 
     private val state = MutableStateFlow(SearchUiState())
 
@@ -157,8 +160,8 @@ class SearchViewModel(
                 .collect(::applyDerived)
         }
         viewModelScope.launch { deps.index.searchIndex.collect { requestDerivation() } }
-        viewModelScope.launch { deps.index.status.collect { publish() } }
-        viewModelScope.launch { deps.index.snapshot.collect { publish() } }
+        viewModelScope.launch { deps.index.status.collect { onIndexState() } }
+        viewModelScope.launch { deps.index.snapshot.collect { onIndexState() } }
         viewModelScope.launch { records.state.collect(::onRecords) }
         viewModelScope.launch {
             records.rebuiltAfterCorruption.collect { rebuilt ->
@@ -180,7 +183,10 @@ class SearchViewModel(
         savedState[KEY_QUERY] = raw
         showingAllApps = false
         // 作り直しの通知は、その画面で打ち始めるまで出す
-        if (raw.isNotEmpty()) rebuiltShown = false
+        if (raw.isNotEmpty()) {
+            rebuiltShown = false
+            deps.timing.queryTyped()
+        }
         refresh(typed = true)
     }
 
@@ -505,6 +511,20 @@ class SearchViewModel(
         }
     }
 
+    // アクターの状態とスナップショットだけの変化では照合をやり直さない。準備の状態が変わったときだけ出し直す
+    private fun onIndexState() {
+        if (nextIndexWait() != indexWait) refresh() else publish()
+    }
+
+    private fun nextIndexWait(): SearchContent? {
+        val status = deps.index.status.value
+        val next = indexWaitOf(status, deps.index.snapshot.value, hasIndex, profiles.own, workProfileMode)
+        // 最初の作成で公開したスナップショットから照合の索引を作る間は、「作っています」のまま出す（結果の直前に文が一瞬替わらないため）
+        val building = SearchContent.Waiting(WaitReason.BUILDING_INDEX)
+        val stillBuilding = status.loaded && indexWait == building && next == SearchContent.Waiting(WaitReason.LOADING_INDEX)
+        return if (stillBuilding) building else next
+    }
+
     private fun currentInput(): DerivationInput =
         DerivationInput(deps.index.searchIndex.value, learning, profiles.own, profiles.work, workProfileMode)
 
@@ -564,18 +584,25 @@ class SearchViewModel(
         wantedReading = null
         content = computeContent(typed)
         publish()
+        if (query.isNotEmpty() && (content is SearchContent.Results || content is SearchContent.NoMatch)) deps.timing.firstResultShown()
         // 出してから読みをリクエストする（読みがすぐ終わる Dispatcher でも、表記だけの結果で読みの結果を上書きしないため）
         wantedReading?.let { (raw, searchQuery) -> startReading(raw, searchQuery) }
     }
 
     private fun computeContent(typed: Boolean): SearchContent {
-        if (showingAllApps) return allApps()
+        val wait = nextIndexWait().also { indexWait = it }
+        if (showingAllApps) return wait ?: allApps()
         val raw = query
         val searchQuery = SearchQuery.of(raw)
-        if (searchQuery.isEmpty) return suggestions().also { recordShown(it, typed) }
+        if (searchQuery.isEmpty) return (wait ?: suggestions()).also { recordShown(it, typed) }
+        val hint = hintEngine
+        // どちらの照合対象にもアプリがなければ、読みを付けても一致は増えない
+        if (wait == null && selectedIndex.size == 0 && (hint == null || (derived?.work?.size ?: 0) == 0)) {
+            return SearchContent.NoMatch().also { recordShown(it, typed) }
+        }
         val refined = reading?.takeIf { it.first == raw }?.second
         val waiting = searchQuery.needsReading && refined == null
-        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hintEngine, refined ?: searchQuery, waiting)
+        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hint, refined ?: searchQuery, waiting, wait)
         recordShown(shown, typed)
         if (waiting && sessionActive) wantedReading = raw to searchQuery
         return shown
@@ -634,6 +661,7 @@ class SearchViewModel(
         hint: SearchEngine?,
         searchQuery: SearchQuery,
         waitingForReading: Boolean,
+        indexWait: SearchContent?,
     ): SearchContent {
         val allowed = visibleSerials()
         val rows = results.filter { it.app.profileSerial in allowed }.map { it.toRow() }
@@ -642,8 +670,12 @@ class SearchViewModel(
                 SearchContent.Results(rows)
             }
 
-            waitingForReading || !hasIndex -> {
-                SearchContent.Waiting
+            indexWait != null -> {
+                indexWait
+            }
+
+            waitingForReading -> {
+                SearchContent.Waiting(WaitReason.READING)
             }
 
             else -> {
@@ -654,7 +686,6 @@ class SearchViewModel(
     }
 
     private fun suggestions(): SearchContent {
-        if (!hasIndex) return SearchContent.Waiting
         val allowed = visibleSerials()
         val suggestions = history.suggestions(selectedIndex)
         return SearchContent.Suggestions(
@@ -664,7 +695,6 @@ class SearchViewModel(
     }
 
     private fun allApps(): SearchContent {
-        if (!hasIndex) return SearchContent.Waiting
         val target = selectedIndex
         val allowed = visibleSerials()
         val list =
