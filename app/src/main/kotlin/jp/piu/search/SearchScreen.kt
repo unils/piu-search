@@ -4,6 +4,7 @@ package jp.piu.search
 
 import android.content.Context
 import android.os.Build
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.Image
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import jp.piu.search.core.search.AppId
 import jp.piu.search.core.state.RescueNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -785,7 +787,12 @@ private fun ResultRowItem(
             RowContent(row, reason, rows.icons)
         }
         // 行の左端の余白に揃える
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            offset = DpOffset(16.dp, 0.dp),
+            properties = MENU_PROPERTIES,
+        ) {
             for (action in actions) {
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
@@ -859,6 +866,17 @@ private fun CenteredMessage(
         textAlign = TextAlign.Center,
     )
 }
+
+/**
+ * 長押しのメニューのウィンドウ。既定の Popup は入力フォーカスを取るので、検索窓のウィンドウがフォーカスを失い、
+ * OS がキーボードを閉じる（閉じると一覧が下がり、押していた行が指の下からずれる）。
+ * FLAG_ALT_FOCUSABLE_IM で「入力メソッドを使わないウィンドウ」にすると、フォーカスは取ったまま（戻るキーとメニューの外の押下で閉じる、
+ * ユーザー補助の操作がメニューのウィンドウから始まる、は既定と同じ）で、キーボードの対象は検索窓のウィンドウに残る。
+ * AOSP の AlertController が、入力欄のないダイアログに付けるのと同じフラグ。
+ * focusable = false にする方法は、戻るキーが先にキーボードへ行き、メニューの外を押すと下の行も押される（2026-12 に API 37 で確かめた）。
+ */
+private val MENU_PROPERTIES =
+    PopupProperties(flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
 
 /** 結果の 1 行の高さの下限。一覧に収まる行の数を見積もる。 */
 private val ROW_MIN_HEIGHT = 56.dp

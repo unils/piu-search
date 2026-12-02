@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package jp.piu.search
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+// キーボード（IME）を出しておく範囲（ui.md の「検索画面」）を本物の Android で確かめる。
+// 長押しのメニューを開いても閉じない（閉じると一覧が下がり、押していた行が指の下からずれる）。すべてのアプリでは下げる。
+// Compose のテストの規則（ComposeTestRule）を使わない。使うと、テストのプロセスの入力欄が IME の代わりにテスト用の入力へつながり、
+// キーボードが出ない（API 37 のエミュレータで、検索窓を押しても IME へ表示の要求が届かなかった）。
+// 画面の操作は、TalkBack と同じユーザー補助の API と、shell の入力で行う
+@RunWith(AndroidJUnit4::class)
+class KeyboardInstrumentedTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val automation = instrumentation.uiAutomation
+    private val device = DeviceShell()
+    private val records = TestRecords()
+    private val transit = DeviceShell.label("乗換案内テスト", "Transit Test")
+    private var showWithHardKeyboard: String? = null
+
+    /**
+     * 物理キーボードがある端末（エミュレータは PC のキーボードをつなぐ）でも、画面のキーボードを出す設定にしてから開く。
+     * 切ったままだと、IME は表示の要求を受けても入力欄を描かず、高さ 0 のまま「出ている」になる（API 37 のエミュレータで確かめた）。
+     */
+    @Before
+    fun openSearch() {
+        showWithHardKeyboard = device.shell("settings get secure $SHOW_WITH_HARD_KEYBOARD").trim()
+        device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD 1")
+        records.forget(QUERY)
+        // ほかのウィンドウ（メニューのポップアップ）の中も探せるようにする
+        automation.serviceInfo =
+            automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        // ランチャーのアイコンと同じ intent で開く
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        device.waitFor("検索の画面が前に出る") { searchActivity() != null }
+    }
+
+    @After
+    fun restore() {
+        onMain { resumedSearch()?.finish() }
+        // 次のテストが、閉じかけの画面を開いた画面と取り違えないようにする
+        device.waitFor("検索の画面が閉じる") { searchActivity() == null }
+        val previous = showWithHardKeyboard
+        if (previous == null || previous == "null") {
+            device.shell("settings delete secure $SHOW_WITH_HARD_KEYBOARD")
+        } else {
+            device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD $previous")
+        }
+        // 「この検索語では表示しない」の記録を残さない
+        records.forget(QUERY)
+    }
+
+    @Test
+    fun rowMenuKeepsTheKeyboard() {
+        device.waitFor("開いたらキーボードが出る") { imeVisible() }
+        val field = awaitNode("検索窓") { it.viewIdResourceName == SEARCH_FIELD_TAG }
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setText(QUERY)))
+        awaitNode("検索の結果") { it.isRow(transit) }
+
+        // 戻るキーはメニューを閉じ、キーボードは残す（キーボードが先に受けると、メニューが残ったまま一覧が下がる）
+        longPressRow()
+        assertImeStaysVisible("メニューを開いた")
+        device.shell("input keyevent KEYCODE_BACK")
+        device.waitFor("戻るキーでメニューが閉じる") { findNode { it.isMenuItem(RowAction.APP_INFO) } == null }
+        assertImeStaysVisible("戻るキーでメニューを閉じた")
+
+        // TalkBack は入力フォーカスを持つウィンドウ（メニュー）から読み始め、項目をユーザー補助の API で押す。同じ方法で選ぶ
+        longPressRow()
+        val suppress = awaitNode("「この検索語では表示しない」") { it.isMenuItem(RowAction.SUPPRESS) }
+        assertTrue(suppress.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+
+        device.waitFor("行が消える") { findNode { it.isRow(transit) } == null }
+        assertImeStaysVisible("「この検索語では表示しない」を選んだ")
+    }
+
+    @Test
+    fun allAppsLowersTheKeyboard() {
+        device.waitFor("開いたらキーボードが出る") { imeVisible() }
+        val button = awaitNode("すべてのアプリのボタン") { it.viewIdResourceName == ALL_APPS_BUTTON_TAG }
+
+        assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        awaitNode("すべてのアプリの一覧") { it.viewIdResourceName == ALL_APPS_LIST_TAG }
+        device.waitFor("すべてのアプリでキーボードが下がる") { !imeVisible() }
+
+        assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        device.waitFor("検索に戻るとキーボードが出る") { imeVisible() }
+    }
+
+    /** 結果の行を指で長押しする（ユーザー補助の長押しの操作ではなく、タッチで）。 */
+    private fun longPressRow() {
+        val bounds = Rect().also { awaitNode("検索の結果") { node -> node.isRow(transit) }.getBoundsInScreen(it) }
+        val (x, y) = bounds.centerX() to bounds.centerY()
+        device.shell("input swipe $x $y $x $y $LONG_PRESS_MILLIS")
+        awaitNode("メニュー") { it.isMenuItem(RowAction.APP_INFO) }
+        // メニューのウィンドウが入力フォーカスを持つ（戻るキーと TalkBack がメニューに向く）
+        device.waitFor("メニューが入力フォーカスを持つ") { findNode { it.isMenuItem(RowAction.APP_INFO) }?.window?.isFocused == true }
+    }
+
+    private fun AccessibilityNodeInfo.isRow(label: String): Boolean = isClickable && hasLabel(label)
+
+    private fun AccessibilityNodeInfo.isMenuItem(action: RowAction): Boolean =
+        isClickable && isVisibleToUser && hasLabel(context.getString(action.label))
+
+    /** 押せる要素の文。Compose は子の文を子の要素として出す（押せる要素自身は文を持たない）。 */
+    private fun AccessibilityNodeInfo.hasLabel(label: String): Boolean =
+        text?.toString() == label || (0 until childCount).any { getChild(it)?.text?.toString() == label }
+
+    private fun awaitNode(
+        what: String,
+        predicate: (AccessibilityNodeInfo) -> Boolean,
+    ): AccessibilityNodeInfo {
+        var found: AccessibilityNodeInfo? = null
+        device.waitFor("「$what」が見つかる") {
+            found = findNode(predicate)
+            found != null
+        }
+        return found!!
+    }
+
+    /** 画面のすべてのウィンドウから、[predicate] に合う最初の要素を探す。 */
+    private fun findNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+        automation.windows.firstNotNullOfOrNull { window -> window.root?.let { search(it, predicate) } }
+
+    /**
+     * [node] から下を探す。要素は読み直してから見る。UiAutomation は要素を手元に控えていて、
+     * アプリのデータを消した直後の 1 回目は、後から出た結果の行が控えに入らず見つからなかった（API 37）。
+     */
+    private fun search(
+        node: AccessibilityNodeInfo,
+        predicate: (AccessibilityNodeInfo) -> Boolean,
+    ): AccessibilityNodeInfo? {
+        if (!node.refresh()) return null
+        if (predicate(node)) return node
+        return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { search(it, predicate) } }
+    }
+
+    private fun setText(text: String) =
+        Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+
+    /** 前に出ている検索の画面。 */
+    private fun searchActivity(): SearchActivity? = onMain { resumedSearch() }
+
+    /** 検索の画面のウィンドウで、キーボードが出ているか。 */
+    private fun imeVisible(): Boolean =
+        onMain {
+            val insets = resumedSearch()?.window?.decorView?.let(ViewCompat::getRootWindowInsets)
+            insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+
+    /** しばらくの間、キーボードが出たままか。閉じる処理は OS を経て非同期に届くので、1 回の確認では見逃す。 */
+    private fun assertImeStaysVisible(what: String) {
+        val until = SystemClock.uptimeMillis() + STAY_MILLIS
+        while (SystemClock.uptimeMillis() < until) {
+            assertTrue("${what}とき、キーボードが閉じた", imeVisible())
+            SystemClock.sleep(POLL_MILLIS)
+        }
+    }
+
+    /** メインスレッドから呼ぶ。 */
+    private fun resumedSearch(): SearchActivity? = resumed<SearchActivity>()
+
+    /** 前に出ている [T] の画面。メインスレッドから呼ぶ。 */
+    private inline fun <reified T> resumed(): T? =
+        ActivityLifecycleMonitorRegistry
+            .getInstance()
+            .getActivitiesInStage(Stage.RESUMED)
+            .filterIsInstance<T>()
+            .singleOrNull()
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return result!!.getOrThrow()
+    }
+
+    private companion object {
+        /** テスト用の乗換のアプリが出る検索語。 */
+        const val QUERY = "のりかえ"
+
+        const val SHOW_WITH_HARD_KEYBOARD = "show_ime_with_hard_keyboard"
+
+        /** 長押しに数える押下の長さ（ミリ秒）。OS の既定の長押しの時間（0.4〜0.5 秒）より長くする。 */
+        const val LONG_PRESS_MILLIS = 1_000
+
+        const val STAY_MILLIS = 1_500L
+
+        const val POLL_MILLIS = 100L
+    }
+}
