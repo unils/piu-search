@@ -190,10 +190,16 @@ private fun addProviderRomaji(
     if (key.form != KeyForm.STRICT || key.text.value.isRomajiOnly()) return
     val romaji = RomajiConverter.toStandard(key.text, RomajiMode.COMPLETE)
     if (!romaji.value.isRomajiOnly()) return
-    table.add(appIndex, SearchKey(romaji, key.kind), shown = key.text.value, providerTier = true)
+    table.add(appIndex, SearchKey(romaji, key.kind), shown = key.text.value, providerTier = true, joinedPublisher = key.isJoinedPublisher)
     val loose = RomajiConverter.loose(romaji)
     if (loose != romaji && !loose.isEmpty) {
-        table.add(appIndex, SearchKey(loose, key.kind, form = KeyForm.LOOSE), shown = key.text.value, providerTier = true)
+        table.add(
+            appIndex,
+            SearchKey(loose, key.kind, form = KeyForm.LOOSE),
+            shown = key.text.value,
+            providerTier = true,
+            joinedPublisher = key.isJoinedPublisher,
+        )
     }
 }
 
@@ -220,6 +226,7 @@ private fun learnedRomaji(key: SearchKey): Pair<SearchKey, IntArray>? {
  * @property prefixLengths ローマ字の表の学習のキーだけ: 学習した語の頭から i + 1 字をローマ字にした長さ。ほかのキーは空
  * @property latin 英字と数字だけのキーか（頭文字・部分列一致の相手。ローマ字の表では使わない）
  * @property providerTier 提供元の段（[MatchStage.PROVIDER]）にだけ当てるキーか。提供元のキーと、多くのアプリに共通するパッケージ名の語
+ * @property joinedPublisher 組織名の連結形か。ローマ字の表では、元のかなのキーで判定する
  */
 internal class KeyTable(
     val text: Array<String>,
@@ -231,6 +238,7 @@ internal class KeyTable(
     val wordStarts: Array<IntArray>,
     val latin: BooleanArray,
     val providerTier: BooleanArray,
+    val joinedPublisher: BooleanArray,
 ) {
     val size: Int get() = text.size
 
@@ -239,6 +247,7 @@ internal class KeyTable(
         private val shown = ArrayList<String>()
         private val prefixLengths = ArrayList<IntArray>()
         private val providerTier = ArrayList<Boolean>()
+        private val joinedPublisher = ArrayList<Boolean>()
 
         fun add(
             appIndex: Int,
@@ -246,12 +255,14 @@ internal class KeyTable(
             shown: String = key.text.value,
             prefixLengths: IntArray = NO_LENGTHS,
             providerTier: Boolean = false,
+            joinedPublisher: Boolean = key.isJoinedPublisher,
         ) {
             if (key.text.isEmpty) return
             keys.add(appIndex to key)
             this.shown.add(shown)
             this.prefixLengths.add(prefixLengths)
             this.providerTier.add(providerTier)
+            this.joinedPublisher.add(joinedPublisher)
         }
 
         fun build(): KeyTable =
@@ -270,6 +281,7 @@ internal class KeyTable(
                             .isRomajiOnly()
                     },
                 providerTier = providerTier.toBooleanArray(),
+                joinedPublisher = joinedPublisher.toBooleanArray(),
             )
 
         private companion object {

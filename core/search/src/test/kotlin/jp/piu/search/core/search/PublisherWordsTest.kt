@@ -70,8 +70,9 @@ class PublisherWordsTest {
         assertEquals(listOf("google", "ぐーぐる", "ぐぐる"), publisherKeys("O=Google LLC"))
         // かな・漢字の組織名は形態素解析器で分け、「株式会社」を除いて読みを付ける
         assertEquals(listOf("楽天", "らくてん"), publisherKeys("O=楽天株式会社"))
-        // 数字だけの語・1 字の語は除く
-        assertEquals(listOf("acme"), publisherKeys("O=Acme 2 X Co."))
+        // 数字だけの語・1 字の英字は、社名を区別するため連結形にだけ残す
+        assertEquals(listOf("acme", "acme2x"), publisherKeys("O=Acme 2 X Co."))
+        assertEquals(listOf("cedar", "valley", "acedar24valley"), publisherKeys("O=A Cedar 24 Valley Inc."))
         // 署名者が 2 人なら両方の語
         val two = generator.generate(entry(listOf("O=Alpha", "O=Beta"))).filter { it.kind == SearchKeyKind.PUBLISHER }
         assertEquals(listOf("alpha", "beta"), two.map { it.text.value })
@@ -89,10 +90,10 @@ class PublisherWordsTest {
                 "証券",
                 "らくてん",
                 "しょうけん",
+                "しようけん",
                 "cedarvalley",
                 "silverlake",
                 "楽天証券",
-                "しようけん",
             ),
             publisherKeys("O=\"Cedar Valley, Co., Ltd.\"+O=Silver Lake", "O=株式会社 楽天 証券"),
         )

@@ -214,3 +214,7 @@ Japan Wi-Fi auto-connect		com.nttbp.jw2		play	Wi と Fi に分かれる名前。
 au Wi-Fiアクセス		jp.ne.wi2.auwifiaccess		play	Play の題名は「au Wi-Fiアクセス-WiFi接続・ポイ活もできるアプリ」。表示名は推測
 with		is.with		play	マッチングのアプリ。名前が一般語の with だけ。Play の題名は「マッチングアプリ with(ウィズ)」。表示名は推測
 サンプルノート		org.example.samplenote		fixture	東京メトロmy!アプリとの一致の優先順位を確かめる架空のアプリと証明書	O=株式会社 東京 メトロ|O=株式会社 とうきょう メトロ
+カフェ		org.example.cafe		fixture	同じアプリの名前の緩い形と提供元の連結形が重なる	O=カ フエ
+かふえっこ		org.example.cafekko		fixture	名前の前方一致とカフェの完全一致が競合する
+Alpha Notes		org.example.alpha		fixture	提供元の連結形の前方一致を確かめる	O=Blue Birdhouse
+Zeta Notes		org.example.zeta		fixture	表示名順より提供元の完全一致が優先されるかを確かめる	O=Bluebird

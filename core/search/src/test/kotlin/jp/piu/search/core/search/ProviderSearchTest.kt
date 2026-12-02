@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
@@ -14,6 +15,92 @@ import org.junit.jupiter.params.provider.ValueSource
  * 実機の試験で「楽天」「rakuten」で iSPEED が、「やふー」で Y!乗換案内が出なかったのを再現する。
  */
 class ProviderSearchTest {
+    @Test
+    fun `連結形と重なる名前の緩い完全一致が名前の前方一致より先に並ぶ`() {
+        val results =
+            search(
+                "かふえ",
+                app("org.example.cafe", "カフェ", "O=カ フエ"),
+                app("org.example.cafekko", "かふえっこ"),
+            )
+        assertEquals(listOf("カフェ", "かふえっこ"), results.map { it.label })
+        val reason = results.first().reason
+        assertEquals(MatchStage.EXACT, reason.stage)
+        assertEquals(SearchKeyKind.NAME, reason.keyKind)
+        assertEquals(KeyForm.LOOSE, reason.form)
+    }
+
+    @Test
+    fun `提供元の完全一致は連結形の前方一致より先に並ぶ`() {
+        val results =
+            search(
+                "bluebird",
+                app("org.example.alpha", "Alpha Notes", "O=Blue Birdhouse"),
+                app("org.example.zeta", "Zeta Notes", "O=Bluebird"),
+            )
+        assertEquals(listOf("Zeta Notes", "Alpha Notes"), results.map { it.label })
+        assertTrue(results.all { it.reason.stage == MatchStage.PROVIDER && it.reason.keyKind == SearchKeyKind.PUBLISHER })
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["bluebird", "bluebirdhouse"])
+    fun `同じ当たり方では提供元の単独の語を連結形より先にする`(raw: String) {
+        val results =
+            search(
+                raw,
+                app("org.example.alpha", "Alpha Notes", "O=Blue Birdhouse"),
+                app("org.example.zeta", "Zeta Notes", "O=Bluebirdhouse"),
+            )
+        assertEquals(listOf("Zeta Notes", "Alpha Notes"), results.map { it.label })
+        assertTrue(results.all { it.reason.stage == MatchStage.PROVIDER && it.reason.form == KeyForm.STRICT })
+    }
+
+    @Test
+    fun `同じアプリの提供元で前方一致が重なったら単独の語を一致項目にする`() {
+        val result = search("blu", app("org.example.alpha", "Alpha Notes", "O=Blue Birdhouse")).single()
+        assertEquals(MatchStage.PROVIDER, result.reason.stage)
+        assertEquals("blue", result.reason.matchedText.value)
+    }
+
+    @ParameterizedTest
+    @CsvSource("東京メト, NAME", "とうきょうめと, READING", "toukyoumeto, ROMAJI")
+    fun `名前の前方一致と提供元の連結形が両方当たり名前のほうが先に並ぶ`(
+        raw: String,
+        nameKind: SearchKeyKind,
+    ) {
+        val entries =
+            EvalSet
+                .apps(EvalSet.parse(EvalSet.resource("apps.tsv")))
+                .filter { it.name == "東京メトロmy!アプリ" || it.name == "サンプルノート" }
+                .map(EvalRunner::entryOf)
+        val results = search(raw, *entries.toTypedArray())
+        assertEquals(listOf("東京メトロmy!アプリ", "サンプルノート"), results.map { it.label })
+        assertEquals(
+            listOf(MatchStage.PREFIX to nameKind, MatchStage.PROVIDER to SearchKeyKind.PUBLISHER),
+            results.map { it.reason.stage to it.reason.keyKind },
+        )
+        val publisher =
+            results
+                .last()
+                .reason.matchedText.value
+        assertTrue(publisher == "東京めとろ" || publisher == "とうきょうめとろ", publisher)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["一般社団法人 東京メトロ", "一般社団法人東京メトロ", "東京メトロ 一般財団法人"])
+    fun `複数の形態素に分かれる法人の種類も連結するときに除く`(organization: String) {
+        val result = search("東京メトロ", app("org.example.owner", "署名ノート", "O=$organization")).single()
+        assertEquals(MatchStage.PROVIDER to SearchKeyKind.PUBLISHER, result.reason.let { it.stage to it.keyKind })
+        assertEquals("東京めとろ", result.reason.matchedText.value)
+    }
+
+    @Test
+    fun `提供元の連結形を数字と1字の英字を含む検索語で引ける`() {
+        val result = search("acedar24valley", app("org.example.owner", "署名ノート", "O=A Cedar 24 Valley Inc.")).single()
+        assertEquals(MatchStage.PROVIDER to SearchKeyKind.PUBLISHER, result.reason.let { it.stage to it.keyKind })
+        assertEquals("acedar24valley", result.reason.matchedText.value)
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = ["楽天", "らくてん", "rakuten"])
     fun `会社の名前で楽天のアプリが出て、提供元だけで当たるアプリは下の段に並ぶ`(raw: String) {
@@ -100,6 +187,11 @@ class ProviderSearchTest {
         SearchQuery.of(raw).let {
             if (it.needsReading) it.withReading(TestAnalyzers.kuromoji) else it
         }
+
+    private fun search(
+        raw: String,
+        vararg entries: AppEntry,
+    ): List<SearchResult> = SearchEngine(SearchIndex.build(entries.toList(), TestAnalyzers.generator)).search(query(raw))
 
     private companion object {
         const val RAKUTEN_SEC =
