@@ -7,12 +7,14 @@ import android.content.res.Resources
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import jp.piu.search.core.search.AppEntry
 import jp.piu.search.core.search.GenreId
 import jp.piu.search.core.search.PublisherWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -119,10 +121,10 @@ class InstalledAppReaderInstrumentedTest {
 
     @Test
     fun workProfileAppsHaveAnotherSerial() {
-        // 仕事用プロファイルは CI の端末にない。手元で作ったときだけ確かめる（手順は CONTRIBUTING への提案）。
-        // Assume で飛ばすと AGP の結果の XML に failure として残り紛らわしいので、記録して戻る
+        // 仕事用プロファイルを作った端末でだけ確かめる（作り方は docs/developer-guide.md の「仕事用プロファイル」）。
+        // 前提がないときの扱いは workProfileMissing
         val profiles = source.profiles()
-        if (profiles.size < 2) return skip("仕事用プロファイルがない")
+        if (profiles.size < 2) return workProfileMissing("仕事用プロファイルがない")
         val serials = profiles.map { it.serial }
         assertEquals(serials.distinct(), serials)
 
@@ -130,7 +132,7 @@ class InstalledAppReaderInstrumentedTest {
         val work = profiles.drop(1).map { it.serial }.toSet()
         val workEntries = entries.filter { it.id.profileSerial in work }
         workEntries.forEach { Log.i(TAG, "work ${it.id}: ${it.label} ${it.localizedLabels} ${it.genres}") }
-        if (workEntries.isEmpty()) return skip("仕事用プロファイルにテスト用のアプリが入っていない")
+        if (workEntries.isEmpty()) return workProfileMissing("仕事用プロファイルにテスト用のアプリが入っていない")
         val personal = entries.filter { it.id.profileSerial == profiles.first().serial }
         for (entry in workEntries) {
             val twin = personal.single { it.key == entry.key }
@@ -144,6 +146,16 @@ class InstalledAppReaderInstrumentedTest {
 
     private fun skip(reason: String) {
         Log.w(TAG, "検査を飛ばした: $reason")
+    }
+
+    // 仕事用プロファイルの前提がない。既定では記録して戻る（Assume で飛ばすと AGP の結果の XML に failure として残り紛らわしいため）。
+    // 計測用の引数 requireWorkProfile=true なら失敗にする。仕事用プロファイルを用意した枠で、前提が崩れたまま黙って通らないようにするため
+    // （app の WorkProfiles と同じ。モジュールが違い、テストのコードを共有できない）
+    private fun workProfileMissing(reason: String) {
+        if (InstrumentationRegistry.getArguments().getString(REQUIRE_WORK_PROFILE).toBoolean()) {
+            fail("仕事用プロファイルの前提がない（$REQUIRE_WORK_PROFILE=true）: $reason")
+        }
+        skip(reason)
     }
 
     private fun testEntries(): List<AppEntry> = InstalledAppReader(context).readAll().filter { it.id.packageName.startsWith(PREFIX) }
@@ -166,6 +178,9 @@ class InstalledAppReaderInstrumentedTest {
 
         const val PREFIX = "jp.piu.search.testapp."
         const val TAG = "InstalledAppReaderTest"
+
+        /** 仕事用プロファイルの前提がないときに失敗にする、計測用の引数（app の WorkProfiles.REQUIRE_ARGUMENT と同じ名前）。 */
+        const val REQUIRE_WORK_PROFILE = "requireWorkProfile"
 
         /**
          * Google Play の版の APK（2026-11-06 に取り出した）のパッケージ → どの API でも読めるはずの組織名。

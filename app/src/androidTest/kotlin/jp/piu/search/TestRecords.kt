@@ -3,6 +3,8 @@
 package jp.piu.search
 
 import androidx.test.platform.app.InstrumentationRegistry
+import jp.piu.search.core.search.AppId
+import jp.piu.search.core.search.LaunchRecord
 import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearnedRecord
 import jp.piu.search.core.state.RecordsRequest
@@ -26,6 +28,15 @@ class TestRecords {
         settle()
         return records.state.value.records
             ?.learned
+            ?.records
+            .orEmpty()
+    }
+
+    /** 今の起動の記録。 */
+    fun launches(): Map<AppId, LaunchRecord> {
+        settle()
+        return records.state.value.records
+            ?.launches
             ?.records
             .orEmpty()
     }
