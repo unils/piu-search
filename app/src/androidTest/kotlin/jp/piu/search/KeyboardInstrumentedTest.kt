@@ -42,7 +42,7 @@ class KeyboardInstrumentedTest {
     @Before
     fun openSearch() {
         showWithHardKeyboard = device.shell("settings get secure $SHOW_WITH_HARD_KEYBOARD").trim()
-        device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD 1")
+        writeShowWithHardKeyboard("1")
         records.forget(QUERY)
         // ほかのウィンドウ（メニューのポップアップ）の中も探せるようにする
         automation.serviceInfo =
@@ -55,23 +55,32 @@ class KeyboardInstrumentedTest {
 
     @After
     fun restore() {
-        onMain { resumedSearch()?.finish() }
-        // 次のテストが、閉じかけの画面を開いた画面と取り違えないようにする
-        device.waitFor("検索の画面が閉じる") { searchActivity() == null }
-        // 戻ったことを読み直して確かめる。全体を回したとき、設定が 1 のまま端末に残ったことがあった
-        // （API 37 で 3 回のうち 2 回。原因は未確認。:data のインストルメンテーションテストが同時に動いている）
-        showWithHardKeyboard?.let { previous ->
-            device.waitFor("画面のキーボードの設定を戻す") {
-                if (previous == "null") {
-                    device.shell("settings delete secure $SHOW_WITH_HARD_KEYBOARD")
-                } else {
-                    device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD $previous")
-                }
-                device.shell("settings get secure $SHOW_WITH_HARD_KEYBOARD").trim() == previous
-            }
+        // 画面を閉じる処理が失敗しても、端末の設定は必ず戻す
+        try {
+            onMain { resumedSearch()?.finish() }
+            // 次のテストが、閉じかけの画面を開いた画面と取り違えないようにする
+            device.waitFor("検索の画面が閉じる") { searchActivity() == null }
+            // 「この検索語では表示しない」の記録を残さない
+            records.forget(QUERY)
+        } finally {
+            showWithHardKeyboard?.let(::writeShowWithHardKeyboard)
         }
-        // 「この検索語では表示しない」の記録を残さない
-        records.forget(QUERY)
+    }
+
+    /**
+     * 画面のキーボードの設定を [value] にし、読み返して確かめる（"null" は設定を消す）。
+     * 全体を回したとき、戻したはずの設定が 1 のまま端末に残ったことがあった
+     * （API 37 で 3 回のうち 2 回。原因は未確認。:data のインストルメンテーションテストが同時に動いている）。
+     */
+    private fun writeShowWithHardKeyboard(value: String) {
+        device.waitFor("画面のキーボードの設定が $value になる") {
+            if (value == "null") {
+                device.shell("settings delete secure $SHOW_WITH_HARD_KEYBOARD")
+            } else {
+                device.shell("settings put secure $SHOW_WITH_HARD_KEYBOARD $value")
+            }
+            device.shell("settings get secure $SHOW_WITH_HARD_KEYBOARD").trim() == value
+        }
     }
 
     @Test
