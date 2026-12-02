@@ -80,17 +80,19 @@ class SettingsInstrumentedTest {
         )
         // アプリ情報の画面の「アプリ内の設定」（新しい版は行、古い版は見出しの歯車）を、画面の木から探して押す
         var target: String? = null
-        var expanded = false
+        var lastAction = 0L
         device.waitFor("アプリ情報にアプリ内の設定項目が出る") {
             target = findAppSettingsEntry()
-            // Android 9 の AOSP の Settings は、アプリ情報の行を先頭の 6 つだけ見せ（app_info_settings.xml の
-            // initialExpandedChildrenCount="6"）、残りを「Advanced」の行に畳む。設定項目の行（app_settings_link）は畳まれた側にあり、
-            // 畳んだ行の要約に名前だけが並ぶので、その行を一度押して開く
-            if (target == null && !expanded) {
-                findCollapsedGroupWithEntry()?.let {
-                    device.shell("input tap $it")
-                    expanded = true
-                }
+            // 押す・送るは、前の操作の結果が画面に出るまで間を空けて繰り返す。開いたばかりの画面は押したのを捨てることがあり、
+            // 1 回で諦めると時間切れまで待つだけになる
+            if (target == null && SystemClock.uptimeMillis() - lastAction > RETRY_MILLIS && settingsInFront()) {
+                lastAction = SystemClock.uptimeMillis()
+                // Android 9 の AOSP の Settings は、アプリ情報の行を先頭の 6 つだけ見せ（app_info_settings.xml の
+                // initialExpandedChildrenCount="6"）、残りを「Advanced」の行に畳む。設定項目の行（app_settings_link）は畳まれた側にあり、
+                // 畳んだ行の要約に名前だけが並ぶので、その行を押して開く。
+                // 開いた後も、小さい画面（CI のエミュレータの 320x640 など）では設定項目の行が画面の外にあるので、一覧を上へ送る
+                val collapsed = findCollapsedGroupWithEntry()
+                if (collapsed != null) device.shell("input tap $collapsed") else scrollDown()
             }
             target != null
         }
@@ -118,6 +120,16 @@ class SettingsInstrumentedTest {
             val text = node.text?.toString() ?: return@findVisible false
             text !in ENTRY_TEXTS && ENTRY_TEXTS.any { text.contains(it) }
         }
+
+    // 開く前の画面（このアプリ）を押したり送ったりしないよう、OS の設定が前に出てから操作する
+    private fun settingsInFront(): Boolean = device.resumedActivityLines().any { "com.android.settings" in it }
+
+    // 画面の下から上へ指で送る。位置は画面の大きさの割合で決める（端末で大きさが違うため）
+    private fun scrollDown() {
+        val metrics = context.resources.displayMetrics
+        val x = metrics.widthPixels / 2
+        device.shell("input swipe $x ${metrics.heightPixels * 3 / 4} $x ${metrics.heightPixels / 4} 300")
+    }
 
     /** 前面のウィンドウの画面の木を幅優先でたどり、条件に合う見えているノードの中心（"x y"）を返す。 */
     private fun findVisible(predicate: (AccessibilityNodeInfo) -> Boolean): String? {
@@ -172,6 +184,7 @@ class SettingsInstrumentedTest {
     private companion object {
         const val TAG = "SettingsTest"
         const val BACK_RETRY_MILLIS = 2_000L
+        const val RETRY_MILLIS = 2_000L
 
         /** 設定項目の文字（AOSP の Settings の app_settings_link など）。エミュレータの言語の英語と日本語。 */
         val ENTRY_TEXTS = setOf("Additional settings in the app", "アプリ内のその他の設定", "App settings", "アプリの設定")
