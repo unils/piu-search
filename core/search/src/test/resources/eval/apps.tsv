@@ -6,12 +6,14 @@
 # 列:
 #   表示名       端末のアプリ一覧に出る名前（日本語の端末）。queries.tsv の正解はこの名前で引くので、重複させない
 #   英語名       英語の端末での名前。表示名と同じか、わからなければ空
-#   パッケージ名 実在のもの
+#   パッケージ名 実在のもの（fixture は架空）
 #   ジャンル     OS の情報（intent filter・カテゴリ）から判定されると想定するジャンルの id。複数は「|」。なければ空
 #   確かめ方     パッケージ名を確かめた手段。play = Play ストアの頁（hl=ja&gl=JP）が 200 を返し、題名がそのアプリ。
 #                f-droid = f-droid.org の頁。source = 公開されたソース（GitHub・AOSP）の applicationId か package。
 #                docs = Android Developers の文書。要確認 = 確かめていない。いずれも 2026-10-28
+#                fixture = 照合を確かめるための架空のアプリ
 #   メモ         表示名やジャンルの根拠、改名など
+#   署名証明書の DN   提供元の評価に使う識別名（組織名の属性だけでよい）。複数は「|」。評価に使わない場合は空
 #
 # 表示名について: Play ストアの題名から宣伝の文句を除いた形を基本にした。端末のラベルは題名と違うことがあり
 # （Google のアプリは「Google」を付けないなど）、実機で確かめていないものは「表示名は推測」と書いた。
@@ -22,7 +24,7 @@
 #   files ファイル / weather 天気 / translate 翻訳 / store ストア / pdf PDF / game ゲーム / news ニュース / social SNS
 # ジャンルの列は、どのアプリについても実機で宣言を確かめていない推測。根拠をメモに「ジャンル推測:」で書いた。
 # 乗換・銀行・決済・買い物・食事などは OS の情報に出ないジャンルなので、ここには書かない（学習で埋める想定）。
-表示名	英語名	パッケージ名	ジャンル	確かめ方	メモ
+表示名	英語名	パッケージ名	ジャンル	確かめ方	メモ	署名証明書の DN
 電話	Phone	com.google.android.dialer	phone	play	Pixel の標準。Play の題名は「Google の電話アプリ」。表示名は推測。ジャンル推測: tel: を受ける
 連絡帳	Contacts	com.google.android.contacts	contacts	play	Pixel の標準。Play の題名は「Google コンタクト」。表示名は推測。ジャンル推測: CATEGORY_APP_CONTACTS
 メッセージ	Messages	com.google.android.apps.messaging	messaging	play	Pixel の標準。Play の題名は「Google メッセージ」。表示名は推測。ジャンル推測: smsto: を受ける
@@ -73,7 +75,7 @@ AntennaPod		de.danoeh.antennapod	music	f-droid	ジャンル推測: audio/* を�
 Signal		org.thoughtcrime.securesms		play
 Yahoo! JAPAN		jp.co.yahoo.android.yjtop	news	play	ジャンル推測: category=NEWS
 Yahoo!天気		jp.co.yahoo.android.weather.type1	weather	play	ジャンル推測: CATEGORY_APP_WEATHER（API 33 からの定数なので宣言していないかもしれない）
-Yahoo!乗換案内		jp.co.yahoo.android.apps.transit		play
+Yahoo!乗換案内		jp.co.yahoo.android.apps.transit		play	証明書の組織名は docs/research/package-names.md の署名鍵の履歴の例	O=Yahoo Japan Corporation|O=LY Corporation
 Yahoo!マップ		jp.co.yahoo.android.apps.map	maps	play	ジャンル推測: geo: を受ける
 Yahoo!ニュース		jp.co.yahoo.android.news	news	play	ジャンル推測: category=NEWS
 Yahoo!ショッピング		jp.co.yahoo.android.yshopping		play
@@ -120,7 +122,8 @@ au PAY		jp.auone.wallet		play
 楽天カード		jp.co.rakuten.kc.rakutencardapp.android		play
 Vpass		com.smbc_card.vpass		play	三井住友カード。Play の題名は「三井住友カード Vpassアプリ」。表示名は推測
 マネーフォワード ME		com.moneyforward.android.app		play	家計簿
-iSPEED		jp.co.rakuten_sec.ispeed		play	楽天証券の株のアプリ
+iSPEED		jp.co.rakuten_sec.ispeed		play	楽天証券の株のアプリ。証明書の組織名は docs/research/package-names.md の例	O="Rakuten Securities, Inc."
+iSPEED FX		jp.co.mobileit.ispeed_fx		play	証明書の組織名は docs/research/package-names.md の例	O="Rakuten Securities, Inc."
 SBI証券		jp.co.sbisec.hyperkabu2		play	Play の題名は「SBI証券 株 アプリ」。表示名は推測
 楽天ポイントクラブ		jp.co.rakuten.pointclub.android		play
 dポイントクラブ		com.nttdocomo.android.dpoint		play
@@ -210,3 +213,4 @@ F-Droid		org.fdroid.fdroid	store	f-droid	F と Droid に分かれる名前。ジ
 Japan Wi-Fi auto-connect		com.nttbp.jw2		play	Wi と Fi に分かれる名前。Play の題名は「Japan Wi-Fi auto-connect 自動接続」。表示名は推測
 au Wi-Fiアクセス		jp.ne.wi2.auwifiaccess		play	Play の題名は「au Wi-Fiアクセス-WiFi接続・ポイ活もできるアプリ」。表示名は推測
 with		is.with		play	マッチングのアプリ。名前が一般語の with だけ。Play の題名は「マッチングアプリ with(ウィズ)」。表示名は推測
+サンプルノート		org.example.samplenote		fixture	東京メトロmy!アプリとの一致の優先順位を確かめる架空のアプリと証明書	O=株式会社 東京 メトロ|O=株式会社 とうきょう メトロ

@@ -22,7 +22,7 @@ import java.text.Normalizer
  *    組み合わせを作り、[maxReadingCombinations] 個で止める。どの語も先頭の読み（最も一般的な読み）を使う組み合わせが最初に来る
  * 3. ローマ字（[SearchKeyKind.ROMAJI]）: 2 の各々の標準形のローマ字と、英字の語を綴りのまま残した形の標準形のローマ字
  * 4. パッケージ名の語（[SearchKeyKind.PACKAGE_NAME]）と、そのブランド名辞書の読み（`yahoo` → `やふー`）
- * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名証明書の組織名の語と、その読み（[PublisherWords]）
+ * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名証明書の組織名の語とその読み、法人の種類などを除いた表記の連結形（[PublisherWords]）
  * 6. ジャンル（[SearchKeyKind.GENRE]）
  *
  * 1〜5 には緩い形（[KeyForm.LOOSE]）も、厳密形と違うときだけ作る。
@@ -145,22 +145,35 @@ public class SearchKeyGenerator(
     }
 
     /**
-     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。英字の語は綴りとブランド名辞書の読み、かな・漢字の語は表記と形態素解析器の読み。
+     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。検索語の空白は正規化で消えるため、組織名ごとに表記をつないだキーも作る。
      */
     private fun publisherKeys(signerNames: List<String>): List<SearchKey> {
         val spellings = ArrayList<NormalizedText>()
         val readings = ArrayList<NormalizedText>()
-        val words =
-            signerNames.flatMapIndexed { i, signer ->
-                val found = ArrayList<NameWord>()
-                attributed(KeyInput.SIGNER, i) {
-                    for (organization in PublisherWords.organizations(signer)) {
-                        val nfkc = Normalizer.normalize(organization, Normalizer.Form.NFKC)
-                        found += splitNameWords(nfkc, analyzer.analyze(nfkc), latinReader)
+        val joined = ArrayList<NormalizedText>()
+        signerNames.forEachIndexed { i, signer ->
+            attributed(KeyInput.SIGNER, i) {
+                for (organization in PublisherWords.organizations(signer)) {
+                    val words = publisherSpellings(organization, readings)
+                    spellings.addAll(words)
+                    if (words.size > 1) {
+                        joined.add(TextNormalizer.strict(words.joinToString("") { it.value }))
                     }
                 }
-                found
             }
+        }
+        // 1 語の前方一致では従来どおりその語を一致項目に出すため、連結形を後ろに置く
+        return (spellings + readings + joined).distinct().map { SearchKey(it, SearchKeyKind.PUBLISHER) }
+    }
+
+    /** [organization] の提供元を表す語の表記を返し、語ごとの読みがあれば [readings] に足す。 */
+    private fun publisherSpellings(
+        organization: String,
+        readings: MutableList<NormalizedText>,
+    ): List<NormalizedText> {
+        val nfkc = Normalizer.normalize(organization, Normalizer.Form.NFKC)
+        val words = splitNameWords(nfkc, analyzer.analyze(nfkc), latinReader)
+        val spellings = ArrayList<NormalizedText>(words.size)
         for (word in words) {
             val spelling = TextNormalizer.strict(word.surface)
             when (word.kind) {
@@ -183,7 +196,7 @@ public class SearchKeyGenerator(
                 WordKind.OTHER, WordKind.PLUS -> {}
             }
         }
-        return (spellings + readings).distinct().map { SearchKey(it, SearchKeyKind.PUBLISHER) }
+        return spellings
     }
 
     /** 語の読みの候補。読みがなければ表記の厳密形を代わりに使う（読みのキーの中に表記のまま残す）。 */
