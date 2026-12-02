@@ -26,8 +26,21 @@ data class ResultRow(
 
 /** 検索の画面の、検索窓の上に出すもの。 */
 sealed interface SearchContent {
-    /** 何も出さない。索引を読む前と、漢字の検索語の読みを待つ間（「見つかりません」を一瞬出さないため）。 */
-    data object Waiting : SearchContent
+    /**
+     * 結果を出す準備を待っている。「見つかりません」を一瞬出さないため、結果の欄には何も出さない。
+     * 待ちが長いときだけ、画面が [reason] の文を小さく出す（[WAIT_STATUS_DELAY_MILLIS]）。
+     *
+     * @property reason 待っているもの
+     */
+    data class Waiting(
+        val reason: WaitReason,
+    ) : SearchContent
+
+    /**
+     * 索引がなく、作れなかった（索引が空のまま同期全体が失敗した）。結果の欄には何も出さない。
+     * 失敗は索引に関する通知（[IndexNotice.NO_INDEX]）が出すので、ここでは重ねない。次の同期で索引ができれば結果に替わる。
+     */
+    data object IndexUnavailable : SearchContent
 
     /**
      * 空の検索語のとき: 最近使ったアプリとよく使うアプリ。どちらも先頭が最も上位（検索窓に近い）。
@@ -69,6 +82,24 @@ sealed interface SearchContent {
         val rows: List<ResultRow>,
         val sections: List<AllAppsSection>,
     ) : SearchContent
+}
+
+/**
+ * 結果を出す前に待っているもの（[SearchContent.Waiting]）。
+ *
+ * @property text 待ちが長いときに出す文
+ */
+enum class WaitReason(
+    @param:StringRes val text: Int,
+) {
+    /** 保存した索引を読み戻している。読み戻した索引から、照合に使う索引を作っている間も含む。 */
+    LOADING_INDEX(R.string.wait_loading_index),
+
+    /** 保存した索引がない（新しく入れた・読み戻せなかった）ので、端末のアプリから索引を作っている。 */
+    BUILDING_INDEX(R.string.wait_building_index),
+
+    /** 漢字を含む検索語の読みを付けている。表記のままでは何も当たらないときだけ待つ。 */
+    READING(R.string.wait_reading),
 }
 
 /**
@@ -164,7 +195,7 @@ data class OpenRequest(
  */
 data class SearchUiState(
     val query: String = "",
-    val content: SearchContent = SearchContent.Waiting,
+    val content: SearchContent = SearchContent.Waiting(WaitReason.LOADING_INDEX),
     val showingAllApps: Boolean = false,
     val profileSwitch: ProfileSwitch? = null,
     val workPausedNotice: Boolean = false,
