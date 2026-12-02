@@ -13,12 +13,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 /**
- * 同期の規則の具体例（全部か無か・成功した空・再試行の枠・入口の増減・アーカイブ・読めないプロファイル・ジャンル・知らせ・
+ * 同期の規則の具体例（全工程成功時のみ更新・該当データなし（正常）・再試行フラグ・起動用 Activity の増減・アーカイブ・読めないプロファイル・ジャンル・パッケージ変更通知・
  * 呼ぶ側の誤り）。
  */
 class IndexRulesTest {
     @Test
-    fun `初めての同期で一覧のすべての組を作り、検索に使う値と最後の試みに今の鍵を持つ`() {
+    fun `初めての同期で一覧のすべてのプロファイル別パッケージを作り、現在の有効データと直近の試行記録に現在の変更検知キーを持つ`() {
         val round = sync(IndexSnapshot.EMPTY, device(MAPS to maps()))
         assertEquals(
             setOf(ReadReason.MISSING),
@@ -34,7 +34,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `変わらない端末の 2 回目の同期は材料もキーも読まない`() {
+    fun `変わらない端末の 2 回目の同期はアプリ情報も検索キーも処理しない`() {
         val device = device(MAPS to maps())
         val first = sync(IndexSnapshot.EMPTY, device).next
         val second = sync(first, device)
@@ -43,7 +43,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `ないことが決まっているもの（別の言語の名前・署名がない）は成功した空で、欠けにしない`() {
+    fun `ないことが決まっているもの（別の言語の名前・署名がない）は該当データなし（正常）で、エラーにしない`() {
         val bare = maps().copy(localized = emptyMap(), signers = emptyList())
         val state = sync(IndexSnapshot.EMPTY, device(MAPS to bare)).next.packages.getValue(MAPS)
         assertNull(state.attempt.issue)
@@ -52,7 +52,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `本当の失敗が 1 つでもあれば、検索に使う値を材料・キー・由来ごと保ち、最後の試みにだけ今の鍵と欠けを書く`() {
+    fun `実際の失敗が 1 つでもあれば、現在の有効データをアプリ情報・検索キー・由来ごと保持し、直近の試行記録にだけ現在の変更検知キーとエラーを書く`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val old = first.packages.getValue(MAPS)
         val updated = maps().copy(apkKey = "apk-2", labels = mapOf("Main" to "新マップ"), signers = listOf("O=New"))
@@ -63,9 +63,9 @@ class IndexRulesTest {
         assertEquals(materialKey(updated, ENV), state.attempt.materialKey)
         assertEquals(Issue(Stage.SIGNER, DETERMINISTIC, ENV.appVersion, "2026-11-20", "2026-11-20"), state.attempt.issue)
         assertFalse(state.attempt.retry)
-        // 同じ鍵では読み直さない
+        // 同じ変更検知キーでは読み直さない
         assertTrue(sync(round.next, device(MAPS to updated), faults = Faults(signer = mapOf(MAPS to DETERMINISTIC))).plan.isIdle)
-        // 続けて欠けている間は初めの日を保ち、成功すれば欠けを消す
+        // 続けて失敗している間は初回失敗日を保ち、成功すればエラーを消す
         val again =
             sync(
                 round.next,
@@ -86,7 +86,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `材料が読めてもキーの生成が失敗すれば、読めた材料も採らず前の値を保つ`() {
+    fun `アプリ情報が取得できても検索キーの生成が失敗すれば、取得したアプリ情報も採用せず以前の値を保持する`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val updated = device(MAPS to maps().copy(apkKey = "apk-2", signers = listOf("O=New")))
         val failed = sync(first, updated, faults = Faults(keys = mapOf((MAPS to "Main") to BUG))).next.packages.getValue(MAPS)
@@ -96,7 +96,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `一度も成功していない組は、試みで取れた表示名（なければパッケージ名）の代わりのキーで入れる`() {
+    fun `一度も成功していないプロファイル別パッケージは、試行で取得できた表示名（なければパッケージ名）のフォールバック用の検索キーで入れる`() {
         val signer = sync(IndexSnapshot.EMPTY, device(MAPS to maps()), faults = Faults(signer = mapOf(MAPS to TRANSIENT))).next
         val state = signer.packages.getValue(MAPS)
         assertNull(state.current)
@@ -114,7 +114,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `一時的な失敗は枠を立てて次の同期で 1 回だけ作り直し、そこでも失敗すれば枠が下りる`() {
+    fun `一時的な失敗は再試行フラグを立てて次の同期で 1 回だけ作り直し、そこでも失敗すればフラグが下りる`() {
         val device = device(MAPS to maps())
         val stuck = Faults(signer = mapOf(MAPS to TRANSIENT))
         val failed = sync(IndexSnapshot.EMPTY, device, faults = stuck).next
@@ -141,7 +141,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `再試行と鍵の変化や知らせが重なった回は、その変化への 1 回目の試みなので、失敗すれば枠を立て直す`() {
+    fun `再試行と変更検知キーの変化やパッケージ変更通知が重なった回は、その変化への 1 回目の試行なので、失敗すれば再試行フラグを立て直す`() {
         val stuck = Faults(signer = mapOf(MAPS to TRANSIENT))
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps()), faults = stuck).next
         val updated = device(MAPS to maps().copy(apkKey = "apk-2"))
@@ -166,7 +166,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `キーだけを作り直す回の一時的な失敗は、次の同期で組を作り直す`() {
+    fun `検索キーだけを再生成する回の一時的な失敗は、次の同期でプロファイル別パッケージを作り直す`() {
         val device = device(MAPS to maps())
         val first = sync(IndexSnapshot.EMPTY, device).next
         val v8 = ENV.copy(generatorVersion = 8)
@@ -190,7 +190,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `入口の集合は成否によらず一覧に合わせ、保った組の新しい入口だけ代わりのキーにする`() {
+    fun `起動用 Activity の集合は成否によらず一覧に合わせ、保持したものの新しい起動用 Activity だけフォールバック用の検索キーにする`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val more = maps().copy(labels = mapOf("Main" to "マップ", "Go" to "マップ Go"))
         val added = sync(first, device(MAPS to more))
@@ -231,7 +231,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `アーカイブ - 補助の材料を読まずに空で成功する。復元すると読む`() {
+    fun `アーカイブ - 追加のアプリ情報を読まずに空で成功する。復元すると読む`() {
         val archivedPkg = maps().copy(archived = true, apkKey = null)
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val archived = sync(first, device(MAPS to archivedPkg), faults = Faults(signer = mapOf(MAPS to BUG)))
@@ -266,7 +266,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読む前後で鍵が違えば CHANGED_DURING_READ の一時的な失敗とし、前の値を保つ`() {
+    fun `読み取り前後で変更検知キーが違えば CHANGED_DURING_READ の一時的な失敗とし、以前の値を保持する`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val changed = device(MAPS to maps().copy(apkKey = "apk-2", signers = listOf("O=Other")))
         for (faults in listOf(Faults(moved = setOf(MAPS)), Faults(movedBefore = setOf(MAPS)), Faults(movedTime = setOf(MAPS)))) {
@@ -275,7 +275,7 @@ class IndexRulesTest {
             assertTrue(state.attempt.retry)
             assertEquals(first.packages.getValue(MAPS).current, state.current)
         }
-        // 一覧の時点で鍵のない成分は比べない
+        // 一覧取得時点で変更検知キーのない成分は比べない
         val keyless = device(MAPS to maps().copy(apkKey = null, updatedAt = null))
         assertNull(
             sync(first, keyless, faults = Faults(moved = setOf(MAPS)))
@@ -286,7 +286,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読めないプロファイルの組は前の写しのまま保ち、読めるようになれば環境の変化を拾う`() {
+    fun `読めないプロファイルのプロファイル別パッケージは以前のスナップショットのまま保持し、読めるようになれば環境の変化を拾う`() {
         val both = device(MAPS to maps(), WORK_MAIL to mail())
         val first = sync(IndexSnapshot.EMPTY, both).next
         val paused = both.copy(profiles = both.profiles + (WORK to FakeProfile(ListingStatus.UNAVAILABLE)))
@@ -313,7 +313,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `材料を読み終えた後に読めなくなったプロファイルは、更新も削除も当てない`() {
+    fun `アプリ情報を読み終えた後に読めなくなったプロファイルは、更新も削除も適用しない`() {
         val first = sync(IndexSnapshot.EMPTY, device(WORK_MAIL to mail(), PackageKey(WORK, "gone") to mail())).next
         val lost = device(WORK_MAIL to mail().copy(apkKey = "apk-2"))
         val flaky = lost.copy(profiles = lost.profiles + (WORK to lost.profiles.getValue(WORK).copy(readsComplete = false)))
@@ -324,7 +324,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `材料を頼んだプロファイルの結果がなければ止め、読み終えた後の状態を一覧の状態に残す`() {
+    fun `アプリ情報をリクエストしたプロファイルの結果がなければ止め、読み終えた後の状態を一覧の状態に残す`() {
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device(MAPS to maps()).observe(), ENV)
         assertThrows<IllegalArgumentException> { IndexRules.prepare(plan, emptyList(), TODAY) }
         for (status in listOf(ListingStatus.UNAVAILABLE, ListingStatus.FAILED)) {
@@ -338,7 +338,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `表示名が一覧の入口の分そろわない成功と、KEYS の段の読み取りの失敗は、呼ぶ側の誤りとして止める`() {
+    fun `表示名が一覧の起動用 Activity の分そろわない成功と、KEYS の処理工程の取得失敗は、呼ぶ側の誤りとして止める`() {
         val more = maps().copy(labels = mapOf("Main" to "マップ", "Alt" to "別"))
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device(MAPS to more).observe(), ENV)
         val seen = KeyObservation(more.apkKey, more.updatedAt)
@@ -354,7 +354,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `生成の結果は、頼んだ入口の分がちょうどそろうものだけを受ける`() {
+    fun `生成の結果は、リクエストした起動用 Activity の分がちょうどそろうものだけを受ける`() {
         val device = device(MAPS to maps())
         val first = sync(IndexSnapshot.EMPTY, device).next
         val plan = IndexRules.plan(first, device.observe(), ENV.copy(generatorVersion = 8))
@@ -371,7 +371,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `呼ぶ側が渡した集まりを後で変えても、公開した写しと次の計画は変わらない`() {
+    fun `呼ぶ側が渡したコレクションを後で変えても、公開したスナップショットと次の計画は変わらない`() {
         val entries = mutableSetOf("Main")
         val labels = mutableMapOf("Main" to "マップ")
         val wordStarts = mutableListOf(1)
@@ -416,7 +416,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `ジャンルの失敗は既存のジャンルを保ち、成功した空はジャンルを消す`() {
+    fun `ジャンルの失敗は既存のジャンルを保持し、該当データなし（正常）はジャンルを消す`() {
         val maps = maps().copy(genres = mapOf("Main" to listOf(GenreId("maps"))))
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps)).next
         assertEquals(
@@ -443,7 +443,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `一覧から消えた組と、削除を確認したプロファイルの組を消す`() {
+    fun `一覧から消えたプロファイル別パッケージと、削除を確認したプロファイルの分を削除する`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps(), CAMERA to maps(), WORK_MAIL to mail())).next
         val round = sync(first, device(MAPS to maps()).copy(removed = setOf(WORK)))
         assertEquals(setOf(MAPS), round.next.packages.keys)
@@ -452,7 +452,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `知らせのある組は鍵が同じでも作り直し、当てた知らせを消せる。失敗した組の知らせも消せる`() {
+    fun `パッケージ変更通知のあるプロファイル別パッケージは変更検知キーが同じでも作り直し、適用した通知を消去できる。失敗した分の通知も消去できる`() {
         val device = device(MAPS to maps())
         val first = sync(IndexSnapshot.EMPTY, device).next
         val round = sync(first, device, notices = listOf(Notice(1, MAPS.packageName, 0, 0)))
@@ -463,14 +463,14 @@ class IndexRulesTest {
                 .reasons,
         )
         assertEquals(setOf(1L), round.outcome.consumableNotices)
-        // 決定的な欠けの組を毎回読み直さないため
+        // 同一条件で再現するエラーのプロファイル別パッケージを毎回読み直さないため
         val failed =
             sync(first, device, faults = Faults(entry = mapOf(MAPS to DETERMINISTIC)), notices = listOf(Notice(2, MAPS.packageName, 0, 0)))
         assertEquals(setOf(2L), failed.outcome.consumableNotices)
     }
 
     @Test
-    fun `番号を解決できない知らせは残り、解決できた同期で読まれる`() {
+    fun `番号を解決できないパッケージ変更通知は残り、解決できた同期で読まれる`() {
         val device = device(WORK_MAIL to mail())
         val first = sync(IndexSnapshot.EMPTY, device).next
         val notice = Notice(5, WORK_MAIL.packageName, null, 10)
@@ -490,7 +490,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読めないプロファイルの組の知らせは残り、消えたプロファイルと不在の組の知らせは消せる`() {
+    fun `読めないプロファイルのパッケージ変更通知は残り、消えたプロファイルと不在のプロファイル別パッケージの通知は消去できる`() {
         val both = device(MAPS to maps(), WORK_MAIL to mail())
         val first = sync(IndexSnapshot.EMPTY, both).next
         val notices = listOf(Notice(1, WORK_MAIL.packageName, WORK, 10), Notice(2, "absent", 0, 0))
@@ -501,7 +501,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `鍵のない組は再起動 1 回につき 1 回だけ作り直し、回数が取れなければ作り直さない`() {
+    fun `変更検知キーのないプロファイル別パッケージは再起動 1 回につき 1 回だけ作り直し、回数が取得できなければ作り直さない`() {
         val keyless = device(WORK_MAIL to mail().copy(apkKey = null, updatedAt = null))
         val first = sync(IndexSnapshot.EMPTY, keyless).next
         assertTrue(sync(first, keyless).plan.isIdle)
@@ -514,13 +514,13 @@ class IndexRulesTest {
         )
         assertTrue(sync(rebooted.next, keyless, env = ENV.copy(bootCount = 6)).plan.isIdle)
         assertTrue(sync(first, keyless, env = ENV.copy(bootCount = null)).plan.isIdle)
-        // 時刻のある組は時刻で拾うので、再起動では作り直さない
+        // 更新時刻のあるプロファイル別パッケージは時刻で拾うので、再起動では作り直さない
         val timed = device(WORK_MAIL to mail().copy(apkKey = null))
         assertTrue(sync(sync(IndexSnapshot.EMPTY, timed).next, timed, env = ENV.copy(bootCount = 6)).plan.isIdle)
     }
 
     @Test
-    fun `欠けを書いた版が今の版と違えば、材料の欠けもキーの欠けも組を作り直す`() {
+    fun `エラーを記録したバージョンが現在のバージョンと違えば、アプリ情報エラーも検索キーエラーも作り直す`() {
         val device = device(MAPS to maps(), CAMERA to maps())
         val faults = Faults(signer = mapOf(MAPS to DETERMINISTIC), keys = mapOf((CAMERA to "Main") to BUG))
         val first = sync(IndexSnapshot.EMPTY, device, faults = faults).next
@@ -544,7 +544,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `生成器の版が変われば、欠けのない組はキーだけを作り直し、欠けのある組は作り直す。言語が変われば材料を読み直す`() {
+    fun `生成規則バージョンが変われば、エラーのないものは検索キーだけを再生成し、エラーのあるものは作り直す。言語が変わればアプリ情報を読み直す`() {
         val device = device(MAPS to maps(), CAMERA to maps())
         val first = sync(IndexSnapshot.EMPTY, device, faults = Faults(signer = mapOf(CAMERA to DETERMINISTIC))).next
         val v8 = ENV.copy(generatorVersion = 8)
@@ -576,7 +576,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `失敗が続いても、一覧に残る入口は前の代わりの表示名を保つ`() {
+    fun `失敗が続いても、一覧に残る起動用 Activity は前回のフォールバック用の表示名を保持する`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps()), faults = Faults(signer = mapOf(MAPS to TRANSIENT))).next
         assertEquals(mapOf("Main" to "マップ"), first.packages.getValue(MAPS).substitutes)
         // 再試行で表示名を読む前に失敗しても、パッケージ名に落ちない
@@ -586,7 +586,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `失敗の間に一覧から消えて戻った入口は、その回の表示名の代わりのキーにし、前の提供元のキーを戻さない`() {
+    fun `失敗の間に一覧から消えて戻った起動用 Activity は、その回の表示名のフォールバック用の検索キーにし、以前の提供元キーを復活させない`() {
         val two = maps().copy(labels = mapOf("Main" to "マップ", "Alt" to "別"))
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to two)).next
         val stuck = Faults(signer = mapOf(MAPS to DETERMINISTIC))
@@ -611,7 +611,7 @@ class IndexRulesTest {
                 .single { it.id.activityName == "Alt" }
         assertEquals("新", alt.label)
         assertEquals(SubstituteKeys.of("新"), alt.keys)
-        // 残り続けた入口は前の値のまま
+        // 残り続けた起動用 Activity は以前の値のまま
         assertEquals(
             first.packages
                 .getValue(MAPS)
@@ -629,7 +629,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `頼んでいない入口のジャンルが来たら止める`() {
+    fun `リクエストしていない起動用 Activity のジャンルが来たら止める`() {
         val device = device(MAPS to maps())
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device.observe(), ENV)
         val seen = KeyObservation(maps().apkKey, maps().updatedAt)
@@ -651,7 +651,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `アーカイブ済みの組の頼みに補助の材料の入った結果が来たら止める`() {
+    fun `アーカイブ済みのリクエストに追加のアプリ情報の入った結果が来たら止める`() {
         val archived = maps().copy(archived = true)
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device(MAPS to archived).observe(), ENV)
         assertFalse(plan.reads.getValue(MAPS).auxiliary)
@@ -669,23 +669,23 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読み取りの結果は、読めなかった結果も、計画が頼んだプロファイルの分だけを 1 つずつ受ける`() {
+    fun `取得結果は、読めなかった結果も、計画がリクエストしたプロファイルの分だけを 1 つずつ受ける`() {
         val first = sync(IndexSnapshot.EMPTY, device(WORK_MAIL to mail(), PackageKey(WORK, "gone") to mail())).next
         val updated = device(WORK_MAIL to mail().copy(apkKey = "apk-2"))
         val a = IndexRules.plan(first, updated.observe(), ENV)
         val failedForA = listOf(ProfileReads(a.profileReads.getValue(WORK), ListingStatus.UNAVAILABLE))
         IndexRules.prepare(a, failedForA, TODAY)
-        // 材料を頼まなかったプロファイルの結果も受けない（頼みのない計画には結果を渡せない）
+        // アプリ情報をリクエストしなかったプロファイルの結果も受けない（リクエストのない計画には結果を渡せない）
         val idle = IndexRules.plan(first, device(WORK_MAIL to mail()).observe(), ENV)
         assertTrue(idle.profileReads.isEmpty())
         assertEquals(setOf(PackageKey(WORK, "gone")), idle.removals)
         assertThrows<IllegalArgumentException> { IndexRules.prepare(idle, failedForA, TODAY) }
-        // 同じ頼みの結果を 2 つ渡しても止める
+        // 同じリクエストの結果を 2 つ渡しても止める
         assertThrows<IllegalArgumentException> { IndexRules.prepare(a, failedForA + failedForA, TODAY) }
     }
 
     @Test
-    fun `頼みが 2 つの計画に、片方の頼みの結果を 2 つ渡すと止める`() {
+    fun `リクエストが 2 つの計画に、片方のリクエストの結果を 2 つ渡すと止める`() {
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device(MAPS to maps(), WORK_MAIL to mail()).observe(), ENV)
         assertEquals(setOf(0L, WORK), plan.profileReads.keys)
         val unavailable = ProfileReads(plan.profileReads.getValue(0), ListingStatus.UNAVAILABLE)
@@ -693,7 +693,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読めたプロファイルの結果に、頼んだ組の結果が欠けていれば止める`() {
+    fun `読めたプロファイルの結果に、リクエストしたプロファイル別パッケージの結果が不足していれば止める`() {
         val plan = IndexRules.plan(IndexSnapshot.EMPTY, device(MAPS to maps(), CAMERA to maps()).observe(), ENV)
         val request = plan.profileReads.getValue(0)
         assertEquals(2, request.jobs.size)
@@ -710,12 +710,12 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `読み取りが段で失敗しても、前後の鍵が動いていれば CHANGED_DURING_READ として再試行する`() {
+    fun `読み取りが処理工程で失敗しても、前後の変更検知キーが変わっていれば CHANGED_DURING_READ として再試行する`() {
         val first = sync(IndexSnapshot.EMPTY, device(MAPS to maps())).next
         val updated = maps().copy(apkKey = "apk-2")
         val plan = IndexRules.plan(first, device(MAPS to updated).observe(), ENV)
         val before = KeyObservation("apk-2", updated.updatedAt)
-        // 読んだ後の鍵が取れず、同じ回に署名が決定的に失敗した
+        // 読み取り後の変更検知キーが取得できず、同じ回に署名が同一条件エラーで失敗した
         val read = MaterialRead.Failed(Stage.SIGNER, DETERMINISTIC, before, KeyObservation(null, updated.updatedAt), updated.labels)
         val prepared = IndexRules.prepare(plan, readsOf(plan, read), TODAY)
         val state =
@@ -729,7 +729,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `鍵が同じ組の知らせは、読み終えた後にプロファイルが読めなくなれば残り、読めるようになった同期で作り直して消す`() {
+    fun `変更検知キーが同じプロファイル別パッケージのパッケージ変更通知は、読み終えた後にプロファイルが読めなくなれば残り、読めるようになった同期で作り直して消去する`() {
         val both = device(WORK_MAIL to mail())
         val first = sync(IndexSnapshot.EMPTY, both).next
         val notice = Notice(7, WORK_MAIL.packageName, WORK, 10)
@@ -754,7 +754,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `保存した写しの読み戻しは入れ子まで写し取り、検索に使う値・最後の試み・観測が合わない組を作り直す組として外す`() {
+    fun `保存したスナップショットの読み戻しは入れ子までコピーし、現在の有効データ・直近の試行記録・観測情報が合わないものを未登録として外す`() {
         val built = sync(IndexSnapshot.EMPTY, device(MAPS to maps(), WORK_MAIL to mail())).next
         val state = built.packages.getValue(MAPS)
         val wordStarts = mutableListOf(1)
@@ -786,29 +786,29 @@ class IndexRulesTest {
         val altCurrent = withAlt.current!!
         val broken =
             listOf(
-                // 成功した試みに検索に使う値がない
+                // 成功した試行に現在の有効データがない
                 state.copy(current = null, substitutes = mapOf("Main" to "マップ")),
-                // 成功した試みと検索に使う値の鍵が違う
+                // 成功した試行と現在の有効データの変更検知キーが違う
                 state.copy(current = current.copy(materialKey = current.materialKey.copy(apkKey = "old"))),
-                // 表示名とキーの入口が違う
+                // 表示名とキーの起動用 Activity が違う
                 state.copy(current = current.copy(keysByEntry = emptyMap())),
-                // 一覧の入口が検索に使う値にも代わりの表示名にもない
+                // 一覧の起動用 Activity が現在の有効データにもフォールバック用の表示名にもない
                 state.copy(current = current.copy(labels = emptyMap(), keysByEntry = emptyMap())),
-                // 入口が両方にある
+                // 起動用 Activity が両方にある
                 state.copy(substitutes = mapOf("Main" to "マップ")),
-                // 成功した組の入口が代わりの表示名に落ちている
+                // 成功したプロファイル別パッケージの起動用 Activity がフォールバック用の表示名に落ちている
                 withAlt.copy(
                     current = altCurrent.copy(labels = altCurrent.labels - "Alt", keysByEntry = altCurrent.keysByEntry - "Alt"),
                     substitutes = mapOf("Alt" to "別"),
                 ),
-                // 成功した組に再試行の枠が立っている
+                // 成功したプロファイル別パッケージに再試行フラグが立っている
                 state.copy(attempt = state.attempt.copy(retry = true)),
-                // 試した鍵の観測の成分が観測と違う（APK・時刻・アーカイブ）
+                // 試した変更検知キーの観測成分が観測情報と違う（APK・更新時刻・アーカイブ）
                 state.copy(observed = state.observed.copy(apkKey = "other")),
                 state.copy(observed = state.observed.copy(updatedAt = 999)),
                 state.copy(observed = state.observed.copy(archived = true)),
             )
-        // 合わない組は写しに入れず、次の同期でまだない組として作り直す
+        // 合わないプロファイル別パッケージはスナップショットに入れず、次の同期で未登録として作り直す
         for (bad in broken) {
             val restored = IndexSnapshot.restore(listOf(bad, built.packages.getValue(WORK_MAIL)), emptyMap())
             assertEquals(setOf(WORK_MAIL), restored.packages.keys)
@@ -824,7 +824,7 @@ class IndexRulesTest {
     }
 
     @Test
-    fun `代わりのキーは表示名に NFKC と正規化だけをかけ、空の表示名ならキー 0 個`() {
+    fun `フォールバック用の検索キーは表示名に NFKC と正規化だけをかけ、空の表示名ならキー 0 個`() {
         assertEquals(listOf("abc"), SubstituteKeys.of("ＡＢＣ").map { it.text.value })
         assertTrue(SubstituteKeys.of("").isEmpty())
         assertTrue(IndexSnapshot.EMPTY.toSearchIndex().size == 0)

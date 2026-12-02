@@ -31,7 +31,7 @@ class LatinWordReaderTest {
     }
 
     @Test
-    fun `表にある綴りは大文字でも表の読みを使う`() {
+    fun `ブランド名辞書にある綴りは大文字でも辞書の読みを使う`() {
         // 1 字ずつなら じぇーえーえる・ぴーえーわい になる
         assertEquals(listOf("じゃる"), readingsOf("JAL"))
         assertEquals(listOf("ぺい"), readingsOf("PAY"))
@@ -39,7 +39,7 @@ class LatinWordReaderTest {
     }
 
     @Test
-    fun `表になく小文字を含む語には読みがない`() {
+    fun `ブランド名辞書になく小文字を含む語には読みがない`() {
         assertEquals(emptyList<String>(), readingsOf("Zyxwv"))
         assertEquals(emptyList<String>(), readingsOf("!!"))
         assertEquals(emptyList<String>(), readingsOf(""))

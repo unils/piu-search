@@ -28,7 +28,7 @@ class SearchEnginePerformanceTest {
         val indexMb = (usedHeap() - usedBefore) / BYTES_PER_MB
         assertEquals(appCount, index.size)
         val engine = SearchEngine(index)
-        // 入力 1 回ごとの処理（検索語の正規化と照合）を測る。漢字の検索語の読みの付与は裏の別の呼び出しなので含めない
+        // 入力 1 回ごとの処理（検索語の正規化と照合）を測る。漢字の検索語の読みの付与はバックグラウンドの別の呼び出しなので含めない
         val queries = EvalSet.queries(EvalSet.parse(EvalSet.resource("queries.tsv"))).map { it.query }
 
         repeat(WARMUP_ROUNDS) { queries.forEach { engine.search(SearchQuery.of(it)) } }

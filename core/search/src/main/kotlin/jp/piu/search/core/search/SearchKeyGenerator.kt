@@ -12,21 +12,21 @@ import java.text.Normalizer
 /**
  * アプリ 1 つの情報から検索キーの一覧を作る（matching.md の「検索キーの生成」）。
  *
- * 索引を作り直すときに裏のスレッドで呼ぶ。形態素解析器を使うので、入力のたびの照合の中では呼ばない。
+ * 索引を作り直すときにバックグラウンドスレッドで呼ぶ。形態素解析器を使うので、入力のたびの照合の中では呼ばない。
  * 状態を持たないので、[analyzer] が複数のスレッドに対応していれば同時に呼んでよい。
  *
  * 作るキー（表示名と、別の言語の名前のそれぞれについて 1〜3 を作る）:
  *
  * 1. 名前（[SearchKeyKind.NAME]・[SearchKeyKind.LOCALIZED_NAME]）: 名前の厳密形
- * 2. 読み（[SearchKeyKind.READING]）: 語ごとの読みをつないだもの。1 語に読みが複数あれば（ブランド表の `x` → えっくす・ついったー）
+ * 2. 読み（[SearchKeyKind.READING]）: 語ごとの読みをつないだもの。1 語に読みが複数あれば（ブランド名辞書の `x` → えっくす・ついったー）
  *    組み合わせを作り、[maxReadingCombinations] 個で止める。どの語も先頭の読み（最も一般的な読み）を使う組み合わせが最初に来る
  * 3. ローマ字（[SearchKeyKind.ROMAJI]）: 2 の各々の標準形のローマ字と、英字の語を綴りのまま残した形の標準形のローマ字
- * 4. パッケージ名の語（[SearchKeyKind.PACKAGE_NAME]）と、そのブランド表の読み（`yahoo` → `やふー`）
- * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名の証明書の組織名の語と、その読み（[PublisherWords]）
+ * 4. パッケージ名の語（[SearchKeyKind.PACKAGE_NAME]）と、そのブランド名辞書の読み（`yahoo` → `やふー`）
+ * 5. 提供元（[SearchKeyKind.PUBLISHER]）: 署名証明書の組織名の語と、その読み（[PublisherWords]）
  * 6. ジャンル（[SearchKeyKind.GENRE]）
  *
  * 1〜5 には緩い形（[KeyForm.LOOSE]）も、厳密形と違うときだけ作る。
- * パッケージ名と提供元の読みのローマ字は、段階と出た理由を引き継いで [SearchIndex] が組み立てる。
+ * パッケージ名と提供元の読みのローマ字は、段階と一致項目を引き継いで [SearchIndex] が組み立てる。
  * 同じ文字列のキーは、比べる相手（検索語のローマ字・かなと英字・ジャンル）が同じなら 1 つにし、先に作った種類を残す
  * （名前 → 別の言語の名前 → 読み → ローマ字 → パッケージ名 → 提供元 → ジャンルの順。厳密形が先）。
  *
@@ -145,7 +145,7 @@ public class SearchKeyGenerator(
     }
 
     /**
-     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。英字の語は綴りとブランド表の読み、かな・漢字の語は表記と形態素解析器の読み。
+     * 証明書の DN [signerNames] の組織名から、提供元のキーを作る。英字の語は綴りとブランド名辞書の読み、かな・漢字の語は表記と形態素解析器の読み。
      */
     private fun publisherKeys(signerNames: List<String>): List<SearchKey> {
         val spellings = ArrayList<NormalizedText>()
@@ -215,7 +215,7 @@ public class SearchKeyGenerator(
         /**
          * 読みの組み合わせの上限の既定値。matching.md の例の値で、根拠のある数ではない（仮）。
          *
-         * ブランド表で読みが 2 つの語が 3 つ並ぶと 8 になる。評価セットで足りないとわかったら見直す。
+         * ブランド名辞書で読みが 2 つの語が 3 つ並ぶと 8 になる。評価セットで足りないとわかったら見直す。
          */
         public const val DEFAULT_MAX_READING_COMBINATIONS: Int = 8
     }
@@ -225,7 +225,7 @@ public class SearchKeyGenerator(
 private const val YAHOO_MARK = "Y!"
 private const val YAHOO_MARK_LETTER = "Y"
 
-/** Y! の読みを引く綴り（ブランド表の yahoo）と、綴りの形のローマ字のキーでの Y!。 */
+/** Y! の読みを引く綴り（ブランド名辞書の yahoo）と、綴りの形のローマ字のキーでの Y!。 */
 private const val YAHOO_SPELLING = "yahoo"
 
 /** 「+」の読み。 */
@@ -368,7 +368,7 @@ private val COMMON_PACKAGE_WORDS: Set<String> =
 private const val MIN_PACKAGE_WORD_LENGTH = 2
 
 /**
- * パッケージ名 [packageName] の語（matching.md の 2 節）。`.` と `_` で分け、最初の部分・2 番目の部分のドメインの語・ありふれた語・数字だけの語を除く。
+ * パッケージ名 [packageName] の語（matching.md の「検索キーの生成」）。`.` と `_` で分け、最初の部分・2 番目の部分のドメインの語・ありふれた語・数字だけの語を除く。
  *
  * `jp.co.recruit.mtl.android.hotpepper` → `recruit`・`mtl`・`hotpepper`。
  */
@@ -427,7 +427,7 @@ private class KeyCollector {
             key.wordStarts.map { start ->
                 val before = loosen(text.substring(0, start)).length
                 // ローマ字の緩い形は同じ字の連続を 1 つにする。語の頭の字が前の語の終わりの字に吸われたら（zyorudan|norikae → zyorudanorikae）、
-                // 吸った字を語の頭とみなす。そうしないと語の頭が 1 字後ろにずれ、「norikae」が語の頭から一致しない
+                // 吸った字を語の頭とみなす。そうしないと語の頭が 1 字後ろにずれ、「norikae」が単語境界から前方一致しない
                 val absorbed =
                     key.kind == SearchKeyKind.ROMAJI && before > 0 && text[start] == text[start - 1] &&
                         loosen(text.substring(0, start + 1)).length == before
@@ -459,7 +459,7 @@ public enum class KeyInput {
     /** パッケージ名。 */
     PACKAGE_NAME,
 
-    /** 署名の DN（[AppEntry.signerNames]）。 */
+    /** 署名証明書の DN（[AppEntry.signerNames]）。 */
     SIGNER,
 }
 

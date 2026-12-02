@@ -24,23 +24,23 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** テストから初回の案内を探すための印。 */
+/** テストから初回の案内を探すためのテストタグ。 */
 const val ONBOARDING_TAG = "onboarding"
 
-/** テストから初回の案内の「閉じる」を探すための印。 */
+/** テストから初回の案内の「閉じる」を探すためのテストタグ。 */
 const val ONBOARDING_CLOSE_TAG = "onboarding_close"
 
-/** テストから「アシスタントの設定を開く」を探すための印。 */
+/** テストから「アシスタントの設定を開く」を探すためのテストタグ。 */
 const val ONBOARDING_ASSISTANT_TAG = "onboarding_assistant"
 
-/** テストから「タイルを追加」を探すための印。 */
+/** テストから「タイルを追加」を探すためのテストタグ。 */
 const val ONBOARDING_TILE_TAG = "onboarding_tile"
 
 /**
  * 初回の案内のボタンの操作。案内を出すときだけ作る。
  *
  * @property onOpenAssistantSettings 既定のアシスタントを選ぶ OS の設定画面を開く
- * @property onRequestTile タイルを足すよう OS に頼む。頼めない版（Android 12 以前）なら null で、足し方の文だけを出す
+ * @property onRequestTile タイルを足すよう OS にリクエストする。リクエストできない版（Android 12 以前）なら null で、足し方の文だけを出す
  * @property onDismiss 閉じる。二度と出さない
  */
 class OnboardingActions(
@@ -50,7 +50,7 @@ class OnboardingActions(
 )
 
 /**
- * 初回の案内（1 枚）。デジタルアシスタントにする方法と、クイック設定のタイルを足す方法（ui.md の「呼び出し」）。
+ * 初回の案内（1 枚）。デジタルアシスタントにする方法と、クイック設定のタイルを足す方法（ui.md の「すばやく開く方法」）。
  *
  * 強制はしないので、検索窓とキーボードはそのまま使える。キーボードの上の狭い所にも収まるよう、縦に送れるようにする。
  */
@@ -93,11 +93,11 @@ fun OnboardingCard(
 }
 
 /**
- * 呼び出しの入口の設定の仕方: 既定のアシスタントにする方法とボタン、タイルを足す方法とボタン。
- * 初回の案内と設定画面の「呼び出しの設定」で同じものを出す。
+ * 起動経路の設定の仕方: 既定のアシスタントにする方法とボタン、タイルを足す方法とボタン。
+ * 初回の案内と設定画面の「すばやく開く方法」で同じものを出す。
  *
  * @param onOpenAssistantSettings 既定のアシスタントを選ぶ OS の設定画面を開く
- * @param onRequestTile タイルを足すよう OS に頼む。頼めない版（Android 12 以前）なら null で、足し方の文だけを出す
+ * @param onRequestTile タイルを足すよう OS にリクエストする。リクエストできない版（Android 12 以前）なら null で、足し方の文だけを出す
  */
 @Composable
 fun EntrySetupGuide(

@@ -14,7 +14,7 @@ kotlin {
     jvmToolchain(libs.versions.jdkToolchain.get().toInt())
     explicitApi()
     compilerOptions {
-        // Android（data・app）から使うので、Android のモジュールと同じ版のバイトコードにそろえる
+        // Android（data・app）から使うので、Android のモジュールと同じバージョンのバイトコードにそろえる
         jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvmTarget.get()))
         allWarningsAsErrors.set(true)
     }
@@ -58,10 +58,10 @@ tasks.test {
     systemProperty("eval.reportDir", evalReportDir.get().asFile.absolutePath)
 }
 
-// 評価セットの基準（src/test/resources/eval/baseline.tsv）を今の結果で書き直す。照合や評価セットを意図して変えたときに回し、
-// 差分をレビューに出す。check には入れない（書き直しは人が決める）
+// 評価セットの基準結果（src/test/resources/eval/baseline.tsv）を今の結果で更新する。照合や評価セットを意図して変えたときに回し、
+// 差分をレビューに出す。check には入れない（更新は人が決める）
 tasks.register<Test>("updateEvalBaseline") {
-    description = "評価セットの基準（eval/baseline.tsv）を今の結果で書き直す"
+    description = "評価セットの基準結果（eval/baseline.tsv）を今の結果で更新する"
     group = "verification"
     val test = sourceSets.test.get()
     testClassesDirs = test.output.classesDirs
@@ -70,7 +70,7 @@ tasks.register<Test>("updateEvalBaseline") {
     filter.includeTestsMatching("jp.piu.search.core.search.EvalRunTest")
     systemProperty("eval.reportDir", evalReportDir.get().asFile.absolutePath)
     systemProperty("eval.updateBaseline", file("src/test/resources/eval/baseline.tsv").absolutePath)
-    // 書き直しは結果がキャッシュから出ても意味がないので、毎回回す
+    // 更新は結果がキャッシュから出ても意味がないので、毎回回す
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
 }

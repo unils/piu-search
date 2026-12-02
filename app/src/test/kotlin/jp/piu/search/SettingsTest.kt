@@ -32,7 +32,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
-// 設定（M5-01）: 保存と読み直し、設定画面の操作、OS のアプリ情報からの入口、検索の画面への反映
+// 設定（M5-01）: 保存と読み直し、設定画面の操作、OS のアプリ情報からの遷移、検索画面への反映
 @RunWith(AndroidJUnit4::class)
 class SettingsTest {
     @get:Rule
@@ -135,7 +135,7 @@ class SettingsTest {
             }
             val bottom = compose.onNodeWithTag(SEARCH_FIELD_TAG).getBoundsInRoot().top
 
-            // 設定画面で上に変えて戻った（画面が裏に回って前に戻る）
+            // 設定画面で上に変えて戻った（画面がバックグラウンドに回って前に戻る）
             context.appContainer.settings.search = SearchSettings(searchBarPosition = SearchBarPosition.TOP)
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
@@ -180,7 +180,7 @@ class SettingsTest {
                 shadowOf(Looper.getMainLooper()).idle()
                 launches().isEmpty()
             }
-            // 書き手が書けた後にだけ写しが変わるので、DB の行も消えている
+            // アクターが書けた後にだけスナップショットが変わるので、DB の行も消えている
             val rows =
                 context.openOrCreateDatabase(RecordsActor.FILE_NAME, Context.MODE_PRIVATE, null).use { db ->
                     db.rawQuery("SELECT COUNT(*) FROM launch_stat", null).use {

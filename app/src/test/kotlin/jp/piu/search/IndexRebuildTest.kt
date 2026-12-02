@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowJobService
 
-// 更新の知らせから同期の仕事を 1 つ預け、仕事が同期を 1 回頼んで、終わったら jobFinished を呼ぶこと。
-// 同期の頼みが重なったときにまとめるのは IndexActorTest（data）が確かめる
+// 更新の通知から同期のジョブを 1 つ登録し、ジョブが同期を 1 回リクエストして、終わったら jobFinished を呼ぶこと。
+// 同期のリクエストが重なったときにまとめるのは IndexActorTest（data）が確かめる
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [28, 37], application = TestApplication::class)
 class IndexRebuildTest {
@@ -33,18 +33,18 @@ class IndexRebuildTest {
     fun theUpdateBroadcastSchedulesOneJobEvenIfItArrivesTwice() {
         assertTrue(scheduler.allPendingJobs.isEmpty())
         repeat(2) {
-            // マニフェストの受け手に、OS と同じく自分のパッケージ宛てで送る
+            // マニフェストの BroadcastReceiver に、OS と同じく自分のパッケージ宛てで送る
             context.sendBroadcast(Intent(Intent.ACTION_MY_PACKAGE_REPLACED).setPackage(context.packageName))
             shadowOf(Looper.getMainLooper()).idle()
             val job = scheduler.allPendingJobs.single()
             assertEquals(IndexRebuildJob.JOB_ID, job.id)
             assertEquals(IndexRebuildJob::class.java.name, job.service.className)
-            // 急ぎの仕事は Android 12 から（isExpedited も 12 から）
+            // 優先ジョブは Android 12 から（isExpedited も 12 から）
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) assertTrue(job.isExpedited)
         }
     }
 
-    // 急ぎの枠を使い切って断られたら、同じ番号のふつうの仕事で預け直す（急ぎの仕事は Android 12 から）
+    // 優先ジョブの実行時間割り当てを使い切って断られたら、同じ番号の通常ジョブで登録し直す（優先ジョブは Android 12 から）
     @Test
     @Config(sdk = [37])
     fun aRefusedExpeditedJobIsScheduledAsARegularJob() {
@@ -89,7 +89,7 @@ class IndexRebuildTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(service.onStopJob(params))
 
-        // 止めた後に同期が終わっても、終わったとは知らせない（OS は止めた時点で仕事を片付けている）
+        // 止めた後に同期が終わっても、終わったとは通知しない（OS は止めた時点でジョブを片付けている）
         TestHooks.index.syncReplies
             .last()
             .complete(Unit)

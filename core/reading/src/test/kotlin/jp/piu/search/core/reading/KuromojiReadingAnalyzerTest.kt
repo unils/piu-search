@@ -153,7 +153,7 @@ NHKプラス	NHKぷらす
     @ParameterizedTest
     @ValueSource(strings = ["NHK", "123", "!?", "ＮＨＫ", "１２３", "Google Maps"])
     fun `日本語の文字を含まない語には読みを付けない`(text: String) {
-        // 全角の英字（ＮＨＫ）は IPADIC に読みがあるが、英字の読みはブランド表に任せる
+        // 全角の英字（ＮＨＫ）は IPADIC に読みがあるが、英字の読みはブランド名辞書に任せる
         val tokens = analyzer.analyze(text)
         assertTrue(tokens.isNotEmpty())
         tokens.forEach { assertNull(it.reading, it.toString()) }

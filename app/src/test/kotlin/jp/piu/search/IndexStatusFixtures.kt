@@ -19,7 +19,7 @@ import jp.piu.search.core.state.Stage
 import jp.piu.search.data.index.SyncSummary
 import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 
-// 「索引の状態」・索引の知らせ・報告用の文のテストが共有する、索引の写しと書き手の状態
+// 「索引の状態」・索引に関する通知・報告用の診断情報のテストが共有する、索引のスナップショットとアクターの状態
 internal object IndexStatusFixtures {
     const val PERSONAL = 0L
     const val WORK = 10L
@@ -28,7 +28,7 @@ internal object IndexStatusFixtures {
 
     private val ENV = Environment("ja-JP", "build-1", 1, 1, "brand-1", 5, 1)
 
-    /** 欠けの行 1 つ。区分は読み手が理由から決める（ここでは 0.2.0 と同じ分け方を写す）。 */
+    /** 取得・生成エラーの行 1 つ。区分は読み取り処理が理由から決める（ここでは 0.2.0 と同じ分け方を写す）。 */
     fun issue(
         packageName: String,
         stage: Stage,
@@ -54,7 +54,7 @@ internal object IndexStatusFixtures {
             last,
         )
 
-    /** 入口 1 つ（`<パッケージ名>.Main`）の組。[issue] があれば最後の試みの欠けにする。 */
+    /** 起動用 Activity 1 つ（`<パッケージ名>.Main`）のプロファイル別パッケージ。[issue] があれば直近の試行の取得・生成エラーにする。 */
     fun pkg(
         serial: Long,
         packageName: String,
@@ -96,8 +96,8 @@ internal object IndexStatusFixtures {
     }
 
     /**
-     * [apps]（プロファイル・パッケージ名・表示名）と [issues] の写し。欠けの組が [apps] になければ、パッケージ名を表示名にして足す。
-     * 先頭から [archived] 個の組をアーカイブ済みにする。
+     * [apps]（プロファイル・パッケージ名・表示名）と [issues] のスナップショット。取得・生成エラーのプロファイル別パッケージが [apps] になければ、パッケージ名を表示名にして足す。
+     * 先頭から [archived] 個のプロファイル別パッケージをアーカイブ済みにする。
      */
     fun snapshot(
         apps: List<Triple<Long, String, String>> = emptyList(),
@@ -123,7 +123,7 @@ internal object IndexStatusFixtures {
         return IndexSnapshot.restore(packages, listings)
     }
 
-    /** 書き手の状態。[synced] ならこのプロセスで同期が 1 回終わっている。 */
+    /** アクターの状態。[synced] ならこのプロセスで同期が 1 回終わっている。 */
     fun writer(
         synced: Boolean = true,
         syncFailure: String? = null,
@@ -142,7 +142,7 @@ internal object IndexStatusFixtures {
             lastSync = if (synced) SyncSummary(0, 0, 0, 0, 0, failed = syncFailure != null) else null,
         )
 
-    /** 不具合の疑い・一時的（読み直し待ちとそうでないもの）・決定的を 1 つずつ持つ組。 */
+    /** 不具合の疑い・一時的（読み直し待ちとそうでないもの）・同一条件で再現を 1 つずつ持つ一覧。 */
     val MIXED_ISSUES: List<IndexIssue> =
         listOf(
             issue("com.example.maps", Stage.LABEL, NOT_FOUND),
@@ -167,7 +167,7 @@ internal object IndexStatusFixtures {
             Triple(WORK, "com.example.work", "仕事の予定"),
         )
 
-    // 0.2.0 の MaterialCauses と同じ分け方（v0.3 では読み手が区分を決めて渡す）
+    // 0.2.0 の MaterialCauses と同じ分け方（v0.3 では読み取り処理が区分を決めて渡す）
     private fun categoryOf(
         stage: Stage,
         cause: String,

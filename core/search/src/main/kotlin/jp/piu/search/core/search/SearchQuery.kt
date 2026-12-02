@@ -18,7 +18,7 @@ import java.text.Normalizer
  * 照合は索引のキーごとに比べるので、検索語の側の変換を中で繰り返さない。
  *
  * 漢字を含む検索語（IME で変換を確定した場合）は、まず [of] で作って名前のキーと比べ、すぐ結果を出す。
- * 読みを付けた結果は、裏のスレッドで [withReading] を呼んで作った検索語で、もう一度 [SearchEngine.search] を呼んで得る
+ * 読みを付けた結果は、バックグラウンドスレッドで [withReading] を呼んで作った検索語で、もう一度 [SearchEngine.search] を呼んで得る
  * （形態素解析器の準備を待たずに最初の結果を出すため）。
  */
 public class SearchQuery private constructor(
@@ -44,7 +44,7 @@ public class SearchQuery private constructor(
     /** 読みを付けた検索語を作る必要があるか。漢字を含み、まだ読みを付けていなければ true。 */
     public val needsReading: Boolean get() = containsKanji && reading == null
 
-    /** 英字（と数字）だけの検索語か。頭文字・飛ばし一致（段階 6）と、ジャンルの字数の規則に使う。 */
+    /** 英字（と数字）だけの検索語か。頭文字・部分列一致（段階 6）と、ジャンルの字数の規則に使う。 */
     internal val isLatin: Boolean = strict.value.isRomajiOnly()
 
     /** 厳密形の字数（コードポイント）。 */
@@ -57,9 +57,9 @@ public class SearchQuery private constructor(
     /**
      * 形態素解析器 [analyzer] で読みを付けた検索語。漢字を含まない検索語にはこの検索語自身を返す。
      *
-     * 形態素解析をするので、入力のスレッドではなく裏のスレッドで呼ぶ。
+     * 形態素解析をするので、メインスレッドではなくバックグラウンドスレッドで呼ぶ。
      * 語の読みをつなぎ、読みのない語（英字・辞書にない漢字）は表記のまま残す（「乗り換え」→ のりかえ、「yahoo天気」→ yahooてんき）。
-     * 辞書の読みを先に残し、[ReadingSupplements] の補いも名前と同じ上限まで組み合わせる。
+     * 辞書の読みを先に残し、[ReadingSupplements] の読みの補足辞書も名前と同じ上限まで組み合わせる。
      */
     public fun withReading(analyzer: ReadingAnalyzer): SearchQuery {
         if (!containsKanji || reading != null) return this
@@ -73,7 +73,7 @@ public class SearchQuery private constructor(
                 .map { TextNormalizer.strict(it.joinToString("") { part -> part.value }) }
                 .filterNot { it.isEmpty }
                 .distinct()
-        // 漢字の表記との一致と辞書の読みを残し、かなだけの名前にも補いの読みで届くようにする
+        // 漢字の表記との一致と辞書の読みを残し、かなだけの名前にも補足辞書の読みで届くようにする
         val forms = readings.filterNot { it == strict }.map { QueryForms.of(it, fromReading = true) }
         return SearchQuery(raw, strict, primary, readings.firstOrNull() ?: strict, forms)
     }
@@ -110,7 +110,7 @@ internal class QueryForms(
      * かなだけの検索語のローマ字の一致は緩い形の一致として並べる。
      */
     val romajiIsStrict: Boolean,
-    /** 形態素解析器の読みから作った形か。出た理由に使う。 */
+    /** 形態素解析器の読みから作った形か。一致項目に使う。 */
     val fromReading: Boolean,
 ) {
     companion object {

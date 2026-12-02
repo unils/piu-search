@@ -10,10 +10,10 @@ import android.os.Build
 import android.service.quicksettings.TileService
 
 /**
- * クイック設定のタイル。押すと通知の領域を閉じて検索の画面を開く（ui.md の「呼び出し」）。
+ * クイック設定のタイル。押すと通知の領域を閉じて検索画面を開く（ui.md の「すばやく開く方法」）。
  *
- * 状態を持たない入口なので、タイルの表示（オン・オフ）は OS の既定のままにする。
- * 鍵がかかっているときは、OS が解錠を求めてから開く（`startActivityAndCollapse` の中で SystemUI が扱う）。
+ * 状態を持たない起動経路なので、タイルの表示（オン・オフ）は OS の既定のままにする。
+ * 画面ロックがかかっているときは、OS がロック解除を求めてから開く（`startActivityAndCollapse` の中で SystemUI が扱う）。
  */
 class SearchTileService : TileService() {
     override fun onClick() {

@@ -12,13 +12,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Baseline Profile（起動に使うコードを先にコンパイルしておく規則）と、起動用のプロファイル（startup profile）を集める。
+ * Baseline Profile（起動に使うコードを先にコンパイルしておく規則）と、起動プロファイル（Startup Profile）を集める。
  *
- * - [startup]: 呼び出してから検索窓に焦点が来るまで。起動用のプロファイルにも入れ、R8 がこの流れのクラスを
- *   最初の DEX（classes.dex）にまとめる（DEX の並べ替え）
+ * - [startup]: 呼び出してから検索窓に入力フォーカスが移るまで。起動プロファイルにも入れ、R8 がこの流れのクラスを
+ *   最初の DEX（classes.dex）にまとめる（DEX レイアウト最適化）
  * - [search]: 呼び出し → 検索窓に打つ → 結果が出る → 結果の行を押して開く。漢字の検索語も打ち、読みを付ける Kuromoji の経路も含める
  *   （索引の作り直しでも同じコードを使う）。開く段では、学習と起動の記録の保存から OS への起動の要求までを採る
- *   （1 回しか通らないので hot（H）にはならず、speed-profile の事前のコンパイルの対象になるとは限らない）。Baseline Profile にだけ入れる
+ *   （1 回しか通らないので H（hot）フラグは付かず、speed-profile の事前コンパイルの対象になるとは限らない）。Baseline Profile にだけ入れる
  *
  * 結果が出るのを待つので、テスト用のアプリ（test-apps/）が要る（生成の前に入る）。
  * `./gradlew :app:generateBaselineProfile` で回す。結果は app の `src/release/generated/baselineProfiles/` に入り、
@@ -29,17 +29,17 @@ class BaselineProfileGenerator {
     @get:Rule
     val rule = BaselineProfileRule()
 
-    // 入口（アイコン・アシスタント・タイル）はどれも SearchActivity を開き、onCreate からの流れは同じなので、
+    // 起動経路（アイコン・アシスタント・タイル）はどれも SearchActivity を開き、onCreate からの流れは同じなので、
     // アイコンからの起動だけを通す。検索語を打った後の照合と Kuromoji は入れない。起動の流れを classes.dex に
-    // 収めるため（公式の文書は、起動用のプロファイルの流れを 1 つの DEX に収まる範囲に絞るよう勧める）
+    // 収めるため（公式の文書は、起動プロファイルの流れを 1 つの DEX に収まる範囲に絞るよう勧める）
     @Test
     fun startup() =
         rule.collect(packageName = APP, includeInStartupProfile = true) {
             pressHome()
             startActivityAndWait()
-            // 最初の描画の後も、検索窓に焦点が来る（reportFullyDrawn）までは起動の流れに数える
+            // 最初の描画の後も、検索窓に入力フォーカスが移る（reportFullyDrawn）までは起動の流れに数える
             checkNotNull(device.wait(Until.findObject(By.res(SEARCH_FIELD).focused(true)), TIMEOUT_MILLIS)) {
-                "検索窓に焦点が来ない"
+                "検索窓に入力フォーカスが移らない"
             }
         }
 
@@ -51,7 +51,7 @@ class BaselineProfileGenerator {
             for ((query, expected) in QUERIES) {
                 val field = checkNotNull(device.wait(Until.findObject(By.res(SEARCH_FIELD)), TIMEOUT_MILLIS)) { "検索窓が出ない" }
                 field.text = query
-                // 結果の行は、名前と出た理由を文字か説明に持つ（M5-02）。端末の言語で名前が変わるので、どれかを待つ
+                // 結果の行は、名前と一致項目を文字か説明に持つ（M5-02）。端末の言語で名前が変わるので、どれかを待つ
                 val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
                 var shown = false
                 while (!shown && SystemClock.uptimeMillis() < deadline) {

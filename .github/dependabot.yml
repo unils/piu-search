@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-# 依存の更新の pull request を作る。新しい版の有無を Lint で見ない代わり（docs/design/testing.md の「静的な検査」）
+# 依存ライブラリの更新の Pull Request を作る。新しいバージョンの有無を Lint で見ない代わり（docs/design/testing.md の「静的検査」）
 
 version: 2
 updates:
-  # gradle/libs.versions.toml と settings.gradle.kts（build-logic も同じ版の一覧を使う）
+  # gradle/libs.versions.toml と settings.gradle.kts（build-logic も同じバージョン一覧を使う）
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
     groups:
-      # Kotlin と、その版に縛られる部品は一緒に上げないとビルドが通らない
+      # Kotlin と、そのバージョンに依存するライブラリは一緒に上げないとビルドが通らない
       kotlin:
         patterns:
           - org.jetbrains.kotlin*
@@ -22,7 +22,7 @@ updates:
         patterns:
           - com.android.*
 
-  # .github/workflows の Action（SHA で固定したものも、版のコメントと一緒に上げる）
+  # .github/workflows の Action（SHA で固定したものも、バージョンのコメントと一緒に上げる）
   - package-ecosystem: github-actions
     directory: /
     schedule:

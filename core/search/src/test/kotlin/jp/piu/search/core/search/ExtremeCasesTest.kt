@@ -45,7 +45,7 @@ class ExtremeCasesTest {
         val index = SearchIndex.build(others + long, TestAnalyzers.generator)
         val buildMillis = (System.nanoTime() - buildStarted) / NANOS_PER_MS
         val engine = SearchEngine(index)
-        // 長い名前の頭（名前の前方一致）と途中（読みの語の頭）で引ける
+        // 長い名前の頭（名前の前方一致）と途中（読みの単語境界）で引ける
         assertTrue(engine.search(SearchQuery.of("のりかえ")).any { it.app == long.id })
         assertTrue(engine.search(SearchQuery.of("てんき")).any { it.app == long.id })
 
@@ -67,7 +67,7 @@ class ExtremeCasesTest {
     @Test
     fun `同じ名前のアプリが多くても、1 つずつ出て、並びが変わらない`() {
         val same = (0 until SAME).map { AppEntry(AppId("io.example.same$it", "Main", 0), "テスト") }
-        // 同じパッケージの 2 つの入口と、主と仕事用プロファイルの同じアプリ
+        // 同じパッケージの 2 つの起動用 Activity と、主と仕事用プロファイルの同じアプリ
         val sameIds =
             listOf(
                 AppId("io.example.two", "A", 0),

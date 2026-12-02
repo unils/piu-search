@@ -14,7 +14,7 @@ import org.gradle.api.artifacts.result.ResolvedDependencyResult
  * `core:*`（Android に依存しない JVM のモジュール）に共通の検査を足し、`check` に含める。
  *
  * - 依存に Android のライブラリがないこと（[CoreDependencyCheckTask]）
- * - 行の網羅率が [MIN_LINE_COVERAGE]% 以上であること（Kover）
+ * - 網羅率（行カバレッジ）が [MIN_LINE_COVERAGE]% 以上であること（Kover）
  *
  * `org.jetbrains.kotlin.jvm` を掛けたモジュールで使う。
  */
@@ -47,7 +47,7 @@ class CoreChecksPlugin : Plugin<Project> {
     }
 
     private companion object {
-        /** 網羅率の下限（%）。testing.md の「静的検査」。 */
+        /** 網羅率（行カバレッジ）の下限（%）。testing.md の「静的検査」。 */
         const val MIN_LINE_COVERAGE = 80
 
         /** 検査する構成。テストの依存は配布物に入らないので見ない。 */

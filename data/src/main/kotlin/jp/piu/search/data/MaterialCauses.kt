@@ -12,10 +12,10 @@ import java.io.IOException
 import java.security.cert.CertificateException
 
 /**
- * 組の読み取りの段（architecture.md の「取得・生成エラーの記録」）。区分の引き方（[MaterialCauses.categoryOf]）が段で変わるので、読み手の側にも持つ。
+ * プロファイル別パッケージの読み取りの処理工程（architecture.md の「取得・生成エラーの記録」）。区分の引き方（[MaterialCauses.categoryOf]）が工程で変わるので、読み取り処理の側にも持つ。
  */
 internal enum class MaterialStage {
-    /** 組全体の詳細（一覧の表示名・入口の変換・一覧との突き合わせ）。 */
+    /** プロファイル別パッケージ全体の詳細（一覧の表示名・起動用 Activity の変換・一覧との突き合わせ）。 */
     ENTRY,
 
     /** 別の言語の名前。 */
@@ -28,12 +28,12 @@ internal enum class MaterialStage {
     KEYS,
 }
 
-/** 欠けの理由の区分。保存せず、使うときに理由から [MaterialCauses.categoryOf] で引く。 */
+/** 取得・生成エラーの理由の区分。保存せず、使うときに理由から [MaterialCauses.categoryOf] で引く。 */
 internal enum class IssueCategory {
     /** 読み直せば直る見込みがある。通常の条件に加えて 1 回だけ読み直す。 */
     TRANSIENT,
 
-    /** 材料（APK・OS・言語）が替わるまで同じ結果になる。 */
+    /** APK・OS・言語などの条件が変わるまで同じ結果になる。 */
     DETERMINISTIC,
 
     /** このアプリ側の例外か、型で決められない例外。 */
@@ -41,7 +41,7 @@ internal enum class IssueCategory {
 }
 
 /**
- * 段の読み取りの失敗 1 つ。境界（段の catch）まで元の例外か固定の符号を運び、分類は [MaterialCauses] が行う。
+ * 工程の読み取りの失敗 1 つ。境界（工程の catch）まで元の例外か理由のコードを運び、分類は [MaterialCauses] が行う。
  * 例外のメッセージは保存しない（パスや識別子を含みうる）。
  */
 internal class ReadFailure private constructor(
@@ -51,7 +51,7 @@ internal class ReadFailure private constructor(
     /** 保存する理由。 */
     val cause: String get() = code ?: MaterialCauses.causeOf(checkNotNull(throwable))
 
-    /** 不具合の疑いのときに残すフレーム。 */
+    /** 不具合の疑いのときに残すスタックトレース。 */
     fun frames(stage: MaterialStage): String? =
         if (throwable != null && MaterialCauses.categoryOf(stage, cause) == IssueCategory.SUSPECTED_BUG) {
             MaterialCauses.framesOf(throwable)
@@ -70,22 +70,22 @@ internal class ReadFailure private constructor(
 }
 
 /**
- * 例外でない読み取りの結果を、固定の符号で知らせる例外。読み手の中から段の境界まで運ぶためだけに使い、型の名前は保存しない。
+ * 例外でない読み取りの結果を、理由のコードで伝える例外。読み取り処理の中から工程の境界まで運ぶためだけに使い、型の名前は保存しない。
  *
- * @property code [MaterialCauses] の符号
+ * @property code [MaterialCauses] の理由のコード
  */
 internal class MaterialReadException(
     val code: String,
 ) : RuntimeException()
 
 /**
- * 欠けの理由の作り方と区分の引き方（architecture.md の「失敗の分け方」）。書くときも読み戻したときも同じ関数で区分を引く。
+ * 取得・生成エラーの理由の作り方と区分の引き方（architecture.md の「失敗の分け方」）。書くときも読み戻したときも同じ関数で区分を引く。
  */
 internal object MaterialCauses {
-    /** 一覧にあった入口が詳細にない。 */
+    /** 一覧にあった起動用 Activity が詳細にない。 */
     public const val VANISHED: String = "VANISHED"
 
-    /** 読み取りの前後か、一覧と詳細で鍵が違う。 */
+    /** 読み取りの前後か、一覧と詳細で変更検知キーが違う。 */
     public const val CHANGED_DURING_READ: String = "CHANGED_DURING_READ"
 
     /** `getPackageArchiveInfo` が null を返した。 */
@@ -123,14 +123,14 @@ internal object MaterialCauses {
      */
     public fun causeOf(throwable: Throwable): String = stableName(classified(throwable).javaClass)
 
-    /** 段 [stage] の理由 [cause] の区分。`KEYS` はこのアプリの処理なので、理由によらず不具合の疑い。 */
+    /** 処理工程 [stage] の理由 [cause] の区分。`KEYS` はこのアプリの処理なので、理由によらず不具合の疑い。 */
     public fun categoryOf(
         stage: MaterialStage,
         cause: String,
     ): IssueCategory = if (stage == MaterialStage.KEYS) IssueCategory.SUSPECTED_BUG else categoryOf(cause)
 
     /**
-     * 理由 [cause] の区分。固定の符号は表から、クラス名は読み込んで親をたどって引く。読み込めない名前は不具合の疑い。
+     * 理由 [cause] の区分。理由のコードは表から、クラス名は読み込んで親をたどって引く。読み込めない名前は不具合の疑い。
      */
     public fun categoryOf(cause: String): IssueCategory {
         CODES[cause]?.let { return it }
@@ -175,7 +175,7 @@ internal object MaterialCauses {
 }
 
 /**
- * `KEYS` の欠けの入力の要約（architecture.md の「失敗の分け方」）。入力の種類・長さ（符号位置の数）・文字種で、文字列そのものは入れない。
+ * `KEYS` の取得・生成エラーの入力の要約（architecture.md の「失敗の分け方」）。入力の種類・長さ（符号位置の数）・文字種で、文字列そのものは入れない。
  * 例: `label:len42:kanji,kana`。
  */
 internal object InputSummary {

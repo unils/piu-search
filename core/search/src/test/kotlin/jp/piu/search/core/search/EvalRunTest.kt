@@ -13,7 +13,7 @@ import java.io.File
  * 評価セットを照合にかけ、報告を `build/reports/eval/` に書き、合格の目安（[EvalReport]）と基準（[EvalBaseline]）を確かめる。
  *
  * 報告は `eval.md`（指標・外れた検索語・基準との差）と `results.tsv`・`results-learned.tsv`（検索語ごとの順位と上位）。
- * 基準を書き直すときは `./gradlew :core:search:updateEvalBaseline` で回す（`eval.updateBaseline` に基準のファイルのパスが入る）。
+ * 基準結果（`baseline.tsv`）を更新するときは `./gradlew :core:search:updateEvalBaseline` で回す（`eval.updateBaseline` に基準ファイルのパスが入る）。
  */
 class EvalRunTest {
     @Test
@@ -24,7 +24,7 @@ class EvalRunTest {
         val dir = File(System.getProperty(REPORT_DIR_PROPERTY) ?: "build/reports/eval").apply { mkdirs() }
         val update = System.getProperty(UPDATE_BASELINE_PROPERTY)?.let(::File)
         if (update != null) update.writeText(EvalBaseline.format(report, learned))
-        // 書き直すときは、書いた中身と比べて差のない節を出す
+        // 更新するときは、書いた中身と比べて差のない節を出す
         val baseline =
             update?.let { EvalBaseline.parse(it.readText()) }
                 ?: EvalSet.resourceOrNull(EvalBaseline.FILE)?.let(EvalBaseline::parse)
@@ -38,9 +38,9 @@ class EvalRunTest {
                 "学習の分類 ${EvalReport.percent(report.learningTop3Rate)} → 学習の後 ${EvalReport.percent(learned.learningTop3Rate)}。" +
                 "報告 ${dir.absolutePath}/eval.md",
         )
-        if (update != null) println("評価セットの基準を書き直した: ${update.absolutePath}")
+        if (update != null) println("評価セットの基準結果（baseline.tsv）を更新した: ${update.absolutePath}")
         comparison?.improvements?.takeIf { it.isNotEmpty() }?.let {
-            println("基準より上がった検索語が ${it.size} 件ある。:core:search:updateEvalBaseline で基準を書き直すと固定できる")
+            println("基準より上がった検索語が ${it.size} 件ある。:core:search:updateEvalBaseline で基準結果（baseline.tsv）を更新すると固定できる")
         }
 
         assertEquals(emptyList<String>(), report.failures(), "評価セットが合格の目安に届かない。${dir.absolutePath}/eval.md を見る")
@@ -50,26 +50,26 @@ class EvalRunTest {
             fail(
                 "評価セットの結果が基準より下がった（${comparison.regressions.size} 件）:\n" +
                     comparison.regressions.joinToString("\n") { "- $it" } +
-                    "\n意図した変更なら $UPDATE_HINT で基準を書き直し、差分をレビューに出す。${dir.absolutePath}/eval.md を見る",
+                    "\n意図した変更なら $UPDATE_HINT で基準結果（baseline.tsv）を更新し、差分をレビューに出す。${dir.absolutePath}/eval.md を見る",
             )
         }
     }
 
     @Test
-    fun `学習の後の比べから外すのは、教えた語そのものを打った行だけ`() {
+    fun `学習の後の比べから外すのは、評価用に学習させた語そのものを打った行だけ`() {
         val outcomes = evaluation.learned.outcomes.associateBy { it.query.query to it.query.category }
 
         fun taught(
             query: String,
             category: String,
         ) = outcomes.getValue(query to category).taught
-        // 教えた「ぎんこう」を、かな・漢字・ローマ字・打ちかけの形で打った行
+        // 評価用に学習させた「ぎんこう」を、かな・漢字・ローマ字・入力途中の形で打った行
         assertTrue(taught("ぎんこう", "ジャンル"))
         assertTrue(taught("銀行", "漢字の検索語"))
         assertTrue(taught("ginkou", "ローマ字"))
         assertTrue(taught("ginko", "ローマ字"))
         assertTrue(taught("ぎんk", "途中まで"))
-        // 教えた「しんかんせんよやく」「らくてんしょうけん」「あまぞんぷらいむ」の頭にあたる別の語。学習の副作用を見たいので比べる
+        // 評価用に学習させた「しんかんせんよやく」「らくてんしょうけん」「あまぞんぷらいむ」の頭にあたる別の語。学習の副作用を見たいので比べる
         assertFalse(taught("shinkansen", "ローマ字"))
         assertFalse(taught("sinkansen", "ローマ字"))
         assertFalse(taught("shinnkannsenn", "ローマ字"))
@@ -138,10 +138,10 @@ class EvalRunTest {
     }
 
     @Test
-    fun `学習の目安は学習の分類の 3 位以内と、教えた検索語を除く分類ごとの指標で見る`() {
+    fun `学習の目安は学習の分類の 3 位以内と、評価用に学習させた検索語を除く分類ごとの指標で見る`() {
         val learning = { rank: Int?, q: String -> outcome(Judge.ANY, rank, category = EvalSet.LEARNING_CATEGORY, query = q) }
         val before = EvalReport(listOf(learning(null, "a"), outcome(Judge.ANY, 1, query = "b"), outcome(Judge.ANY, 1, query = "c")))
-        // 学習の分類が 1/1、b は教えた検索語なので下がってもよい
+        // 学習の分類が 1/1、b は評価用に学習させた検索語なので下がってもよい
         val ok =
             EvalReport(
                 listOf(learning(1, "a"), outcome(Judge.ANY, 2, query = "b", taught = true), outcome(Judge.ANY, 1, query = "c")),

@@ -15,12 +15,12 @@ class BrandTableTest {
     private fun readingsOf(spelling: String): List<String> = table.readings(TextNormalizer.strict(spelling)).map { it.value }
 
     @Test
-    fun `同梱の表は 200 語以上`() {
+    fun `同梱のブランド名辞書は 200 語以上`() {
         assertTrue(table.size >= 200, "語数 ${table.size}")
     }
 
     @Test
-    fun `同梱の表から設計の例が引ける`() {
+    fun `同梱のブランド名辞書から設計の例が引ける`() {
         assertEquals(listOf("やふー"), readingsOf("Yahoo"))
         assertEquals(listOf("らいん"), readingsOf("LINE"))
         assertEquals(listOf("えっくす", "ついったー"), readingsOf("X"))
@@ -28,7 +28,7 @@ class BrandTableTest {
     }
 
     @Test
-    fun `表にない綴りは空`() {
+    fun `辞書にない綴りは空`() {
         assertEquals(emptyList<NormalizedText>(), table.readings(NormalizedText("nhk")))
         assertEquals(emptyList<NormalizedText>(), table.readings(NormalizedText("")))
     }
@@ -49,7 +49,7 @@ class BrandTableTest {
     }
 
     @Test
-    fun `綴りは正規化してから鍵にする`() {
+    fun `綴りは正規化してからキーにする`() {
         val parsed = BrandTable.parse(listOf("Ｙａｈｏｏ!\tやふー\t"))
         assertEquals(listOf(NormalizedText("やふー")), parsed.readings(NormalizedText("yahoo")))
     }

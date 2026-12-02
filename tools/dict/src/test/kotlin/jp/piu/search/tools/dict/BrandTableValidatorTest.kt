@@ -16,7 +16,7 @@ class BrandTableValidatorTest {
     private fun problems(vararg lines: String): List<Problem> = BrandTableValidator.validate(lines.toList())
 
     @Test
-    fun `正しい表には問題がない`() {
+    fun `正しいブランド名辞書には問題がない`() {
         assertEquals(
             emptyList<Problem>(),
             problems("# 見出し", "", "yahoo\tやふー\t", "x\tえっくす,ついったー\t旧 Twitter", "qoo10\tきゅーてん\t", "pokémon\tぽけもん\t"),
@@ -57,7 +57,7 @@ class BrandTableValidatorTest {
 
     @Test
     fun `結合文字の濁点を拒む`() {
-        // か + U+3099 は NFKC で が になる形。表には合成済みの字だけを書く
+        // か + U+3099 は NFKC で が になる形。辞書には合成済みの字だけを書く
         assertTrue(problems("google\tぐーぐる\t").isNotEmpty())
     }
 
@@ -69,13 +69,13 @@ class BrandTableValidatorTest {
     }
 
     @Test
-    fun `同梱の表には問題がない`() {
+    fun `同梱のブランド名辞書には問題がない`() {
         val table = File(checkNotNull(System.getProperty("brandTable")) { "build.gradle.kts が brandTable を渡す" })
         assertEquals(emptyList<Problem>(), BrandTableValidator.validate(table.readLines()))
     }
 
     @Test
-    fun `入口は問題がなければ報告を書いて 0 を返す`(
+    fun `エントリーポイントは問題がなければ報告を書いて 0 を返す`(
         @TempDir dir: File,
     ) {
         val table = File(dir, "brands.tsv").apply { writeText("# 見出し\nyahoo\tやふー\t\n") }
@@ -87,7 +87,7 @@ class BrandTableValidatorTest {
     }
 
     @Test
-    fun `入口は問題を並べて 1 を返し、報告を書かない`(
+    fun `エントリーポイントは問題を並べて 1 を返し、報告を書かない`(
         @TempDir dir: File,
     ) {
         val table = File(dir, "brands.tsv").apply { writeText("Yahoo\tやふー\t\nline\tらいん\n") }
@@ -101,7 +101,7 @@ class BrandTableValidatorTest {
     }
 
     @Test
-    fun `入口は引数の数が違えば 2 を返す`() {
+    fun `エントリーポイントは引数の数が違えば 2 を返す`() {
         assertEquals(2, run(arrayOf("only-one"), PrintStream(ByteArrayOutputStream())))
     }
 }

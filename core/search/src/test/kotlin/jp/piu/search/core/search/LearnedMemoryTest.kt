@@ -9,10 +9,10 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** 学習の記録（R1・R2 の結果の積み方、R4 の印、R5 の忘却）と、照合での効き方（R3・R4）。 */
+/** 学習の記録（R1・R2 の結果の積み方、R4 の非表示設定、R5 の期限切れデータの自動削除）と、照合での効き方（R3・R4）。 */
 class LearnedMemoryTest {
     @Test
-    fun `記録すると回数が増え、救済になったことは残る`() {
+    fun `記録すると回数が増え、自動学習になったことは残る`() {
         val memory =
             LearnedMemory.EMPTY
                 .recorded(LearningDecision(null, listOf(pair("てんき", WEATHER))), NOW)
@@ -25,7 +25,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `1 つのセッションで選択と救済の両方になっても 1 回と数える`() {
+    fun `1 つのセッションで選択と自動学習の両方になっても 1 回と数える`() {
         val both = LearningDecision(pair("てんき", WEATHER), listOf(pair("てんき", WEATHER)))
         val record =
             LearnedMemory.EMPTY
@@ -37,7 +37,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `救済の語は学習のキーになり、打っている途中でも前方一致で出る`() {
+    fun `自動学習の語は学習のキーになり、打っている途中でも前方一致で出る`() {
         val engine = engineWith(LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(pair("おかね", PAYPAY))), NOW))
         val exact = engine.search(SearchQuery.of("おかね")).single()
         assertEquals("PayPay", exact.label)
@@ -54,7 +54,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `かなの学習の語はローマ字でも出て、出た理由は学習した語のまま`() {
+    fun `かなの学習の語はローマ字でも出て、一致項目は学習した語のまま`() {
         val engine = engineWith(LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(pair("おかね", PAYPAY))), NOW))
         val exact = engine.search(SearchQuery.of("okane")).single()
         assertEquals("PayPay", exact.label)
@@ -129,7 +129,7 @@ class LearnedMemoryTest {
 
     @Test
     fun `選択の加点で同じ段階の中の順位が上がる`() {
-        // 「まっぷ」: Google マップ と Yahoo!マップ はどちらも語の頭からの一致
+        // 「まっぷ」: Google マップ と Yahoo!マップ はどちらも単語境界からの前方一致
         val before = labels(engineWith(LearnedMemory.EMPTY), "まっぷ")
         assertEquals(listOf("Google マップ", "Yahoo!マップ"), before.take(2))
         val memory = LearnedMemory.EMPTY.recorded(LearningDecision(pair("まっぷ", YAHOO_MAP), emptyList()), NOW)
@@ -137,7 +137,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `段階を上げる幅は、回数から 1 回分を引き、救済なら 1 段足したもの`() {
+    fun `段階を引き上げる幅は、回数から 1 回分を引き、自動学習なら 1 段足したもの`() {
         fun lift(
             selections: Int,
             rescued: Boolean = false,
@@ -147,20 +147,20 @@ class LearnedMemoryTest {
             repeat(selections) { memory = memory.recorded(LearningDecision(pair("めーる", MAIL), emptyList()), NOW) }
             return memory.stageLift(SearchQuery.of("めーる"), MAIL, NOW)
         }
-        // 1 回の選択（誤って押したかもしれない）では段階をまたがない
+        // 1 回の選択（誤って押したかもしれない）では段階を引き上げない
         assertEquals(0, lift(0))
         assertEquals(0, lift(1))
         assertEquals(1, lift(2))
         assertEquals(2, lift(3))
-        // 救済は、見えなかったアプリを自分で探して開いた記録なので、1 回で 1 段上げる
+        // 自動学習は、初期表示範囲になかったアプリを自分で探して開いた記録なので、1 回で 1 段引き上げる
         assertEquals(1, lift(0, rescued = true))
         assertEquals(2, lift(1, rescued = true))
-        // 上げる幅は段階の数で頭を打つ
+        // 引き上げる幅は段階の数で頭を打つ
         assertEquals(MatchStage.entries.size - 1, lift(100))
     }
 
     @Test
-    fun `段階を上げるのは、検索語が記録の語と同じか、英字で最後の 1 音を打ちかけた形のときだけ`() {
+    fun `段階を引き上げるのは、検索語が記録の語と同じか、英字で最後の 1 音を入力途中の形のときだけ`() {
         var memory = LearnedMemory.EMPTY
         repeat(3) { memory = memory.recorded(LearningDecision(pair("めーる", MAIL), emptyList()), NOW) }
 
@@ -169,7 +169,7 @@ class LearnedMemoryTest {
         assertEquals(2, lift("めーr"))
         assertEquals(2, lift("meru"))
         assertEquals(2, lift("mer"))
-        // 最後の 1 音に入る前の形・かなだけの途中の形・長い語・別の語では上げない（加点は同じ段階の中でだけ効く）
+        // 最後の 1 音に入る前の形・かなだけの途中の形・長い語・別の語では引き上げない（加点は同じ段階の中でだけ効く）
         assertEquals(0, lift("me"))
         assertEquals(0, lift("めー"))
         assertEquals(0, lift("めーるあぷり"))
@@ -179,18 +179,18 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `30 日使わなかった記録は、段階を上げる幅を 1 段減らす`() {
+    fun `30 日使わなかった記録は、段階を引き上げる幅を 1 段減らす`() {
         var memory = LearnedMemory.EMPTY
         repeat(3) { memory = memory.recorded(LearningDecision(pair("めーる", MAIL), emptyList()), NOW) }
         assertEquals(2, memory.stageLift(SearchQuery.of("めーる"), MAIL, NOW + 29 * DAY))
         assertEquals(1, memory.stageLift(SearchQuery.of("めーる"), MAIL, NOW + 30 * DAY))
-        // 1 回の救済は、古くなれば段階をまたがない
+        // 1 回の自動学習は、古くなれば段階を引き上げない
         val rescued = LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(pair("めーる", MAIL))), NOW)
         assertEquals(0, rescued.stageLift(SearchQuery.of("めーる"), MAIL, NOW + 30 * DAY))
     }
 
     @Test
-    fun `選び続けたアプリは段階をまたいで上がり、元の段階の差が大きいほど多くの選択が要る`() {
+    fun `選び続けたアプリは段階を引き上げて上がり、元の段階の差が大きいほど多くの選択が要る`() {
         // 「めーる」: メルカリ（ローマ字の緩い形の前方一致、段階 2）がメールのアプリ（ジャンル、段階 4）より上
         fun top(times: Int): String {
             var memory = LearnedMemory.EMPTY
@@ -212,7 +212,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `段階を上げたアプリの出た理由は元の当たり方のまま`() {
+    fun `段階を引き上げたアプリの一致項目は元の当たり方のまま`() {
         var memory = LearnedMemory.EMPTY
         repeat(3) { memory = memory.recorded(LearningDecision(pair("めーる", MAIL), emptyList()), NOW) }
         val first = engineWith(memory).search(SearchQuery.of("めーr")).first()
@@ -222,19 +222,19 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `印を付けた組は、選び続けた記録があっても段階を上げず、出さない`() {
+    fun `非表示設定を付けた組は、選び続けた記録があっても段階を引き上げず、表示しない`() {
         var memory = LearnedMemory.EMPTY
         repeat(5) { memory = memory.recorded(LearningDecision(pair("めーる", MAIL), emptyList()), NOW) }
         val marked = memory.suppressed(pair("めーる", MAIL), NOW)
         assertEquals(0, marked.stageLift(SearchQuery.of("めーる"), MAIL, NOW))
         assertFalse(labels(engineWith(marked), "めーる").contains("Gmail"))
-        // 印はその検索語の厳密形だけに効く。打ちかけの形では、印のない記録はないので上げない
+        // 非表示設定はその検索語の厳密形だけに効く。入力途中の形では、非表示設定のない記録はないので引き上げない
         assertEquals(0, marked.stageLift(SearchQuery.of("めーr"), MAIL, NOW))
         assertEquals("メルカリ", labels(engineWith(marked), "めーr").first())
     }
 
     @Test
-    fun `印を付けた組は、名前で一致する場合もその検索語では出さない`() {
+    fun `非表示設定を付けた組は、名前で一致する場合もその検索語では表示しない`() {
         val memory = LearnedMemory.EMPTY.suppressed(pair("ちず", CHIZU), NOW)
         val engine = engineWith(memory)
         assertFalse(labels(engine, "ちず").contains("地図"))
@@ -246,7 +246,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `印を付けた組は学習のキーを消し、加点もしない`() {
+    fun `非表示設定を付けた組は学習のキーを消し、加点もしない`() {
         val memory =
             LearnedMemory.EMPTY
                 .recorded(LearningDecision(pair("おかね", PAYPAY), listOf(pair("おかね", PAYPAY))), NOW)
@@ -254,11 +254,11 @@ class LearnedMemoryTest {
                 .suppressed(pair("おかね", PAYPAY), NOW)
         val engine = engineWith(memory)
         assertEquals(emptyList<SearchResult>(), engine.search(SearchQuery.of("おかね")))
-        // 印のない別の組（おかねかんり）は残り、「おかねか」ではそちらで出る
+        // 非表示設定のない別の組（おかねかんり）は残り、「おかねか」ではそちらで出る
         val partial = engine.search(SearchQuery.of("おかねか")).single()
         assertEquals("おかねかんり", partial.reason.matchedText.value)
         assertEquals(LearningConfig.DEFAULT.boostPerUse, memory.learnedBoost(SearchQuery.of("おか"), PAYPAY))
-        // 印のある組だけが当たる検索語では加点しない
+        // 非表示設定のある組だけが当たる検索語では加点しない
         val onlySuppressed =
             LearnedMemory.EMPTY
                 .recorded(
@@ -269,7 +269,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `印を付けた組は学習で戻さず、消せば印も消える`() {
+    fun `非表示設定を付けた組は学習で戻さず、消せば非表示設定も消える`() {
         val marked = LearnedMemory.EMPTY.suppressed(pair("おかね", PAYPAY), NOW)
         val again = marked.recorded(LearningDecision(null, listOf(pair("おかね", PAYPAY))), NOW + DAY)
         assertEquals(marked.records, again.records)
@@ -279,7 +279,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `救済を取り消すと記録する前に戻り、同じ組の選択の分は残る`() {
+    fun `自動学習を取り消すと記録する前に戻り、同じ組の選択の分は残る`() {
         val rescue = pair("てんき", WEATHER)
         val before = LearnedMemory.EMPTY.recorded(LearningDecision(rescue, emptyList()), NOW)
         val previous = before.records[rescue]
@@ -290,13 +290,13 @@ class LearnedMemoryTest {
         val okane = pair("おかね", PAYPAY)
         val onlyRescue = LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(okane)), NOW)
         assertTrue(onlyRescue.rescueUndone(okane, null, selection = null, at = NOW).records.isEmpty())
-        // 取り消す前に印を付けていたら、印を残す
+        // 取り消す前に非表示設定を付けていたら、非表示設定を残す
         val marked = onlyRescue.suppressed(okane, NOW)
         assertSame(marked, marked.rescueUndone(okane, null, selection = null, at = NOW))
     }
 
     @Test
-    fun `180 日使わなかった記録は消え、印の付いた組は残る（R5）`() {
+    fun `180 日使わなかった記録は消え、非表示設定の付いた組は残る（R5）`() {
         val memory =
             LearnedMemory.EMPTY
                 .recorded(LearningDecision(pair("ちず", MAPS), emptyList()), NOW)
@@ -310,7 +310,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `学習を重ね直すと前の学習を置き換え、プロファイルで絞っても印は残る`() {
+    fun `学習を重ね直すと前の学習を置き換え、プロファイルで絞っても非表示設定は残る`() {
         val first = LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(pair("おかね", PAYPAY))), NOW)
         val second =
             LearnedMemory.EMPTY
@@ -341,7 +341,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `読み込みは今の学習と合わせ、回数は大きいほうを取り、印を残す`() {
+    fun `読み込みは今の学習と合わせ、回数は大きいほうを取り、非表示設定を残す`() {
         val current =
             LearnedMemory.EMPTY
                 .recorded(LearningDecision(pair("ちず", MAPS), emptyList()), NOW)
@@ -357,9 +357,9 @@ class LearnedMemoryTest {
         val at = NOW + DAY
         val merged = current.merged(imported, at).records
 
-        // 回数は大きいほう（今の 2 回）。救済はファイルの側から残る
+        // 回数は大きいほう（今の 2 回）。自動学習はファイルの側から残る
         assertEquals(LearnedRecord(NormalizedText("ちず"), MAPS, 2, at, rescued = true), merged.getValue(pair("ちず", MAPS)))
-        // 今の印も、読み込んだ印も残る
+        // 今の非表示設定も、読み込んだ非表示設定も残る
         assertEquals(
             LearnedRecord(NormalizedText("ちず"), CHIZU, 2, at, rescued = false, suppressed = true),
             merged.getValue(pair("ちず", CHIZU)),
@@ -383,7 +383,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `古いファイルを読み込んでも、すぐには忘れない`() {
+    fun `古いファイルを読み込んでも、すぐには自動削除されない`() {
         val limit = LearningConfig.DEFAULT.forgetAfterMillis
         // 1 年前に書き出したファイル。記録の最後に使った時刻はさらに前
         val old = listOf(LearnedRecord(NormalizedText("ちず"), MAPS, 3, NOW - limit - 200 * DAY, rescued = false))
@@ -402,7 +402,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `全消去で印も含めてすべて消える`() {
+    fun `全消去で非表示設定も含めてすべて消える`() {
         val memory =
             LearnedMemory.EMPTY
                 .recorded(LearningDecision(pair("ちず", MAPS), emptyList()), NOW)
@@ -418,7 +418,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `64 コードポイントを超える語は選択も救済も記録しない`() {
+    fun `64 コードポイントを超える語は選択も自動学習も記録しない`() {
         for (word in listOf("あ", "𠮷")) {
             val allowed = pair(word.repeat(64), PAYPAY)
             val tooLong = pair(word.repeat(65), PAYPAY)
@@ -472,7 +472,7 @@ class LearnedMemoryTest {
     }
 
     @Test
-    fun `学習の使用時刻だけの更新は印や別のプロファイルの記録を変えず、時計も戻さない`() {
+    fun `学習の使用時刻だけの更新は非表示設定や別のプロファイルの記録を変えず、時計も戻さない`() {
         val learned = pair("おかね", PAYPAY)
         val marked = pair("しはらい", PAYPAY)
         val otherProfile = pair("おかね", PAYPAY.copy(profileSerial = 10))

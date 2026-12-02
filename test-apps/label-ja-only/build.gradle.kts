@@ -5,8 +5,8 @@ plugins {
 }
 
 android {
-    // aapt2 は既定の値のない資源を消し、マニフェストの参照を失敗にする（「removing resource … without required default value」）。
-    // 消さないよう指示して、values-ja/ にだけ名前のある APK を作る。古い道具や別の道具で組み立てたアプリには、この形のものがある
+    // aapt2 は既定の値のないリソースを消し、マニフェストの参照を失敗にする（「removing resource … without required default value」）。
+    // 消さないよう指示して、values-ja/ にだけ名前のある APK を作る。古いツールや別のツールでビルドしたアプリには、この形のものがある
     androidResources {
         additionalParameters += "--no-resource-removal"
     }

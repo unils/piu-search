@@ -19,7 +19,7 @@ import javax.inject.Inject
 /**
  * APK を、つないだすべての端末の [remotePath] に置く（入れはしない）。
  *
- * 計器テストが、テストの中から `pm install` でアプリを更新するため。端末の選び方は [AdbDevices]。
+ * インストルメンテーションテストが、テストの中から `pm install` でアプリを更新するため。端末の選び方は [AdbDevices]。
  */
 abstract class PushApkTask
     @Inject
@@ -30,7 +30,7 @@ abstract class PushApkTask
         @get:InputDirectory
         abstract val apkDirectory: DirectoryProperty
 
-        /** [apkDirectory] の中の APK を探す部品。 */
+        /** [apkDirectory] の中の APK を探すローダー。 */
         @get:Internal
         abstract val artifactsLoader: Property<BuiltArtifactsLoader>
 

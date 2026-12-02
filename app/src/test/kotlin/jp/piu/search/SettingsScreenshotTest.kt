@@ -21,7 +21,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// 設定画面のスクリーンショット（M5-01）。正解の画像は src/test/screenshots にあり、check で比べる
+// 設定画面のスクリーンショット（M5-01）。比較用の基準画像は src/test/screenshots にあり、check で比べる
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ja-rJP-w360dp-h640dp-xhdpi")
@@ -37,7 +37,7 @@ class SettingsScreenshotTest {
     @Test
     @Config(qualifiers = "ja-rJP-w360dp-h1800dp-xhdpi")
     fun settingsWholePage() {
-        // 縦に送る画面の全体。上に置く・理由を出さない・混ぜる、を選んだ状態
+        // 縦に送る画面の全体。上に置く・一致項目を出さない・混ぜる、を選んだ状態
         capture("settings_whole", SearchSettings(SearchBarPosition.TOP, showReasons = false, WorkProfileMode.MIXED))
     }
 

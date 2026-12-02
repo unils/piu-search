@@ -36,7 +36,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 
-// 画面を作り直しても（向きの変更など）、まだ出していない知らせを失わない（M5-02）。本物の記録の書き手で確かめる
+// 画面を作り直しても（向きの変更など）、まだ出していない通知を失わない（M5-02）。本物の記録のアクターで確かめる
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP", application = TestApplication::class, shadows = [OpenFlowTest.LauncherShadow::class])
 class RecreationTest {
@@ -86,7 +86,7 @@ class RecreationTest {
             )
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(7_000)
-            // 作り直した画面は今回の起動に属する。今回の知らせはこの画面では出さない
+            // 作り直した画面は今回の起動に属する。今回の通知はこの画面では出さない
             compose.onNodeWithText("取り消す").assertDoesNotExist()
             assertTrue(learned(pair)?.rescued == true)
             assertEquals(
@@ -109,7 +109,7 @@ class RecreationTest {
     @Test
     fun rescueNoticeSurvivesRecreation() {
         rescue(NOW)
-        // 知らせは数秒で下がるので、時計を止めて、出ている間に作り直す
+        // 通知は数秒で下がるので、時計を止めて、出ている間に作り直す
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
             compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
@@ -119,7 +119,7 @@ class RecreationTest {
             compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
             compose.onNodeWithText(NOTICE, substring = true).assertExists()
 
-            // 出し終えた知らせは、次に開いたときには出さない
+            // 出し終えた通知は、次に開いたときには出さない
             compose.onNodeWithText("取り消す").performClick()
             compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
             TestHooks.drain(container)
@@ -138,7 +138,7 @@ class RecreationTest {
         compose.mainClock.autoAdvance = false
         TestHooks.drain(container)
         lateinit var opened: ActivityScenario<SearchActivity>
-        // 保存の途中で次の画面が開く。保存の完了で知らせが流れてくる
+        // 保存の途中で次の画面が開く。保存の完了で通知が流れてくる
         TestHooks.pause {
             container.records.submit(
                 RecordsRequest.Open(LearningDecision(null, listOf(DENSHA)), DENSHA.app, NOW, mapOf(DENSHA to "乗換案内")),
@@ -190,7 +190,7 @@ class RecreationTest {
     fun noticesAreNotKeptAfterTheScreenCloses() {
         rescue(NOW)
         val scenario = ActivityScenario.launch(SearchActivity::class.java)
-        // アプリを開いたときと同じく、閉じる（作り直さない）。出しかけの知らせは戻さない
+        // アプリを開いたときと同じく、閉じる（作り直さない）。出しかけの通知は戻さない
         scenario.onActivity(Activity::finish)
         scenario.close()
         TestHooks.drain(container)
@@ -205,7 +205,7 @@ class RecreationTest {
 
         ActivityScenario.launch(LearnedListActivity::class.java).use { scenario ->
             TestHooks.drain(container)
-            // 一覧を読み終えてから記録の書き手を止め、読み込みが終わる前に画面を作り直す
+            // 一覧を読み終えてから記録のアクターを止め、読み込みが終わる前に画面を作り直す
             TestHooks.pause {
                 compose.onNodeWithTag(LEARNED_IMPORT_TAG).performClick()
                 scenario.onActivity { activity ->
@@ -221,7 +221,7 @@ class RecreationTest {
             }
             compose.onNodeWithText("1 件を読み込み、保存済みの学習データと合わせました（読み込まなかった記録 0 件）").assertExists()
         }
-        // 出し終える前に画面を閉じたので、箱には残る（次に開いたときに出す）
+        // 出し終える前に画面を閉じたので、ResultBox には残る（次に開いたときに出す）
         assertEquals(
             BackupOutcome.Imported::class,
             container.backupOutcome.current.value

@@ -32,7 +32,7 @@ android {
 
     sourceSets {
         // MigrationTestHelper は、書き出したスキーマの JSON をテストの assets から読む。
-        // Room の Gradle プラグインが足すのは計器テストの assets だけなので、Robolectric のテストにも足す
+        // Room の Gradle プラグインが足すのはインストルメンテーションテストの assets だけなので、Robolectric のテストにも足す
         getByName("test").assets.directories.add("schemas")
     }
 
@@ -40,7 +40,7 @@ android {
         // テストの assets（スキーマの JSON）を Robolectric に渡す
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            // Robolectric 4.17 は SDK 37 の像で JDK の内部（jdk.internal.access）に触れる（app と同じ回避策）
+            // Robolectric 4.17 は SDK 37 のイメージで JDK の内部（jdk.internal.access）に触れる（app と同じ回避策）
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
         }
     }
@@ -61,7 +61,7 @@ android {
 }
 
 room {
-    // スキーマの JSON をリポジトリで管理し、データベースの版を上げるときの移行のテストに使う
+    // スキーマの JSON をリポジトリで管理し、データベースのバージョンを上げるときの移行のテストに使う
     schemaDirectory("$projectDir/schemas")
 }
 
@@ -78,10 +78,10 @@ dependencies {
     api(project(":core:text"))
     api(project(":core:reading"))
     api(project(":core:search"))
-    // 記録の書き手が、写しの型（RecordsState・UserRecords）と頼みの型を公開する
+    // 記録のアクター（RecordsActor）が、スナップショットの型（RecordsState・UserRecords）とリクエストの型を公開する
     api(project(":core:state"))
 
-    // 記録の書き手が StateFlow・Deferred を公開するので api にする（Room から推移的に入っていたものを明示する）
+    // 記録のアクター（RecordsActor）が StateFlow・Deferred を公開するので api にする（Room から推移的に入っていたものを明示する）
     api(libs.kotlinx.coroutines.core)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
@@ -89,16 +89,16 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
-    // 書き出したスキーマの JSON から古い版のデータベースを作り、移行を確かめる（MigrationTestHelper）
+    // 書き出したスキーマの JSON から旧バージョンのデータベースを作り、移行を確かめる（MigrationTestHelper）
     testImplementation(libs.room.testing)
-    // 記録の書き手の順序と取り消しのテスト（仮想の時計の Dispatcher）
+    // 記録のアクター（RecordsActor）の順序と取り消しのテスト（仮想の時計の Dispatcher）
     testImplementation(libs.kotlinx.coroutines.test)
-    // 計器テスト（エミュレータの上）。本物の PackageManager と LauncherApps を相手にする
+    // インストルメンテーションテスト（エミュレータの上）。本物の PackageManager と LauncherApps を相手にする
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
-// 計器テストの前に、テスト用のアプリ（test-apps/）を端末に入れる。本物の PackageManager を相手に索引を確かめるため
+// インストルメンテーションテストの前に、テスト用のアプリ（test-apps/）を端末に入れる。本物の PackageManager を相手に索引を確かめるため
 tasks.named { it == "connectedDebugAndroidTest" }.configureEach {
     dependsOn(":test-apps:installTestApps")
 }

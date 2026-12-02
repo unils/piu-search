@@ -36,7 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 呼び出しの入口（ui.md の「呼び出し」）と長押しのメニュー（M3-03）を本物の Android で確かめる。
+// 起動経路（ui.md の「すばやく開く方法」）と長押しメニュー（M3-03）を本物の Android で確かめる。
 // アイコン・アシスタント・タイルのどれから何度呼んでも画面が 1 つにまとまること、既定のアシスタントの候補に入ること、
 // タイルから開けること、長押しからアプリ情報が開くこと、初回の案内のボタンで OS の設定が開くこと
 @OptIn(ExperimentalTestApi::class)
@@ -75,13 +75,13 @@ class EntryPointsInstrumentedTest {
             field.performTextInput("のりかえ")
             compose.waitUntil(DeviceShell.TIMEOUT_MILLIS) { fieldText() == "のりかえ" }
 
-            // 届いたことを見分ける印。画面は extra を読まない
+            // 届いたことを見分ける識別値。画面は extra を読まない
             context.startActivity(intent.putExtra(EXTRA_ENTRY, i))
 
             // 同じ画面が intent を受けるまで、Compose を読まずに待つ。
             // 受けるとき、画面は onPause → onNewIntent → onResume を通り、その間は Compose の木がテストから見えない
             // （ComposeRootRegistry は RESUMED の間だけ登録する）。間に読むと「No compose hierarchies found」で落ちる。
-            // 画面のスレッドで、印のある intent を受けて RESUMED に戻ったのを見れば、その遷移は済んでいる
+            // メインスレッドで、extra 付きの intent を受けて RESUMED に戻ったのを見れば、その遷移は済んでいる
             waitShowingFront("$name から呼んだ intent を受ける") {
                 onMain { first.intent.getIntExtra(EXTRA_ENTRY, -1) == i && first in searchActivities(Stage.RESUMED) }
             }
@@ -181,8 +181,8 @@ class EntryPointsInstrumentedTest {
         compose.onNode(hasText(transit) and hasClickAction()).performTouchInput { longClick() }
         compose.onNodeWithTag(rowActionTag(RowAction.APP_INFO)).performClick()
 
-        // そのアプリのページを頼み、OS の設定が前に出る
-        device.waitFor("アプリ情報を頼む") { started != null }
+        // そのアプリのページをリクエストし、OS の設定が前に出る
+        device.waitFor("アプリ情報をリクエストする") { started != null }
         assertEquals("package:${DeviceShell.TRANSIT}", started?.dataString)
         device.waitFor("設定が前に出る") { device.resumedActivityLines().any { "com.android.settings" in it } }
         // 新しいタスクにしないので、「戻る」で検索の画面に戻る
@@ -213,7 +213,7 @@ class EntryPointsInstrumentedTest {
     }
 
     /**
-     * 「戻る」を押して検索の画面に戻る。開いたばかりの窓は入力を受ける前に「戻る」を捨てる
+     * 「戻る」を押して検索画面に戻る。開いたばかりのウィンドウは入力を受ける前に「戻る」を捨てる
      * （ViewRootImpl の「Dropping event due to no window focus」。API 26 で起きた）ので、戻るまで押し直す。
      */
     private fun backToSearch() {
@@ -229,11 +229,11 @@ class EntryPointsInstrumentedTest {
     }
 
     /**
-     * 検索の画面が前に出て、窓に付くまで待つ。RESUMED になるのは窓に付く（最初の描画の）前で、
-     * Compose の木は窓に付いてからテストに見えるので、両方を待つ。
+     * 検索画面が前に出て、ウィンドウに付くまで待つ。RESUMED になるのはウィンドウに付く（最初の描画の）前で、
+     * Compose の木はウィンドウに付いてからテストに見えるので、両方を待つ。
      */
     private fun awaitResumedSearch(): SearchActivity {
-        waitShowingFront("検索の画面が前に出て窓に付く") {
+        waitShowingFront("検索画面が前に出てウィンドウに付く") {
             onMain {
                 searchActivities(Stage.RESUMED)
                     .singleOrNull()
@@ -269,7 +269,7 @@ class EntryPointsInstrumentedTest {
             .getOrNull(SemanticsProperties.EditableText)
             ?.text
 
-    /** 生きている検索の画面。[stages] を省くと、作られてから壊されるまでのすべて。画面のスレッドから呼ぶ。 */
+    /** 生きている検索の画面。[stages] を省くと、作られてから壊されるまでのすべて。メインスレッドから呼ぶ。 */
     private fun searchActivities(vararg stages: Stage = LIVE_STAGES): List<SearchActivity> {
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
         return stages.flatMap { monitor.getActivitiesInStage(it) }.filterIsInstance<SearchActivity>().distinct()

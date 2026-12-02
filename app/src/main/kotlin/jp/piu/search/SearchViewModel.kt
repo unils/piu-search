@@ -40,24 +40,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * [SearchViewModel] が使う部品。アプリの寿命の部品（[AppContainer]）が作り、テストでは偽物を入れる。
+ * [SearchViewModel] が使う部品。プロセス存続中の部品（[AppContainer]）が作り、テストでは偽物を入れる。
  *
- * @property index 索引の書き手
- * @property records 記録の書き手
+ * @property index 索引のアクター
+ * @property records 記録のアクター
  * @property profiles プロファイルの状態
- * @property refreshProfiles プロファイルの読み直しを頼む（前面への復帰）
+ * @property refreshProfiles プロファイルの読み直しをリクエストする（前面への復帰）
  * @property settings 設定
  * @property dismissOnboarding 初回の案内を閉じたことを覚える
- * @property openRecordFailed 前にアプリを開いたときの記録の保存に失敗したか。開くと画面は閉じるので、次の画面にも出すためアプリの寿命に置く
- * @property searchForeground 検索画面が前面か。プロファイルの放送の後に同期するかの判断に使う
+ * @property openRecordFailed 前にアプリを開いたときの記録の保存に失敗したか。開くと画面は閉じるので、次の画面にも出すためプロセス存続中の部品に置く
+ * @property searchForeground 検索画面が前面か。プロファイルのブロードキャストの後に同期するかの判断に使う
  * @property launcher OS への起動
- * @property messages 画面が閉じても出す知らせ
+ * @property messages 画面が閉じても出す通知
  * @property analyzer 漢字の検索語に読みを付ける形態素解析器
- * @property appScope アプリの寿命の scope。受理した起動と、結果を画面の寿命に結び付けない頼みをここで動かす（画面のスレッドの Dispatcher）
- * @property readingDispatcher 読みを付ける 1 本の裏のスレッド
- * @property derivedDispatcher 派生の索引を作る 1 本の裏のスレッド
+ * @property appScope プロセス存続中の `CoroutineScope`。受理した起動と、結果を画面の寿命に結び付けないリクエストをここで動かす（メインスレッドの Dispatcher）
+ * @property readingDispatcher 読みを付ける 1 本のバックグラウンドスレッド
+ * @property derivedDispatcher 派生インデックスを作る 1 本のバックグラウンドスレッド
  * @property clock 今の時刻（エポックからのミリ秒）。起動の記録の新しさと、学習の出来事の時刻
- * @property timing 計測の印
+ * @property timing 計測の記録
  */
 class SearchDependencies(
     val index: IndexPort,
@@ -82,19 +82,19 @@ class SearchDependencies(
  * 検索の画面の状態とセッションを構成の変更の間も保つ ViewModel。
  *
  * 索引・記録・プロファイル・設定の流れと、自分の持つ検索語・タブ・全アプリの表示から [uiState] を作る。
- * 入力の流れは画面のスレッドで受け、変化のたびに 1 か所（[refresh]）で作り直す。宣言的な `combine` にしないのは、
+ * 入力の流れはメインスレッドで受け、変化のたびに 1 か所（[refresh]）で作り直す。宣言的な `combine` にしないのは、
  * 作り直すたびに学習のセッションへ「見えていた上位」を送るので、計算の回数とスレッドを決めておく必要があるため。
- * 索引の状態と知らせだけの変化では照合をやり直さない（[publish]）。
+ * 索引の状態と通知だけの変化では照合をやり直さない（[publish]）。
  *
- * 照合は軽い（アプリ 500 個で 0.2 ms ほど）ので、入力のたびに画面のスレッドで行う。
+ * 照合は軽い（アプリ 500 個で 0.2 ms ほど）ので、入力のたびにメインスレッドで行う。
  * 漢字の検索語は、まず表記のままで結果を出し、[SearchDependencies.readingDispatcher] で読みを付けてから出し直す（matching.md の「検索語の扱い」）。
  * 読みは検索語だけで確かめ、当てるときは最新の索引・学習・タブ・表示で照合し直す。
  *
- * 派生の索引（[IndexDeriver]）は裏で作り、採る直前に今の入力と比べる。完成を待つ間も、今のプロファイルと設定で出す行と起動の受付を絞る
+ * 派生インデックス（[IndexDeriver]）はバックグラウンドで作り、採る直前に今の入力と比べる。完成を待つ間も、今のプロファイルと設定で出す行と起動の受付を絞る
  * （消えたプロファイルや「出さない」にした仕事用のアプリを、完成の前から出さない・開かない）。
  *
- * アプリを開く流れ（[open]）は、記録の保存と OS への要求をアプリの寿命の scope で最後まで行う。画面が閉じても、受理した起動は続ける。
- * [savedState] には今の検索語だけを置き、セッションの入力の列と起動中の印は保存しない。
+ * アプリを開く流れ（[open]）は、記録の保存と OS への要求をプロセス存続中の `CoroutineScope` で最後まで行う。画面が閉じても、受理した起動は続ける。
+ * [savedState] には今の検索語だけを置き、セッションの入力の列と起動処理中フラグは保存しない。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
@@ -105,7 +105,7 @@ class SearchViewModel(
 ) : ViewModel() {
     private val records get() = deps.records
 
-    // 以下は画面のスレッドだけで読み書きする
+    // 以下はメインスレッドだけで読み書きする
     private var query: String = savedState.get<String>(KEY_QUERY).orEmpty()
     private var showingAllApps = false
     private var profileTab = ProfileTab.PERSONAL
@@ -146,7 +146,7 @@ class SearchViewModel(
 
     private val finishes = MutableSharedFlow<ScreenToken>(extraBufferCapacity = 1)
 
-    /** 受理した起動を OS が受け付けた後に、閉じる画面。自分の札のときだけ閉じる（回転で作り直した画面は閉じない）。 */
+    /** 受理した起動を OS が受け付けた後に、閉じる画面。自分の Activity インスタンスの識別値のときだけ閉じる（回転で作り直した画面は閉じない）。 */
     val finishRequests: SharedFlow<ScreenToken> = finishes.asSharedFlow()
 
     init {
@@ -179,7 +179,7 @@ class SearchViewModel(
         query = raw
         savedState[KEY_QUERY] = raw
         showingAllApps = false
-        // 作り直しの知らせは、その画面で打ち始めるまで出す
+        // 作り直しの通知は、その画面で打ち始めるまで出す
         if (raw.isNotEmpty()) rebuiltShown = false
         refresh(typed = true)
     }
@@ -202,7 +202,7 @@ class SearchViewModel(
 
     /**
      * 新しく呼び出されたときの状態に戻す: 空の検索語・個人用・検索の結果（ui.md の「画面の振る舞い」「仕事用プロファイル」）。
-     * 画面が残っているところへ呼び出し直されたとき（`onNewIntent`）に使う。起動中の印も解く（古い完了で新しい検索を閉じないため）。
+     * 画面が残っているところへ呼び出し直されたとき（`onNewIntent`）に使う。起動処理中フラグも解除する（古い完了で新しい検索を閉じないため）。
      */
     fun reset() {
         tracker.closed()
@@ -233,7 +233,7 @@ class SearchViewModel(
     }
 
     /**
-     * 検索画面が前に出た（`onStart`）。前面の知らせを書き手に送り、記録の読み直しと忘却（180 日）を頼み、プロファイルを読み直す。
+     * 検索画面が前に出た（`onStart`）。前面の通知をアクターに送り、記録の読み直しと期限切れデータの自動削除（R5、180 日）をリクエストし、プロファイルを読み直す。
      * 回転でも呼ぶ（0.2.0 と同じく、開くたびに一覧を観測する）。
      */
     fun onScreenStarted() {
@@ -252,7 +252,7 @@ class SearchViewModel(
         if (opening == null) startSession()
     }
 
-    /** 検索画面が裏に回った（`onStop`）。構成の変更でなければ、打った文字の列を残さない。 */
+    /** 検索画面がバックグラウンドに回った（`onStop`）。構成の変更でなければ、打った文字の列を残さない。 */
     fun onScreenStopped(changingConfigurations: Boolean) {
         screenStarted = false
         deps.searchForeground.value = false
@@ -271,7 +271,7 @@ class SearchViewModel(
         )
     }
 
-    /** [row] に「この語では出さない」の印を付ける（今の検索語の厳密形と、行のアプリ）。 */
+    /** [row] に非表示設定（「この検索語では表示しない」）を付ける（今の検索語の厳密形と、行のアプリ）。 */
     fun suppress(row: ResultRow) {
         val pair = suppressionOf(row)
         deps.appScope.launch { report(records.request(RecordsRequest.Suppress(pair, deps.clock()))) }
@@ -283,7 +283,7 @@ class SearchViewModel(
         deps.appScope.launch { report(records.request(RecordsRequest.Remove(pair))) }
     }
 
-    /** 救済の知らせ [notice] を取り消す。保存に失敗したら知らせを残し、もう一度取り消せる。 */
+    /** 自動学習（R2）の通知 [notice] を取り消す。保存に失敗したら通知を残し、もう一度取り消せる。 */
     fun undo(notice: RescueNotice) {
         undoing += notice.id
         deps.appScope.launch {
@@ -294,7 +294,7 @@ class SearchViewModel(
         }
     }
 
-    /** [notice] を出し終えた（押した・時間が過ぎた・打ち始めた）。取り消しの保存中なら消費しない（取り消しの材料を保つため）。 */
+    /** [notice] を出し終えた（押した・時間が過ぎた・打ち始めた）。取り消しの保存中なら消費しない（取り消し用の変更前データを保つため）。 */
     fun noticeDone(notice: RescueNotice) {
         dismissed += notice.id
         if (notice.id !in undoing) records.consumeNotice(notice.id)
@@ -306,12 +306,12 @@ class SearchViewModel(
         deps.dismissOnboarding()
     }
 
-    /** 記録の DB を作り直した知らせを出した。書き手の印を下ろす（この画面では打ち始めるまで出し続ける）。 */
+    /** 記録の DB を作り直した通知を出した。アクターのフラグを下ろす（この画面では打ち始めるまで出し続ける）。 */
     fun rebuiltNoticeShown() {
         records.acknowledgeRebuilt()
     }
 
-    /** [row] のアプリ情報を開けなかった。索引が古い見込みなので同期を頼む。 */
+    /** [row] のアプリ情報を開けなかった。索引が古い見込みなので同期をリクエストする。 */
     fun appInfoFailed(row: ResultRow) {
         deps.messages.show(UserMessage.AppInfoFailed(row.label))
         deps.index.requestSync()
@@ -325,17 +325,17 @@ class SearchViewModel(
     /**
      * [app] を開く（architecture.md の「起動」）。画面 [screen] が出していた行から経路と学習の組を決める。
      *
-     * 選んだ時点で表示名・時刻・学習の判断を固定してセッションを終え、起動中の印を立てる。記録の保存（学習と起動の記録の 1 つの頼み）→
-     * OS への要求はアプリの寿命の scope で最後まで行う。保存に失敗してもアプリは開き、救済の Toast は保存の成功と OS の受付の両方の後にだけ出す。
+     * 選んだ時点で表示名・時刻・学習の判断を固定してセッションを終え、起動処理中フラグを立てる。記録の保存（学習と起動の記録の 1 つのリクエスト）→
+     * OS への要求はプロセス存続中の `CoroutineScope` で最後まで行う。保存に失敗してもアプリは開き、自動学習（R2）の Toast は保存の成功と OS の受付の両方の後にだけ出す。
      * 一時停止中の仕事用アプリへの要求は、学習にも起動の記録にも数えない（OS の再開の確認で取り消されたかが分からないため）。
-     * 成否によらず、その起動の印を解く。閉じるのは元の画面だけで、呼び直しの後の画面は古い完了で閉じない。
+     * 成否によらず、その起動処理中フラグを解除する。閉じるのは元の画面だけで、呼び直しの後の画面は古い完了で閉じない。
      */
     fun open(
         app: AppId,
         screen: ScreenToken,
     ) {
         if (cleared || opening != null) return
-        // 派生の索引を待つ間に消えた・隠したプロファイルのアプリは開かない
+        // 派生インデックスを待つ間に消えた・隠したプロファイルのアプリは開かない
         if (app.profileSerial !in visibleSerials()) return
         val accepted = deps.timing.now()
         val request = openRequest(app)
@@ -344,8 +344,8 @@ class SearchViewModel(
         val decision = finishSession(request)
         val ticket = OpenTicket(screen)
         opening = ticket
-        // 今出している前の知らせは、この画面で出し終えたものとして消費する。保留に入ると画面から消え、閉じたときにも消費されないため。
-        // 今回の起動で生じる知らせだけを、次の検索に残す
+        // 今出している前の通知は、この画面で出し終えたものとして消費する。保留に入ると画面から消え、閉じたときにも消費されないため。
+        // 今回の起動で生じる通知だけを、次の検索に残す
         state.value.notices.filter { it.id !in undoing }.forEach {
             dismissed += it.id
             records.consumeNotice(it.id)
@@ -361,7 +361,7 @@ class SearchViewModel(
                 } else {
                     null
                 }
-            // 一時停止中の要求は保存しないので、前の失敗の知らせを変えない
+            // 一時停止中の要求は保存しないので、前の失敗の通知を変えない
             if (prepared.recordsChoice) deps.openRecordFailed.value = result !is RecordsResult.Success
             deps.timing.launchRequested(accepted, recorded = prepared.recordsChoice)
             if (!prepared.launch()) {
@@ -391,7 +391,7 @@ class SearchViewModel(
         sessionActive = false
         tracker.closed()
         readingJob?.cancel()
-        // 画面を閉じたら、出しかけの知らせを消費する（作り直しではないので、次の画面に持ち越さない）
+        // 画面を閉じたら、出しかけの通知を消費する（作り直しではないので、次の画面に持ち越さない）
         state.value.notices
             .filter { it.id !in undoing }
             .forEach { records.consumeNotice(it.id) }
@@ -406,7 +406,7 @@ class SearchViewModel(
             else -> emptyList()
         }.firstOrNull { it.app == app }?.label
 
-    /** [app] を開く頼み。今出しているものから経路と、行を出した学習の組を決める。 */
+    /** [app] を開くリクエスト。今出しているものから経路と、行を出した学習の組を決める。 */
     internal fun openRequest(app: AppId): OpenRequest {
         val route =
             when (content) {
@@ -418,7 +418,7 @@ class SearchViewModel(
         return OpenRequest(app, route, query, learnedPair = learned)
     }
 
-    /** [row] に「この語では出さない」を選んだときの組: 今の検索語の厳密形と、行のアプリ（R4 の印は厳密形が等しいときだけ効く）。 */
+    /** [row] に「この検索語では表示しない」を選んだときの組: 今の検索語の厳密形と、行のアプリ（R4 の非表示設定は厳密形が等しいときだけ効く）。 */
     internal fun suppressionOf(row: ResultRow): LearnedPair = LearnedPair(SearchQuery.of(query).strict, row.app)
 
     /** [row] を出した学習の組。学習のキーで出ていなければ null。今の検索語でなく、当たった学習の語（前方一致なら長いほう）を消す。 */
@@ -468,7 +468,7 @@ class SearchViewModel(
             }
 
             historyChanged -> {
-                // 起動の記録だけの変化では、派生の索引を作り直さず、順位の信号だけを更新する
+                // 起動の記録だけの変化では、派生インデックスを作り直さず、順位の信号だけを更新する
                 updateSignals()
                 refresh()
             }
@@ -542,7 +542,7 @@ class SearchViewModel(
 
     private val hasIndex: Boolean get() = (derived?.input?.index?.size ?: 0) > 0
 
-    // 今のプロファイルと設定で出してよい番号。派生の索引の完成を待たずに、行と起動の受付に効かせる
+    // 今のプロファイルと設定で出してよい番号。派生インデックスの完成を待たずに、行と起動の受付に効かせる
     private fun visibleSerials(): Set<Long> =
         if (profileTab == ProfileTab.WORK && showsProfileSwitch) {
             profiles.work
@@ -564,7 +564,7 @@ class SearchViewModel(
         wantedReading = null
         content = computeContent(typed)
         publish()
-        // 出してから読みを頼む（読みがすぐ終わる Dispatcher でも、表記だけの結果で読みの結果を上書きしないため）
+        // 出してから読みをリクエストする（読みがすぐ終わる Dispatcher でも、表記だけの結果で読みの結果を上書きしないため）
         wantedReading?.let { (raw, searchQuery) -> startReading(raw, searchQuery) }
     }
 
@@ -677,7 +677,7 @@ class SearchViewModel(
                 SearchContent.AllApps(ordered.map { it.app.toRow() }, sections).also { nameOrderCache = target to it }
             }
         if (list.rows.all { it.app.profileSerial in allowed }) return list
-        // 派生の索引の完成を待つ間だけ、出してはいけない行を除いて頭文字の索引を作り直す
+        // 派生インデックスの完成を待つ間だけ、出してはいけない行を除いて頭文字インデックスを作り直す
         val rows = list.rows.filter { it.app.profileSerial in allowed }
         val sections = ArrayList<AllAppsSection>()
         val sectionOf = list.sectionOfRows()
@@ -732,7 +732,7 @@ class SearchViewModel(
             )
     }
 
-    // 混ぜて出すときだけ、仕事用の行に印を付ける。切り替えで仕事用を選んでいる間は全部が仕事用なので、読み上げを冗長にしない
+    // 混ぜて出すときだけ、仕事用の行にフラグを付ける。切り替えで仕事用を選んでいる間は全部が仕事用なので、読み上げを冗長にしない
     private fun isMixedWork(app: AppId): Boolean = workProfileMode == WorkProfileMode.MIXED && app.profileSerial in profiles.work
 
     private fun SearchResult.toRow(): ResultRow =
@@ -740,7 +740,7 @@ class SearchViewModel(
 
     private fun IndexedApp.toRow(): ResultRow = ResultRow(id, label, isWork = isMixedWork(id))
 
-    // 受理した起動 1 つ。比べるのは参照（呼び直しで解いた後の古い完了を見分ける）
+    // 受理した起動リクエストの識別値。比べるのは参照（呼び直しで解除した後の古い完了を見分ける）
     private class OpenTicket(
         val screen: ScreenToken,
     )

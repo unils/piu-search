@@ -6,7 +6,7 @@ import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
 
 /**
- * 計器テストの相手の端末を、`installDebug` や `connectedDebugAndroidTest` と同じ決まりで選ぶ。
+ * インストルメンテーションテストの相手の端末を、`installDebug` や `connectedDebugAndroidTest` と同じ決まりで選ぶ。
  *
  * 環境変数 `ANDROID_SERIAL` があればその端末だけ、なければ `adb devices` で使えるすべての端末。
  */

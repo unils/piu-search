@@ -41,7 +41,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-// 学習の一覧の画面（M4-03）: 行の作り方・削除と全消去の操作・スクリーンショット
+// 学習データの一覧画面（M4-03）: 行の作り方・削除と全消去の操作・スクリーンショット
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ja-rJP-w360dp-h640dp-xhdpi")
@@ -142,7 +142,7 @@ class LearnedListScreenTest {
         compose.onNodeWithTag(LEARNED_CLEAR_TAG).performSemanticsAction(SemanticsActions.OnClick)
         compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
         compose.waitForIdle()
-        // 確かめの窓は別の窓に出るので、画面全体を撮る
+        // 確認ダイアログは別のウィンドウに出るので、画面全体を撮る
         captureScreenRoboImage("src/test/screenshots/learned_clear_dialog.png")
     }
 
@@ -175,7 +175,7 @@ class LearnedListScreenTest {
         compose.mainClock.advanceTimeBy(SNACKBAR_MILLIS)
         compose.waitForIdle()
         // 後の結果も出し直して出し終える。前の結果の終わりに渡すのは前の結果で、後の結果を取り違えない
-        // （画面はこれを結果の箱の消費に渡すので、前の結果の終わりで後の結果は消えない。ResultBoxTest）
+        // （画面はこれを ResultBox の消費に渡すので、前の結果の終わりで後の結果は消えない。ResultBoxTest）
         assertEquals("b", shown.last())
         assertEquals(listOf<Any>("b"), shown.filter { it == "b" })
         assertTrue(shown.all { it == "a" || it == "b" })

@@ -39,9 +39,9 @@ public data class Profiles(
 )
 
 /**
- * プロファイルの状態の流れ（[profiles]）。アプリの寿命で仕事用プロファイルの放送（追加・削除・一時停止・再開）を受け、読み直す。
+ * プロファイルの状態のストリーム（[profiles]）。アプリの寿命で仕事用プロファイルのブロードキャスト（追加・削除・一時停止・再開）を受け、読み直す。
  *
- * 存在の一覧（`UserManager.getUserProfiles`）は持たない。記録と索引の書き手は、頼みと同期のたびに自分で問い合わせる。
+ * 存在の一覧（`UserManager.getUserProfiles`）は持たない。記録と索引のアクターは、リクエストと同期のたびに自分で問い合わせる。
  * 画面は「自分と仕事用の番号だけを出す」ので、消えたプロファイルは `getProfiles` から消えた時点で隠れる。
  * 問い合わせが失敗したら前の値を保つ（失敗を「仕事用なし」に丸めると、仕事用のアプリが一瞬消えるため）。
  */
@@ -58,7 +58,7 @@ public class ProfileWatcher internal constructor(
         dispatcher: CoroutineContext = Dispatchers.IO,
     ) : this(context.applicationContext, scope, dispatcher, deviceReader(context.applicationContext))
 
-    // 最初の値は同期で読む。非同期にすると、仕事用のある利用者で切り替えが遅れて現れる（0.2.0 も画面のスレッドで読んでいた）
+    // 最初の値は同期で読む。非同期にすると、仕事用のある利用者で切り替えが遅れて現れる（0.2.0 もメインスレッドで読んでいた）
     private val state = MutableStateFlow(readOrNull() ?: Profiles(0, emptySet(), workPaused = false))
 
     /** 今のプロファイルの状態。同じ値は配らない。 */
@@ -67,7 +67,7 @@ public class ProfileWatcher internal constructor(
     private val broadcasts = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /**
-     * 放送を受けて読み直し終えたこと。値が変わらない放送（再開で番号が同じ、など）も流す。
+     * ブロードキャストを受けて読み直し終えたこと。値が変わらないブロードキャスト（再開で番号が同じ、など）も流す。
      * 記録の整理と索引の同期のきっかけに使う（[StateFlow] は同じ値を配らないので、[profiles] だけでは再試行の機会がない）。
      */
     public val changes: SharedFlow<Unit> = broadcasts.asSharedFlow()
@@ -88,7 +88,7 @@ public class ProfileWatcher internal constructor(
         }
 
     init {
-        // 続けて届いた頼みは 1 回の読み直しにまとめる（間の値は画面に要らない）
+        // 続けて届いたリクエストは 1 回の読み直しにまとめる（間の値は画面に要らない）
         scope.launch(dispatcher) {
             for (request in requests) {
                 val broadcast = fromBroadcast.getAndSet(false)
@@ -98,7 +98,7 @@ public class ProfileWatcher internal constructor(
         }
     }
 
-    /** 放送の受け取りを始める。2 度呼んでも 1 つしか登録しない。画面のスレッドから呼ぶ。 */
+    /** ブロードキャストの受信を始める。2 度呼んでも 1 つしか登録しない。メインスレッドから呼ぶ。 */
     public fun start() {
         if (started) return
         val filter =
@@ -111,18 +111,18 @@ public class ProfileWatcher internal constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            // OS だけが送れる放送なので、自前の権限を追加する ContextCompat の旧版向け登録は使わない
+            // OS だけが送れるブロードキャストなので、自前の権限を追加する ContextCompat の旧版向け登録は使わない
             context.registerReceiver(receiver, filter)
         }
         started = true
     }
 
-    /** 読み直しを頼む（裏で）。前面への復帰で呼ぶ（放送を取りこぼした場合に備える）。 */
+    /** 読み直しをリクエストする（バックグラウンドスレッドで）。フォアグラウンド復帰で呼ぶ（ブロードキャストを取りこぼした場合に備える）。 */
     public fun refresh() {
         requests.trySend(Unit)
     }
 
-    /** 受け取りを終える。プロセスの寿命より短いテストで登録を片付けるために使う。 */
+    /** 受信を終える。プロセスの寿命より短いテストで登録を片付けるために使う。 */
     public fun close() {
         if (!started) return
         context.unregisterReceiver(receiver)

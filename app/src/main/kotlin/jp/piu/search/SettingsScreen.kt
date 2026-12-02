@@ -45,46 +45,46 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 
-/** テストから設定画面を探すための印。 */
+/** テストから設定画面を探すためのテストタグ。 */
 const val SETTINGS_TAG = "settings"
 
-/** テストから「出た理由の表示」の切り替えを探すための印。 */
+/** テストから「一致項目を表示する」の切り替えを探すためのテストタグ。 */
 const val SETTINGS_SHOW_REASONS_TAG = "settings_show_reasons"
 
-/** テストから「学習の一覧」を探すための印。 */
+/** テストから「学習データの一覧」を探すためのテストタグ。 */
 const val SETTINGS_LEARNED_TAG = "settings_learned"
 
-/** テストから起動の記録の削除を探すための印。 */
+/** テストから起動の記録の削除を探すためのテストタグ。 */
 const val SETTINGS_CLEAR_HISTORY_TAG = "settings_clear_history"
 
-/** テストから起動の記録の削除を確定するボタンを探すための印。 */
+/** テストから起動の記録の削除を確定するボタンを探すためのテストタグ。 */
 const val SETTINGS_CLEAR_HISTORY_CONFIRM_TAG = "settings_clear_history_confirm"
 
-/** テストから「案内をもう一度見る」を探すための印。 */
+/** テストから「案内をもう一度見る」を探すためのテストタグ。 */
 const val SETTINGS_ONBOARDING_AGAIN_TAG = "settings_onboarding_again"
 
-/** テストからソースの URL を探すための印。 */
+/** テストからソースの URL を探すためのテストタグ。 */
 const val SETTINGS_SOURCE_TAG = "settings_source"
 
-/** テストから「ライセンス」を探すための印。 */
+/** テストから「ライセンス」を探すためのテストタグ。 */
 const val SETTINGS_LICENSES_TAG = "settings_licenses"
 
-/** テストから「索引の状態」を探すための印。 */
+/** テストから「索引の状態」を探すためのテストタグ。 */
 const val SETTINGS_INDEX_STATUS_TAG = "settings_index_status"
 
-/** テストから検索窓の位置の選択肢を探すための印。 */
+/** テストから検索窓の位置の選択肢を探すためのテストタグ。 */
 fun searchBarOptionTag(position: SearchBarPosition): String = "settings_search_bar_${position.name}"
 
-/** テストから仕事用プロファイルの扱いの選択肢を探すための印。 */
+/** テストから仕事用プロファイルの扱いの選択肢を探すためのテストタグ。 */
 fun workProfileOptionTag(mode: WorkProfileMode): String = "settings_work_${mode.name}"
 
 /**
  * 設定画面の操作。
  *
  * @property onSearchSettingsChange 検索の画面の設定を変えたとき。すぐ保存する
- * @property onOpenLearned 「学習の一覧」を押したとき
+ * @property onOpenLearned 「学習データの一覧」を押したとき
  * @property onOpenAssistantSettings 既定のアシスタントを選ぶ OS の設定画面を開く
- * @property onRequestTile タイルを足すよう OS に頼む。頼めない版（Android 12 以前）なら null
+ * @property onRequestTile タイルを足すよう OS にリクエストする。リクエストできない版（Android 12 以前）なら null
  * @property onShowOnboardingAgain 「案内をもう一度見る」を押したとき
  * @property onOpenSource ソースの URL を押したとき
  * @property onOpenLicenses 「ライセンス」を押したとき
@@ -107,7 +107,7 @@ class SettingsActions(
  * 設定の「索引の状態」の 1 行に出す件数。
  *
  * @property apps 索引のアプリの数
- * @property issues 読めていない情報の件数
+ * @property issues 取得・生成エラーの件数
  */
 data class IndexSummary(
     val apps: Int,
@@ -115,7 +115,7 @@ data class IndexSummary(
 )
 
 /**
- * 設定画面（ui.md の「設定画面」）: 検索窓の位置・出た理由の表示・仕事用プロファイルのアプリ・学習・呼び出しの設定・索引の状態・このアプリについて。
+ * 設定画面（ui.md の「設定画面」）: 検索窓の位置・一致項目の表示・仕事用プロファイルのアプリ・学習と起動の記録・すばやく開く方法・索引の状態・このアプリについて。
  *
  * 選んだらすぐ保存し、確定のボタンは置かない。検索の画面に戻ると、その場で効く。
  *
@@ -134,7 +134,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     indexSummary: IndexSummary = IndexSummary(0, 0),
 ) {
-    // 向きを変えても、削除を確かめる窓を残す。
+    // 向きを変えても、確認ダイアログを残す。
     var confirmingClearHistory by rememberSaveable { mutableStateOf(false) }
     if (confirmingClearHistory) {
         AlertDialog(
@@ -155,7 +155,7 @@ fun SettingsScreen(
             },
         )
     }
-    // testTag を画面の外（UiAutomator）から resource-id として引けるようにする。R8 を通した版の計器テスト（:release-test）が使う
+    // testTag を画面の外（UiAutomator）から resource-id として引けるようにする。R8 を通した版のインストルメンテーションテスト（:release-test）が使う
     Surface(modifier = modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         ReadableWidth {
             Column(

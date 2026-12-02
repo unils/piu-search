@@ -26,11 +26,11 @@ public data class IndexedApp(
  *
  * 照合は入力 1 回ごとに走るので、キーを比べる相手（かなと英字・ローマ字・ジャンル）ごとに平たい配列へ並べ直しておき、
  * 照合の中ではオブジェクトをたどらず、変換もしない。表示名の順も作るときに求めておく。
- * 索引を作り直したら、新しいインスタンスに差し替える（architecture.md の「索引の作成と更新」の 5）。
+ * 索引を作り直したら、新しいインスタンスに差し替える（architecture.md の「索引の作成と更新」）。
  * 学習（[withLearning]）を変えたときも、学習を重ねた新しいインスタンスに差し替える。
  *
  * @param apps アプリとキー
- * @param suppressed 「この語では出さない」の印のある組（learning.md の R4）。検索語の厳密形がその組の検索語と等しいとき、そのアプリを結果から除く
+ * @param suppressed 検索語ごとの非表示設定のある組（learning.md の R4）。検索語の厳密形がその組の検索語と等しいとき、そのアプリを結果から除く
  */
 public class SearchIndex(
     apps: List<IndexedApp>,
@@ -38,7 +38,7 @@ public class SearchIndex(
 ) {
     internal val apps: List<IndexedApp> = apps.toList()
 
-    /** 印のある組（[restrictedTo] と [withLearning] で引き継ぐ）。 */
+    /** 非表示設定のある組（[restrictedTo] と [withLearning] で引き継ぐ）。 */
     private val suppressedPairs: List<LearnedPair> = suppressed.toList()
 
     /** 検索語の厳密形 → その検索語で出さないアプリの番号（[apps] の添え字）。 */
@@ -75,7 +75,7 @@ public class SearchIndex(
                     SearchKeyKind.LEARNED -> {
                         text.add(appIndex, key)
                         // ローマ字で打っても学習が効くよう、かなの学習の語はローマ字の表にも置く（「おかね」を学んだら okane でも出す）。
-                        // 出た理由には学習した語そのものを出す
+                        // 一致項目には学習した語そのものを出す
                         learnedRomaji(key)?.let { (romajiKey, prefixLengths) ->
                             romaji.add(appIndex, romajiKey, shown = key.text.value, prefixLengths = prefixLengths)
                         }
@@ -87,8 +87,8 @@ public class SearchIndex(
                     }
 
                     SearchKeyKind.PACKAGE_NAME -> {
-                        // 語の読み（かな。ブランド表から）も提供元の段に置く。表には一般の英語（map・weather）もあり、名前の段に置くと
-                        // 「まっぷ」でパッケージ名に map を持つアプリが、名前の語の頭で当たるアプリより上に出るため
+                        // 語の読み（かな。ブランド名辞書から）も提供元の段に置く。辞書には一般の英語（map・weather）もあり、名前の段に置くと
+                        // 「まっぷ」でパッケージ名に map を持つアプリが、名前の単語境界で当たるアプリより上に出るため
                         val reading = !key.text.value.isRomajiOnly()
                         text.add(appIndex, key, providerTier = reading || key.text.value in commonPackageWords)
                         if (reading) addProviderRomaji(romaji, appIndex, key)
@@ -119,7 +119,7 @@ public class SearchIndex(
     /** 索引のアプリの数。 */
     public val size: Int get() = apps.size
 
-    // 学習の一覧で、記録のアプリの表示名を引くときだけ作る
+    // 学習データの一覧で、記録のアプリの表示名を引くときだけ作る
     private val labels: Map<AppId, String> by lazy { apps.associate { it.id to it.label } }
 
     /** [app] の表示名。索引にない（消えた）アプリなら null。 */
@@ -141,8 +141,8 @@ public class SearchIndex(
     /**
      * 学習 [memory] を重ねた索引（learning.md の R3・R4）。前に重ねた学習は捨てて、[memory] で置き換える。
      *
-     * - 救済になったことがある組（[LearnedRecord.rescued]）の検索語を、アプリの [SearchKeyKind.LEARNED] のキーにする
-     * - 印のある組は、キーにせず、その検索語で出さない組にする
+     * - 自動学習になったことがある組（[LearnedRecord.rescued]）の検索語を、アプリの [SearchKeyKind.LEARNED] のキーにする
+     * - 非表示設定のある組は、キーにせず、その検索語で表示しない組にする
      *
      * 索引にないアプリの記録は使わない（消えたアプリの記録は [memory] に残る）。加点は [LearnedMemory.learnedBoost] が別に受け持つ。
      */
@@ -173,7 +173,7 @@ public class SearchIndex(
         /** 空の索引。索引を読み込む前に使う。 */
         public val EMPTY: SearchIndex = SearchIndex(emptyList())
 
-        /** [entries] から [generator] でキーを作って索引にする。形態素解析器を使うので裏のスレッドで呼ぶ。 */
+        /** [entries] から [generator] でキーを作って索引にする。形態素解析器を使うのでバックグラウンドスレッドで呼ぶ。 */
         public fun build(
             entries: List<AppEntry>,
             generator: SearchKeyGenerator,
@@ -216,9 +216,9 @@ private fun learnedRomaji(key: SearchKey): Pair<SearchKey, IntArray>? {
 /**
  * 比べる相手が同じキーを並べた平たい表。添え字 i が 1 つのキー。
  *
- * @property shown 出た理由に出す文字列。ふつうは [text] と同じで、ローマ字の表の学習・提供元の読みのキーは、元の語（かな）にする
+ * @property shown 一致項目に出す文字列。ふつうは [text] と同じで、ローマ字の表の学習・提供元の読みのキーは、元の語（かな）にする
  * @property prefixLengths ローマ字の表の学習のキーだけ: 学習した語の頭から i + 1 字をローマ字にした長さ。ほかのキーは空
- * @property latin 英字と数字だけのキーか（頭文字・飛ばし一致の相手。ローマ字の表では使わない）
+ * @property latin 英字と数字だけのキーか（頭文字・部分列一致の相手。ローマ字の表では使わない）
  * @property providerTier 提供元の段（[MatchStage.PROVIDER]）にだけ当てるキーか。提供元のキーと、多くのアプリに共通するパッケージ名の語
  */
 internal class KeyTable(

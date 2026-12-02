@@ -13,10 +13,10 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
 /**
- * アプリの署名の証明書の主体の DN を読む（M6-01。提供元のキーの材料）。権限は要らない。
+ * アプリの署名証明書の主体の DN を読む（M6-01。提供元の検索キーの元データ）。権限は要らない。
  *
- * - `GET_SIGNING_CERTIFICATES` の今の署名者（`apkContentsSigners`）と、鍵を替えたアプリの前の鍵（`signingCertificateHistory`）
- * - 仕事用プロファイルにしかないパッケージは `PackageManager` から引けないので、APK のファイル（`sourceDir`）から読む
+ * - `GET_SIGNING_CERTIFICATES` の今の署名者（`apkContentsSigners`）と、署名鍵を替えたアプリの前の鍵（`signingCertificateHistory`）
+ * - 仕事用プロファイルにしかないパッケージは `PackageManager` から引けないので、APK ファイル（`sourceDir`）から読む
  *
  * 署名の真偽を確かめる用途ではない（検索の手がかりにするだけ）ので、偽の署名の問題（Lint の PackageManagerGetSignatures）は当たらない。
  */
@@ -24,11 +24,11 @@ public class SignerReader(
     private val packageManager: PackageManager,
 ) {
     /**
-     * [activity] のパッケージの署名者の DN（RFC 2253 の形）。読めなければ元の型の例外か、符号つきの例外で知らせる。
+     * [activity] のパッケージの署名者の DN（RFC 2253 の形）。読めなければ元の型の例外か、理由のコード付きの例外で伝える。
      *
      * - 自分のプロファイル: `PackageManager` から引く。`NameNotFoundException`（一覧の後に消えた。一時的）はそのまま投げ、
-     *   APK のファイルの読み取りに流さない。流すと、消えたアプリが `ARCHIVE_UNREADABLE`（決定的）に化けるため
-     * - 仕事用: APK のファイルから読む。解釈できなければ [MaterialCauses.ARCHIVE_UNREADABLE]
+     *   APK ファイルの読み取りに流さない。流すと、消えたアプリが `ARCHIVE_UNREADABLE`（同一条件で再現）に化けるため
+     * - 仕事用: APK ファイルから読む。解釈できなければ [MaterialCauses.ARCHIVE_UNREADABLE]
      * - 署名が空なら [MaterialCauses.NO_SIGNERS]
      */
     public fun read(activity: LaunchableActivity): List<String> {
@@ -73,7 +73,7 @@ public class SignerReader(
             .distinct()
     }
 
-    // CertificateException は元の型のまま投げる（決定的。証明書は APK が替わるまで同じ）
+    // CertificateException は元の型のまま投げる（同一条件で再現。証明書は APK が替わるまで同じ）
     private fun subjectOf(signature: Signature): String {
         val certificate =
             CertificateFactory

@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-// 0.2.0 以前の piu.db（版 1〜6。書き出したスキーマで作る）を、記録の DB の版 7 に移行する
+// 0.2.0 以前の piu.db（バージョン 1〜6。書き出したスキーマで作る）を、記録 DB のバージョン 7 に移行する
 @RunWith(AndroidJUnit4::class)
 class RecordsMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -41,7 +41,7 @@ class RecordsMigrationTest {
     @Test
     fun version6IsMigratedTo7KeepingTheRecordsAndDroppingTheIndex() {
         old.createDatabase(FILE, 6).use(::insertVersion6Rows)
-        // 移行の後の表の形が 7.json と同じで、索引の表が残っていないこと（validateDroppedTables）
+        // 移行後のテーブル構造が 7.json と同じで、索引テーブルが残っていないこと（validateDroppedTables）
         records.runMigrationsAndValidate(FILE, 7, true, Migration6To7).close()
         withRawDatabase(context, FILE) { db ->
             assertEquals(TOKEN, db.stringOf("SELECT token FROM installation WHERE id = 0"))
@@ -52,7 +52,7 @@ class RecordsMigrationTest {
     @Test
     fun aMigrationEndedHalfwayLeavesVersion6AndTheNextOpenFinishesIt() {
         old.createDatabase(FILE, 6).use(::insertVersion6Rows)
-        // 本物の移行を最後の DDL（列の追加）まで当てた直後に終了する。Room は移行を 1 つのトランザクションで当てるので、すべて戻る
+        // 本物の移行を最後の DDL（列の追加）まで適用した直後に終了する。Room は移行を 1 つのトランザクションで適用するので、すべて戻る
         val interrupted =
             object : Migration(6, 7) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -77,7 +77,7 @@ class RecordsMigrationTest {
             assertEquals(2L, db.count("SELECT COUNT(*) FROM learned"))
             assertEquals(1L, db.count("SELECT COUNT(*) FROM launch_stat"))
         }
-        // 次は製品と同じ開き方（版 6 までの移行の後ろに 6 → 7）で開く
+        // 次は本番と同じ開き方（バージョン 6 までの移行の後ろに 6 → 7）で開く
         assertRecordsAreKept()
         withRawDatabase(context, FILE) { db ->
             assertEquals(7L, db.count("PRAGMA user_version"))
@@ -85,7 +85,7 @@ class RecordsMigrationTest {
         }
     }
 
-    // 0.1.x の各版の DB を、1 段ずつ書き出したスキーマと比べながら版 6 まで進め、版 7 で開く
+    // 0.1.x の各バージョンの DB を、1 段階ずつ書き出したスキーマと比べながらバージョン 6 まで進め、バージョン 7 で開く
     @Test
     fun everyOlderVersionIsMigratedStepByStepAndKeepsTheRecordsOfItsTables() {
         for (start in 1..5) {
@@ -96,7 +96,7 @@ class RecordsMigrationTest {
         }
     }
 
-    // 製品の経路: 開始の版のまま、記録の DB の開き方（版 1〜6 の移行の後ろに 6 → 7）で一度に版 7 へ開く
+    // 本番の経路: 開始バージョンのまま、記録 DB の開き方（バージョン 1〜6 の移行の後ろに 6 → 7）で一度にバージョン 7 へ開く
     @Test
     fun everyOlderVersionIsOpenedAtOnceByTheProductPath() {
         for (start in 1..5) {
@@ -105,8 +105,8 @@ class RecordsMigrationTest {
         }
     }
 
-    // 印のない版（3 以前）は転送と区別できないので、仕事用の記録を捨てて自分の記録だけを残す（0.2.0 の初回の更新と同じ）。
-    // 印のある版（4・5）は、移行の後も同じ UUID の印が残り、印のファイルと一致するので仕事用の記録も残す
+    // インストール識別子のないバージョン（3 以前）は端末間移行と区別できないので、仕事用の記録を捨てて自分の記録だけを残す（0.2.0 の初回の更新と同じ）。
+    // 識別子のあるバージョン（4・5）は、移行の後も同じ UUID の識別子が残り、識別子ファイルと一致するので仕事用の記録も残す
     private fun assertOlderRecordsAreOpened(start: Int) {
         markWith(TOKEN)
         val db = RecordsDatabase.open(context, FILE, allowMainThread = true, ownSerial = { ME })
@@ -124,7 +124,7 @@ class RecordsMigrationTest {
                     )
                 }
             assertEquals(
-                "版 $start の学習",
+                "バージョン $start の学習",
                 learned,
                 stored.learned.records.values
                     .toSet(),
@@ -135,19 +135,19 @@ class RecordsMigrationTest {
                 } else {
                     mapOf(MY_APP to LaunchRecord(3, 2000)) + if (marked) mapOf(WORK_APP to LaunchRecord(5, 2500)) else emptyMap()
                 }
-            assertEquals("版 $start の起動の記録", launches, stored.launches.records)
+            assertEquals("バージョン $start の起動の記録", launches, stored.launches.records)
         } finally {
             db.close()
         }
         withRawDatabase(context, FILE) { raw ->
-            assertEquals("版 $start", 7L, raw.count("PRAGMA user_version"))
-            // 版 4・5 は移行の前の印がそのまま残る。3 以前は、整理の後に印のファイルの値が入る
-            assertEquals("版 $start の印", TOKEN, raw.stringOf("SELECT token FROM installation WHERE id = 0"))
+            assertEquals("バージョン $start", 7L, raw.count("PRAGMA user_version"))
+            // バージョン 4・5 は移行の前の識別子がそのまま残る。3 以前は、整理の後に識別子ファイルの値が入る
+            assertEquals("バージョン $start のインストール識別子", TOKEN, raw.stringOf("SELECT token FROM installation WHERE id = 0"))
         }
         context.deleteDatabase(FILE)
     }
 
-    // 同じ端末の更新: 印のファイルは 0.2.0 が書いたもので、DB の印と一致する。仕事用の記録も残す
+    // 同じ端末の更新: 識別子ファイルは 0.2.0 が書いたもので、DB の識別子と一致する。仕事用の記録も残す
     private fun assertRecordsAreKept() {
         markWith(TOKEN)
         val db = RecordsDatabase.open(context, FILE, allowMainThread = true, ownSerial = { ME })
@@ -187,7 +187,7 @@ class RecordsMigrationTest {
         db.execSQL("INSERT INTO learned VALUES ('よみ', '${WORK_APP.packageName}', 'Main', $WORK, 1, 1000, 0, 0)")
     }
 
-    // 版 [version] にある表にだけ行を入れる（launch_stat は 2、learned は 3、installation は 4 から）
+    // バージョン [version] にあるテーブルにだけ行を入れる（launch_stat は 2、learned は 3、installation は 4 から）
     private fun insertOlderRows(
         db: SupportSQLiteDatabase,
         version: Int,

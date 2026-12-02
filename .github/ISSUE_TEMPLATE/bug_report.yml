@@ -7,14 +7,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        報告ありがとうございます。同じ不具合の issue がないか、先に確かめてください。
-        探したアプリが出てこないときは「検索で見つからない」の様式を使ってください。
+        ご報告ありがとうございます。同じ不具合の Issue がすでにないか、先に確認してください。
+        探したアプリが見つからないときは、「検索で見つからない」のテンプレートを使ってください。
 
   - type: input
     id: version
     attributes:
-      label: アプリの版
-      description: 設定の画面の「このアプリについて」にある「版」
+      label: アプリのバージョン
+      description: 設定画面の「このアプリについて」に表示されている「バージョン」を入力してください。
       placeholder: "例: 0.0.2 (2)"
     validations:
       required: true
@@ -22,20 +22,20 @@ body:
   - type: input
     id: device
     attributes:
-      label: 端末と Android の版
-      placeholder: "例: Galaxy A54 / Android 14（カスタム ROM なら、その名前と版も）"
+      label: 端末と Android のバージョン
+      placeholder: "例: Galaxy A54 / Android 14（カスタム ROM の場合は、その名前とバージョンも）"
     validations:
       required: true
 
   - type: dropdown
     id: source
     attributes:
-      label: 入れた経路
+      label: インストールした経路
       options:
         - GitHub Releases
         - IzzyOnDroid
         - F-Droid
-        - ソースからビルドした
+        - ソースからビルド
         - その他
     validations:
       required: true
@@ -43,10 +43,10 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: 起こす手順
+      label: 再現手順
       placeholder: |
         1. クイック設定のタイルから開く
-        2. 「ちず」と打つ
+        2. 「ちず」と入力する
         3. ...
     validations:
       required: true
@@ -54,21 +54,21 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: 期待した動き
+      label: 期待する動作
     validations:
       required: true
 
   - type: textarea
     id: actual
     attributes:
-      label: 実際の動き
-      description: 画面の写しがあれば貼ってください。入っているアプリの一覧が写っている場合は、出してよい範囲に切り取ってください
+      label: 実際の動作
+      description: スクリーンショットがあれば貼ってください。インストール済みのアプリ一覧が写っている場合は、公開してよい範囲に切り取ってください。
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: ログ（あれば）
-      description: "`adb logcat` の出力など。落ちたときは `FATAL EXCEPTION` の前後"
+      label: 診断情報・ログ（あれば）
+      description: "設定の「索引の状態」からコピーした報告用の診断情報や、`adb logcat` の出力などがあれば貼ってください。強制終了した場合は `FATAL EXCEPTION` の前後が役立ちます。"
       render: text

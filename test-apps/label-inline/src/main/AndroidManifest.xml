@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
-     表示名をマニフェストに直に書いたアプリ（資源でない名前）。別の言語の名前は正常な不在で、欠けにならない
+     表示名をマニフェストに直に書いたアプリ（リソースでない名前）。別の言語の名前は「ないことが決まっているもの」として、取得・生成エラーにならない
      （architecture.md の「失敗の分け方」）
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

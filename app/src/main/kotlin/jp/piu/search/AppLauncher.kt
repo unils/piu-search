@@ -64,7 +64,7 @@ class AppLauncher(
                     Log.w(TAG, "開けなかった: ${e.javaClass.simpleName}")
                     false
                 } catch (e: SecurityException) {
-                    // 入口が書き出されていない・プロファイルが別のグループになった。索引が古い
+                    // 起動用 Activity が書き出されていない・プロファイルが別のグループになった。索引が古い
                     Log.w(TAG, "開けなかった: ${e.javaClass.simpleName}")
                     false
                 }

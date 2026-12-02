@@ -14,7 +14,7 @@ import jp.piu.search.core.state.RescueNotice
  *
  * @property app アプリの識別子
  * @property label 表示名
- * @property reason 出た理由。名前で一致したとき・空の検索語の一覧では null（ui.md の「一致した項目は表示名以外で一致したときだけ」）
+ * @property reason 一致項目。名前で一致したとき・空の検索語の一覧では null（ui.md の「一致した項目は表示名以外で一致したときだけ」）
  * @property isWork 個人用と混ぜて出している中の仕事用の行。読み上げで個人用の同名のアプリと区別する
  */
 data class ResultRow(
@@ -63,7 +63,7 @@ sealed interface SearchContent {
      * すべてのアプリ（ui.md の「すべてのアプリ」）。選んでいるプロファイルのアプリを名前の順に並べる。
      *
      * @property rows 並べた順の行。先頭が一覧の上端
-     * @property sections 頭文字の索引。[rows] の順に並ぶ
+     * @property sections 頭文字インデックス。[rows] の順に並ぶ
      */
     data class AllApps(
         val rows: List<ResultRow>,
@@ -72,7 +72,7 @@ sealed interface SearchContent {
 }
 
 /**
- * 「すべてのアプリ」の頭文字の索引の 1 つ。
+ * 「すべてのアプリ」の頭文字インデックスの 1 つ。
  *
  * @property label 見出し（`A`・`あ`・`#` など）
  * @property firstRow その見出しの最初の行の、[SearchContent.AllApps.rows] での位置
@@ -92,7 +92,7 @@ enum class ProfileTab {
 }
 
 /**
- * アプリを開いた経路。学習で、すべてのアプリから開いた（救済。learning.md の R2）かを見分けるのに使う。
+ * アプリを開いた経路。学習で、すべてのアプリから開いた（自動学習。learning.md の R2）かを見分けるのに使う。
  *
  * @property learning 学習の判定に渡す経路
  */
@@ -126,12 +126,12 @@ enum class RowAction(
     /** この行を出した学習の記録を消す。学習のキーで出ている行だけ。 */
     FORGET_LEARNING(R.string.menu_forget_learning),
 
-    /** 学習の一覧を開く。どの行にも出す（設定画面の「学習」と同じ画面）。 */
+    /** 学習データの一覧を開く。どの行にも出す（設定画面の「学習データの一覧」と同じ画面）。 */
     MANAGE_LEARNING(R.string.menu_manage_learning),
 }
 
 /**
- * アプリを開く頼み。開く前に、経路と検索語で学習を判定する（[SearchViewModel.open]）。
+ * アプリを開くリクエスト。開く前に、経路と検索語で学習を判定する（[SearchViewModel.open]）。
  *
  * @property app 開くアプリ
  * @property route 開いた経路
@@ -154,10 +154,10 @@ data class OpenRequest(
  * @property profileSwitch 「個人用｜仕事用」の切り替え。仕事用プロファイルがあり、設定が「切り替えて検索する」のときだけ
  * @property workPausedNotice 仕事用プロファイルが一時停止中で、そのアプリが今の結果に出うるか
  * @property searchBarOnTop 検索窓を上に置く（設定）
- * @property showReasons 出た理由を行に出す（設定）
+ * @property showReasons 一致項目を行に出す（設定）
  * @property onboardingShown 初回の案内を出すか
- * @property notices 出す救済の知らせ
- * @property indexNotice 索引の知らせ
+ * @property notices 出す自動学習（R2）の通知
+ * @property indexNotice 索引に関する通知
  * @property openRecordFailed 前にアプリを開いたときの記録の保存に失敗した
  * @property recordsRebuilt 記録の DB が壊れていたので、新しく始めた
  * @property focusKey 呼び出し直されるたびに増える数。検索窓へ入力を向け直す合図
@@ -181,5 +181,5 @@ data class SearchUiState(
     val topResult: AppId? get() = (content as? SearchContent.Results)?.rows?.firstOrNull()?.app
 }
 
-/** Activity が作る、その画面 1 つを指す札。保存しない（回転で作り直した画面は別の札になり、古い起動の完了で閉じない）。 */
+/** Activity が作る、その画面 1 つを指す Activity インスタンスの識別値。保存しない（回転で作り直した画面は別の識別値になり、古い起動の完了で閉じない）。 */
 class ScreenToken

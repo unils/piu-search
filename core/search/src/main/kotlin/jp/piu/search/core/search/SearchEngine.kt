@@ -9,14 +9,14 @@ import jp.piu.search.core.text.NormalizedText
  *
  * 並べ方:
  *
- * 1. 段階（[MatchStage]。完全一致 → 前方一致 → 語の頭からの一致 → ジャンル → 部分一致 → 頭文字・飛ばし一致 → 提供元）。
- *    学習で段階を上げたアプリ（[RankingSignals.stageLift]、learning.md の R6）は、元の段階から上げた幅だけ上の段階に置く
- * 2. 同じ段階の中で、学習で上げたアプリを先に。上げたアプリどうしは元の段階の上のほうを先に
+ * 1. 段階（[MatchStage]。完全一致 → 前方一致 → 単語境界からの前方一致 → ジャンル → 部分一致 → 頭文字・部分列一致 → 提供元）。
+ *    学習で段階を引き上げたアプリ（[RankingSignals.stageLift]、learning.md の R6）は、元の段階から引き上げた幅だけ上の段階に置く
+ * 2. 同じ段階の中で、学習で引き上げたアプリを先に。引き上げたアプリどうしは元の段階の上のほうを先に
  * 3. 同じ段階の中で、厳密形の一致を先に、緩い形の一致を直後に
  * 4. 点（キーの種類の重み ＋ 学習の加点 ＋ 起動の回数と新しさの加点）の高い順
  * 5. 表示名の順（同じ点でも毎回同じ順になるように）
  *
- * アプリ 1 つに複数のキーが当たったら、最も上に並ぶ当たり方を 1 つ選び、それを出た理由にする。
+ * アプリ 1 つに複数のキーが当たったら、最も上に並ぶ当たり方を 1 つ選び、それを一致項目にする。
  *
  * 照合は入力 1 回ごとに呼ぶ。形態素解析・正規表現・検索語の変換はここでは行わない（[SearchQuery] と [SearchIndex] が前もって済ませる）。
  * キーを順になめる。アプリ 500 個（キー 4 千個ほど）で 1 回 0.2 ms ほど（JVM。`SearchEnginePerformanceTest`）で済み、
@@ -25,7 +25,7 @@ import jp.piu.search.core.text.NormalizedText
  *
  * @property index 照らす索引
  * @property vocabulary ジャンルの語彙
- * @property signals 学習と起動の記録による加点（[LaunchHistory.asRankingSignals]）。学習のキーと印は [index] に重ねる（[SearchIndex.withLearning]）
+ * @property signals 学習と起動の記録による加点（[LaunchHistory.asRankingSignals]）。学習のキーと非表示設定は [index] に重ねる（[SearchIndex.withLearning]）
  * @property config 重みと上限（仮の値）
  */
 public class SearchEngine(
@@ -180,7 +180,7 @@ public class SearchEngine(
     }
 
     /**
-     * 頭文字・飛ばし一致（段階 6）: 英字の検索語 [query] の字を、英字のキーが順に含む（`gmp` → `googlemaps`）。
+     * 頭文字・部分列一致（段階 6）: 英字の検索語 [query] の字を、英字のキーが順に含む（`gmp` → `googlemaps`）。
      *
      * 1 字目はキーの頭か語の頭に当てる。どこからでも拾うと、短い英字の検索語がほとんどのキーに当たるため。
      */
@@ -217,7 +217,7 @@ public class SearchEngine(
         best: Best,
     ): List<SearchResult> {
         val matched = ArrayList<Int>()
-        // 印のある組は、名前で一致しても、その検索語では出さない（learning.md の R4）
+        // 非表示設定のある組は、名前で一致しても、その検索語では表示しない（learning.md の R4）
         val suppressed = index.suppressedFor(query.strict.value)
         for (app in 0 until index.size) if (best.stage[app] != NO_MATCH && app !in suppressed) matched.add(app)
         val score = IntArray(index.size)
@@ -227,7 +227,7 @@ public class SearchEngine(
             score[app] = best.weight[app] + signals.learnedBoost(query, id) + signals.usageBoost(id)
             lift[app] = signals.stageLift(query, id).coerceIn(0, best.stage[app])
         }
-        // 上げた幅が元の段階の差に届けば、その段階のアプリより先に並ぶ（差が 2 段なら 2 段上げて逆転する）。
+        // 引き上げた幅が元の段階の差に届けば、その段階のアプリより先に並ぶ（差が 2 段なら 2 段引き上げて逆転する）。
         // 学習のない検索語は lift が 0 なので、並びは段階 → 形 → 点のまま
         matched.sortWith(
             compareBy<Int> { best.stage[it] - lift[it] }
@@ -348,7 +348,7 @@ public class SearchEngine(
 /**
  * キー [key] と検索語の当たり方（[MatchStage] の ordinal）。当たらなければ -1。
  *
- * [prefixQuery] で前方・語の頭・部分の一致を、[completeQuery] で完全一致を見る（ローマ字では途中の形と完結した形が違うことがある）。
+ * [prefixQuery] で前方・単語境界からの前方・部分の一致を、[completeQuery] で完全一致を見る（ローマ字では途中の形と完結した形が違うことがある）。
  * 段階 5（部分一致）は [allowSubstring] のときだけ見る。
  */
 internal fun stageOf(

@@ -18,13 +18,13 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  * テスト用のアプリ（`test-apps/` の下のモジュール）の共通の設定。
  *
  * パッケージ名は [PACKAGE_PREFIX] に、モジュール名からハイフンを除いたものを足す（`two-launchers` → `…testapp.twolaunchers`）。
- * パッケージ名にはハイフンを使えず、モジュール名は Gradle の勧める小文字とハイフンの形にしているため。中身はマニフェストと資源だけで、
+ * パッケージ名にはハイフンを使えず、モジュール名は Gradle の勧める小文字とハイフンの形にしているため。中身はマニフェストとリソースだけで、
  * Activity のクラスとアイコンは `:test-apps:common` から取る。
- * 計器テストの前に端末へ入れる相手で、配布物には入らない。
+ * インストルメンテーションテストの前に端末へ入れる相手で、配布物には入らない。
  *
- * `src/update` を持つモジュールには、更新の試験用の版（build type の [UPDATE_BUILD_TYPE]）も作る。
- * debug と同じ鍵で署名し、`versionCode` を [UPDATE_VERSION_CODE] に上げ、`src/update` の資源（名前を変えるなど）で上書きした版。
- * `pushUpdateApk` が端末の [UPDATE_APK_DIR] に置き、計器テストが `pm install -r` で入れて更新を起こす。
+ * `src/update` を持つモジュールには、更新テスト用のビルド（build type の [UPDATE_BUILD_TYPE]）も作る。
+ * debug と同じ鍵で署名し、`versionCode` を [UPDATE_VERSION_CODE] に上げ、`src/update` のリソース（名前を変えるなど）で上書きした版。
+ * `pushUpdateApk` が端末の [UPDATE_APK_DIR] に置き、インストルメンテーションテストが `pm install -r` で入れて更新を起こす。
  */
 class TestAppPlugin : Plugin<Project> {
     override fun apply(project: Project) {
@@ -58,13 +58,13 @@ class TestAppPlugin : Plugin<Project> {
             }
             if (hasUpdate) {
                 buildTypes.create(UPDATE_BUILD_TYPE) {
-                    // debug の鍵で署名し、入っている debug の版を上書きできるようにする
+                    // debug の鍵で署名し、入っている debug 版を上書きできるようにする
                     initWith(buildTypes.getByName("debug"))
                     // :test-apps:common（ライブラリ）は debug と release しか持たない
                     matchingFallbacks += "debug"
                 }
             }
-            // ソースがなくても、AGP は Java のコンパイルのタスクに JDK を求める。本体と同じ JDK と出力の版にする
+            // ソースがなくても、AGP は Java のコンパイルのタスクに JDK を求める。本体と同じ JDK と出力バージョンにする
             compileOptions {
                 val target = JavaVersion.toVersion(version("jvmTarget"))
                 sourceCompatibility = target
@@ -87,7 +87,7 @@ class TestAppPlugin : Plugin<Project> {
         project.extensions.configure(ApplicationAndroidComponentsExtension::class.java) {
             val components = this
             beforeVariants { variant ->
-                // 端末に入れるのは debug（と更新の試験用の版）だけ。release とテストの variant は作らず、check を軽くする
+                // 端末に入れるのは debug（と更新テスト用のビルド）だけ。release とテストの variant は作らず、check を軽くする
                 variant.enable = variant.buildType == "debug" || variant.buildType == UPDATE_BUILD_TYPE
                 variant.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE]?.enable = false
                 variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = false
@@ -96,7 +96,7 @@ class TestAppPlugin : Plugin<Project> {
                 variant.outputs.forEach { it.versionCode.set(UPDATE_VERSION_CODE) }
                 project.tasks.register("pushUpdateApk", PushApkTask::class.java) {
                     group = "install"
-                    description = "更新の試験用の版を端末の $UPDATE_APK_DIR に置く"
+                    description = "更新テスト用の APK を端末の $UPDATE_APK_DIR に置く"
                     apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
                     artifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
                     adb.set(components.sdkComponents.adb)
@@ -116,13 +116,13 @@ class TestAppPlugin : Plugin<Project> {
         /** Activity とアイコンを持つ共通のライブラリ。 */
         const val COMMON_PATH = ":test-apps:common"
 
-        /** 更新の試験用の版の build type。 */
+        /** 更新テスト用のビルドの build type。 */
         const val UPDATE_BUILD_TYPE = "update"
 
-        /** 更新の試験用の版の `versionCode`。debug の版は 1。 */
+        /** 更新テスト用のビルドの `versionCode`。debug 版は 1。 */
         const val UPDATE_VERSION_CODE = 2
 
-        /** 更新の試験用の版を置く、端末の上のディレクトリ（`piu-testapp-<モジュール名>-update.apk`）。シェルのユーザーが書けて、`pm install` が読める場所。 */
+        /** 更新テスト用の APK を置く、端末の上のディレクトリ（`piu-testapp-<モジュール名>-update.apk`）。シェルのユーザーが書けて、`pm install` が読める場所。 */
         const val UPDATE_APK_DIR = "/data/local/tmp"
     }
 }
