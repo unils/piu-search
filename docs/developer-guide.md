@@ -138,15 +138,24 @@ detekt が `Could not initialize class ...PluginEnabler` で落ちたときは�
 
 ### 仕事用プロファイル
 
-仕事用プロファイルのインストルメンテーションテストを手元で実行するときは、エミュレータで次のようにプロファイルを作ってテスト用アプリを入れる。AVD に残るため、終わったら `adb shell pm remove-user 10` で削除する。
+仕事用プロファイルのインストルメンテーションテスト（`app` の `WorkProfileInstrumentedTest`）を手元で実行するときは、先にテスト用アプリを入れてから `tools/work-profile/create.sh` でテスト用の仕事用プロファイルを用意し、計測用の引数（instrumentation argument）`requireWorkProfile=true` を付けて実行する。
 
 ```bash
-adb shell pm create-user --profileOf 0 --managed work   # 作られたユーザー ID（例: 10）を控える
-adb shell am start-user 10
-adb shell cmd package install-existing --user 10 <パッケージ名>
+./gradlew :test-apps:installTestApps
+tools/work-profile/create.sh
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.requireWorkProfile=true
 ```
 
-作成したプロファイルは、コマンドの終了コードだけでなく端末のユーザー一覧でも確認する。
+`tools/work-profile/create.sh` は、テスト用の DPC（デバイスポリシーを管理するアプリ）を使わず、shell の権限で `pm create-user --profileOf 0 --managed piu-test-work` を実行して仕事用プロファイルを作成し、個人用に入っているテスト用アプリを仕事用にもインストールする（API 28 と 37 のエミュレータで確認）。作成前に個人用にテスト用アプリがあるかを確認し、作成後に途中で失敗した場合はその回に作成したプロファイルを削除する。すでに `piu-test-work` があれば作成せずにそれを使い、別の名前の仕事用プロファイルがあれば何も変えずに停止する。プロファイルが動き出したかは、API 28 の `am start-user` が `-w`（動き出すまで待つ）を受け付けないため、`am get-started-user-state <番号>` が `RUNNING_UNLOCKED`（ロック解除まで完了）になるまで待つ。
+
+テストの前提の扱いと注意点は次のとおりである。
+
+- **引数 `requireWorkProfile`**: `-Pandroid.testInstrumentationRunnerArguments.requireWorkProfile=true` を渡すと、仕事用プロファイルがない場合やテスト用アプリが入っていない場合に仕事用プロファイルのテストを失敗にする。渡さない場合は、ログに記録して正常に戻る（手元の端末や、仕事用プロファイルを用意しない CI の枠向け。Assume で飛ばすと AGP の結果 XML に failure として残り紛らわしいため、この形にしている）。仕事用プロファイルは、クローンなど他の種類のプロファイルと取り違えないよう、`pm list users` の管理対象のフラグ（`0x20`）で見分ける
+- **検証内容とプロファイル削除の安全策**: `WorkProfileInstrumentedTest` では、結果の切り替え・一時停止中の起動時の確認・仕事用の設定画面に加え、一時停止を解いた後に同じ画面のままアプリ自身の同期で仕事用の結果と一覧状態 `COMPLETE` が戻ること、および画面を開いたまま仕事用プロファイルを消したときに画面から仕事用の切り替えと「仕事用アプリに N 件」が消え、保存された記録（`piu.db`）から古いシリアル番号の学習・非表示設定・起動の記録がなくなって個人用の学習が残り、索引から仕事用のプロファイル別パッケージと一覧状態がなくなることを確認する。仕事用プロファイルを消すテストは、参加者の端末にある本物の仕事用プロファイルを消さないよう、`requireWorkProfile=true` かつプロファイル名が `piu-test-work`（テスト用に作成したもの）のときだけ動き、消す直前にも番号と名前を再確認する。消した後はテスト内で同じ名前のプロファイルを作り直すため、終了時のユーザー番号は開始時と変わる
+- **API 28 での一時停止**: 一時停止の確認は `UiAutomation.adoptShellPermissionIdentity` を使うため API 29 以上でのみ行い、API 28 では記録して戻る（成功として数えられる）
+- **API 37 のエミュレータで画面が潰れる現象**: 再起動せずにテストを続けて回すと、仕事用プロファイルの操作（仕事用の Activity を前に出す・一時停止・仕事用の設定画面）の後に、キーボード（IME）のウィンドウに表示の切り替えのアニメーションが残ったままになり、画面が潰れる（全ノードの高さが 0 になる）ことがある。エミュレータを再起動すると直る（CI は起動直後に 1 回回すだけなので影響を受けにくい）
+
+作成したプロファイルは AVD に残る。後片付けでは `adb shell pm list users` でその時点の番号を確認し、`adb shell pm remove-user <番号>` で削除する。
 
 ### R8 を通した版のインストルメンテーションテスト
 
@@ -192,7 +201,7 @@ unzip -p app/build/outputs/bundle/release/app-release.aab BUNDLE-METADATA/com.an
 ## CI と手元の分担
 
 - `check` ジョブ（書式・Lint・単体テストなど）は push と Pull Request のたびに自動で実行される
-- CI（GitHub Actions）のインストルメンテーションテスト（API 28 と 37）は、無料ランナーではエミュレータの起動がタイムアウトすることがあるため、手動実行（`workflow_dispatch`）のときだけ動かす。仕事用プロファイルのインストルメンテーションテストは、端末に仕事用プロファイルがない場合は黙ってスキップする
+- CI（GitHub Actions）の `instrumented` ジョブは、無料ランナーではエミュレータの起動がタイムアウトすることがあるため、手動実行（`workflow_dispatch`）のときだけ動かす。仕事用プロファイルを用意しない枠（API 28 と 37。仕事用プロファイルのテストは記録して正常に戻る）に加え、API 37 で仕事用プロファイルを作る枠（ジョブ名 `instrumented (API 37.0, work profile)`）を 1 つ設け、テスト用アプリを入れて `tools/work-profile/create.sh` で仕事用プロファイルを作り、`requireWorkProfile=true` 付きで `connectedDebugAndroidTest` だけを回す（R8 を通した版のテストは仕事用プロファイルに関係しないため回さない。API 37 を選んだのは、一時停止の確認が API 29 以上でしかできないためと、枠を 2 つ足すよりエミュレータの時間を抑えられるためである）
 - `:release-test` と `:benchmark` は `check` ではビルドしない。変更したときは上の 2 つ目のコマンドを手動で実行する
 - セカンダリユーザーとプライベートスペースでの挙動は、実機・エミュレータでは確認していない
 - 再現可能なビルド（同じソースコードから同じ APK ができること）は CI では確認していない。リリース時に `tools/reproducible-build/check.sh` で確認する（[release.md](release.md)）

@@ -49,7 +49,7 @@ flowchart LR
 
 Activity は描画と、OS の画面（アプリ情報・設定・アシスタント設定）を開く操作だけを持つ。検索画面の `onStart`/`onStop` はフォアグラウンド状態の通知を ViewModel に渡すだけで、ViewModel が `IndexActor` のフォアグラウンド状態更新・記録の再読み込み・期限切れ削除・プロファイルの再読み込みをリクエストする。設定は `StateFlow` で受け取るため、`onResume` で読み直さない。
 
-`LauncherApps.Callback` は `PackageWatcher` が、仕事用プロファイルのブロードキャストは `ProfileWatcher` が、プロセスの存続中ずっと受け取る。ブロードキャスト受信後は記録の整理を試み、検索画面がフォアグラウンドなら索引を同期する。
+`LauncherApps.Callback` は `PackageWatcher` が、仕事用プロファイルのブロードキャスト（追加・削除・一時停止・再開・ロック解除）は `ProfileWatcher` が、プロセスの存続中ずっと受け取る。ブロードキャスト受信後は記録の整理を試み、検索画面がフォアグラウンドなら索引を同期する。
 
 セッションの入力履歴は、アプリを選ぶ・構成変更以外で画面を離れる・別の検索として開き直すと破棄する。画面回転では破棄しない。プロセス終了後の再起動と状態復元では現在の検索語だけを復元し、前の検索試行は復元しない。
 
@@ -373,7 +373,7 @@ OS の受付後は、起動を受け付けた画面だけを閉じる。ViewMode
 
 ## プロファイル
 
-起動用 Activity は `LauncherApps.getProfiles()` で主プロファイル（個人用）と同じグループのプロファイルから集める。検索対象は画面と設定で選ぶ（[ui.md](ui.md#仕事用プロファイル)）。プライベートスペースや別ユーザーのアプリは扱わない。`ProfileWatcher` は、自分以外の `getProfiles()` を仕事用とみなし、`isQuietModeEnabled` で一時停止を確認する。問い合わせに失敗したら以前の値を保持する。
+起動用 Activity は `LauncherApps.getProfiles()` で主プロファイル（個人用）と同じグループのプロファイルから集める。検索対象は画面と設定で選ぶ（[ui.md](ui.md#仕事用プロファイル)）。プライベートスペースや別ユーザーのアプリは扱わない。`ProfileWatcher` は、自分以外の `getProfiles()` を仕事用とみなし、`isQuietModeEnabled` で一時停止を確認する。問い合わせに失敗したら以前の値を保持する。仕事用プロファイルの追加・削除・一時停止・再開（`ACTION_MANAGED_PROFILE_AVAILABLE`）に加えて、ロック解除（`Intent.ACTION_MANAGED_PROFILE_UNLOCKED`）のブロードキャストも受け取る。一時停止を解いたブロードキャスト（`ACTION_MANAGED_PROFILE_AVAILABLE`）はロック解除より先に届く（API 37 のエミュレータで約 0.8 秒前）が、`AppSource` はロック解除まで仕事用プロファイルを `UNAVAILABLE` にするため、再開時点の同期では仕事用プロファイルを読めない。ロック解除も受けて読み直すことで、画面に戻る・パッケージが変化するといった次のきっかけを待たずに仕事用の検索結果を戻す。
 
 保存には `UserManager.getSerialNumberForUser` のシリアル番号を使う。削除後に作成したユーザーには同じ番号が付かないため、新しい仕事用プロファイルに古い学習データを取り違えない。
 
