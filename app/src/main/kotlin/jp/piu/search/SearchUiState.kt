@@ -37,8 +37,8 @@ sealed interface SearchContent {
     ) : SearchContent
 
     /**
-     * 索引がなく、作れなかった（索引が空のまま同期全体が失敗した）。結果の欄には何も出さない。
-     * 失敗は索引に関する通知（[IndexNotice.NO_INDEX]）が出すので、ここでは重ねない。次の同期で索引ができれば結果に替わる。
+     * 同期全体か一覧の取得に失敗し、使える索引がない。結果の欄には何も出さない。
+     * 失敗は索引に関する通知（[IndexNotice]）が出すので、ここでは重ねない。次の同期で索引ができれば結果に替わる。
      */
     data object IndexUnavailable : SearchContent
 

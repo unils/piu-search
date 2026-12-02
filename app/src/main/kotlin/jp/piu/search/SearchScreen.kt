@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -69,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -93,9 +95,11 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import jp.piu.search.core.search.AppId
 import jp.piu.search.core.state.RescueNotice
 import kotlinx.coroutines.delay
@@ -264,7 +268,7 @@ fun SearchScreen(
                     )
                 }
                 val profile: @Composable () -> Unit = {
-                    WaitStatus(content, waitStatusDelayMillis)
+                    WaitStatus(content, query, waitStatusDelayMillis)
                     indexNotice?.let { IndexNoticeRow(it, onIndexNotice) }
                     if (openRecordFailed) QuietNotice(stringResource(R.string.open_record_failed))
                     if (recordsRebuilt) {
@@ -522,20 +526,29 @@ private fun SearchField(
  * 結果を待つ間の状態の文。結果の欄の、検索窓の側の端に出す。
  *
  * 待ちが [delayMillis] より短ければ何も出さない（索引の読み戻しや読みの付与は普通は一瞬で、文がちらつくだけになるため）。
- * 出した後に結果が出たら（作れなかったときを除く）、準備ができた文に替え、[READY_STATUS_MILLIS] の後に消す。
- * 読み上げに伝えるため、文を入れる箱をいつも置き、ライブリージョン（中身が変わると TalkBack が読み上げる領域）にする。
- * 文の出る・替わるを箱の中身の変化として伝える（Compose は、子が増えたことを親の中身の変化として通知する）。
- * View.announceForAccessibility は API 36 で非推奨になったので使わない。
+ * 待っていた結果が出たら準備ができた文に替え、[READY_STATUS_MILLIS] の後に消す。
+ * 同じライブリージョン（中身が変わると TalkBack が読み上げる領域）の文を更新する。
  */
 @Composable
 private fun WaitStatus(
     content: SearchContent,
+    query: String,
     delayMillis: Long,
 ) {
     val reason = (content as? SearchContent.Waiting)?.reason
-    val current by rememberUpdatedState(content)
     var waitShown by remember { mutableStateOf(false) }
     var readyShown by remember { mutableStateOf(false) }
+    var readingQuery by remember { mutableStateOf<String?>(null) }
+    SideEffect {
+        // 索引は画面や検索語を替えても使うが、読みは待っていた検索語にだけ使う
+        if (reason != null) readingQuery = query.takeIf { reason == WaitReason.READING }
+    }
+    val completed =
+        when (content) {
+            is SearchContent.Results, is SearchContent.NoMatch -> readingQuery == null || readingQuery == query
+            is SearchContent.Suggestions, is SearchContent.AllApps -> readingQuery == null
+            else -> false
+        }
     LaunchedEffect(reason != null) {
         if (reason != null) {
             readyShown = false
@@ -543,7 +556,7 @@ private fun WaitStatus(
             waitShown = true
         } else if (waitShown) {
             waitShown = false
-            if (current != SearchContent.IndexUnavailable) {
+            if (completed) {
                 readyShown = true
                 delay(READY_STATUS_MILLIS)
                 readyShown = false
@@ -552,21 +565,30 @@ private fun WaitStatus(
     }
     val text =
         when {
-            waitShown && reason != null -> stringResource(reason.text)
-            readyShown -> stringResource(R.string.wait_ready)
-            else -> null
+            reason != null -> if (waitShown) stringResource(reason.text) else ""
+
+            // 効果を待たずに文を替え、待ちと完了の間に空の文を挟まない
+            readyShown || (waitShown && completed) -> stringResource(R.string.wait_ready)
+
+            else -> ""
         }
-    Box(modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-        if (text != null) {
-            Text(
-                text,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(WAIT_STATUS_TAG),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+    val bounds =
+        if (text.isEmpty()) {
+            // 高さが 0 だと Android のツリーから外れる。余白を増やさずにノードを残すため、文がない間は 1 ピクセルだけ重ねる
+            Modifier.zIndex(1f).layout { measurable, constraints ->
+                val placeable = measurable.measure(Constraints.fixed(1, 1))
+                layout(placeable.width, constraints.minHeight) { placeable.placeRelative(0, 0) }
+            }
+        } else {
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         }
-    }
+    Text(
+        text,
+        modifier = bounds.testTag(WAIT_STATUS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** 検索を妨げない、小さな 1 行の通知。 */

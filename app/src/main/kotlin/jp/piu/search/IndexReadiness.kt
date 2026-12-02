@@ -13,7 +13,7 @@ import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
  * 2. 保存した索引をまだ読み戻していない → 読み戻し中
  * 3. スナップショットにアプリがあるのに、照合に使う索引がまだない → 読み戻し中（スナップショットから照合の索引を作る間。
  *    同期全体が失敗していても、前の索引で検索できるので失敗にしない）
- * 4. 同期全体が失敗した → 作れなかった（失敗は索引に関する通知が出す）
+ * 4. 索引に関する通知がある → 作れなかった（同期全体か一覧の取得の失敗。失敗の文は通知が出す）
  * 5. このプロセスで同期が終わった → 使える（0 件。入っているアプリがすべて対象外のときなど。待ちのままにしない）
  * 6. どれでもない → 最初の作成中（保存した索引が空か読めず、同期の途中か始まる前）
  *
@@ -22,17 +22,21 @@ import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
  * @param status 索引のアクターの状態
  * @param snapshot 索引のスナップショット
  * @param hasApps 照合に使う索引（派生インデックスの元）に 1 件でもアプリがあるか
+ * @param ownSerial このアプリが動くプロファイルのシリアル番号
+ * @param workMode 設定の「仕事用プロファイルのアプリ」
  */
 internal fun indexWaitOf(
     status: IndexWriterStatus,
     snapshot: IndexSnapshot,
     hasApps: Boolean,
+    ownSerial: Long,
+    workMode: WorkProfileMode,
 ): SearchContent? =
     when {
         hasApps -> null
         !status.loaded -> SearchContent.Waiting(WaitReason.LOADING_INDEX)
         snapshot.packages.values.any { it.observed.entries.isNotEmpty() } -> SearchContent.Waiting(WaitReason.LOADING_INDEX)
-        status.syncFailure != null -> SearchContent.IndexUnavailable
+        IndexNotice.of(status, snapshot.listings, hasApps, ownSerial, workMode) != null -> SearchContent.IndexUnavailable
         status.lastSync != null -> null
         else -> SearchContent.Waiting(WaitReason.BUILDING_INDEX)
     }
