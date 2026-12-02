@@ -11,6 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +40,18 @@ class SearchActivity : ComponentActivity() {
 
     // この画面の Activity インスタンスの識別値。作り直した画面は別の識別値になり、作り直す前の起動の完了で閉じない
     private val screen = ScreenToken()
+
+    // 離れたとき（onPause）にキーボードが出ていたか。戻ったときに出し直すかを決める。
+    // onStop では遅い（次の画面が入力フォーカスを取った時点で、OS がキーボードを閉じている）
+    private var keyboardShownWhenPaused = false
+    private var restoreRequests = 0
+
+    // キーボードを出し直す合図。0 は合図なし。画面が前にある（RESUMED の）間だけ 0 以外にし、
+    // 離れたら 0 に戻して、フォーカスを待っている古い合図を取り消す
+    private var restoreKeyboardKey by mutableIntStateOf(0)
+
+    // 画面を離れた（onStop の）回数。変わったら長押しのメニューを閉じる
+    private var screenStops by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 状態バーとナビゲーションバーの裏まで描き、余白は insets で取る
@@ -75,6 +91,8 @@ class SearchActivity : ComponentActivity() {
                     onRowAction = ::onRowAction,
                     onboarding = if (state.onboardingShown) onboardingActions() else null,
                     focusKey = state.focusKey,
+                    restoreKeyboardKey = restoreKeyboardKey,
+                    menuResetKey = screenStops,
                     notices = state.notices,
                     onUndoNotice = viewModel::undo,
                     onNoticeDone = viewModel::noticeDone,
@@ -106,9 +124,24 @@ class SearchActivity : ComponentActivity() {
         viewModel.onScreenStarted()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (keyboardShownWhenPaused) restoreKeyboardKey = ++restoreRequests
+        keyboardShownWhenPaused = false
+    }
+
+    override fun onPause() {
+        keyboardShownWhenPaused = ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        restoreKeyboardKey = 0
+        super.onPause()
+    }
+
     override fun onStop() {
         // 何も開かずに画面を離れた（アプリ情報を開いた・ホームに戻った）なら、打った文字の列を残さない
         viewModel.onScreenStopped(isChangingConfigurations)
+        // 長押しのメニューを開いたままホームに戻り、呼び出し直すと、同じ行が残ればメニューも開いたまま残った
+        // （直す前の版でも、2026-12 に API 37 のエミュレータで確かめた）
+        screenStops++
         super.onStop()
     }
 

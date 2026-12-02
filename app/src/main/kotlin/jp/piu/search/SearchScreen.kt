@@ -4,6 +4,7 @@ package jp.piu.search
 
 import android.content.Context
 import android.os.Build
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.Image
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -91,11 +93,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import jp.piu.search.core.search.AppId
 import jp.piu.search.core.state.RescueNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
@@ -170,6 +174,10 @@ data class ProfileSwitch(
  * @param onRowAction 長押しのメニューの項目を選んだとき
  * @param onboarding 初回の案内。出すときだけ渡す。検索語が空の間、最近・よく使うアプリの代わりに出す
  * @param focusKey 変わるたびに、検索窓へ入力を向け直してキーボードを出す（呼び出し直されたとき）
+ * @param restoreKeyboardKey 変わるたびに（0 を除く）、ウィンドウが入力フォーカスを得てからキーボードを出し直す。
+ *   ほかの画面から戻ったときに、離れる前にキーボードが出ていた場合だけ変える。0 に戻すと、まだ出していない合図を取り消す。
+ *   出す時点ですべてのアプリを出していれば出さない
+ * @param menuResetKey 変わるたびに、開いている長押しのメニューを閉じる（画面を離れたとき）
  * @param notices 出す自動学習（R2）の通知。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
  * @param onUndoNotice 通知の［取り消す］を押したとき
  * @param onNoticeDone 通知を下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
@@ -205,6 +213,8 @@ fun SearchScreen(
     onRowAction: (ResultRow, RowAction) -> Unit = { _, _ -> },
     onboarding: OnboardingActions? = null,
     focusKey: Int = 0,
+    restoreKeyboardKey: Int = 0,
+    menuResetKey: Int = 0,
     notices: List<RescueNotice> = emptyList(),
     onUndoNotice: (RescueNotice) -> Unit = {},
     onNoticeDone: (RescueNotice) -> Unit = {},
@@ -221,7 +231,7 @@ fun SearchScreen(
     onRecordsRebuiltShown: () -> Unit = {},
     noticeBaseMillis: Long = NOTICE_MILLIS,
 ) {
-    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop)
+    val rows = RowHandlers(icons, onOpen, rowMenu, onRowAction, onScrolled, onRowCapacity, showReasons, searchBarOnTop, menuResetKey)
     val snackbar = remember { SnackbarHostState() }
     val shownFor = noticeMillis(LocalContext.current, noticeBaseMillis)
     RescueNoticeEffect(notices.firstOrNull(), query, shownFor, snackbar, onUndoNotice, onNoticeDone)
@@ -234,7 +244,16 @@ fun SearchScreen(
         ReadableWidth(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 val bar: @Composable () -> Unit = {
-                    SearchBarRow(query, onQueryChange, onSearchAction, showingAllApps, onShowAllApps, autoFocus, focusKey, onOpenSettings)
+                    SearchBarRow(
+                        query,
+                        onQueryChange,
+                        onSearchAction,
+                        showingAllApps,
+                        onShowAllApps,
+                        autoFocus,
+                        KeyboardKeys(focusKey, restoreKeyboardKey),
+                        onOpenSettings,
+                    )
                 }
                 val profile: @Composable () -> Unit = {
                     indexNotice?.let { IndexNoticeRow(it, onIndexNotice) }
@@ -287,14 +306,14 @@ private fun SearchBarRow(
     showingAllApps: Boolean,
     onShowAllApps: (Boolean) -> Unit,
     autoFocus: Boolean,
-    focusKey: Int,
+    keys: KeyboardKeys,
     onOpenSettings: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SearchField(query, onQueryChange, onSearchAction, showingAllApps, autoFocus, focusKey, onOpenSettings, Modifier.weight(1f))
+        SearchField(query, onQueryChange, onSearchAction, showingAllApps, autoFocus, keys, onOpenSettings, Modifier.weight(1f))
         Spacer(Modifier.width(4.dp))
         // 検索窓の横に常に置く。下から並べる一覧の端に置くと画面の上端になり、親指が届かないため（ui.md）
         FilledTonalIconToggleButton(
@@ -307,6 +326,17 @@ private fun SearchBarRow(
     }
 }
 
+/**
+ * 検索窓へ入力を向け直す合図。
+ *
+ * @property focus 呼び出し直されたとき（[SearchScreen] の focusKey）
+ * @property restore ほかの画面から戻ったとき（[SearchScreen] の restoreKeyboardKey）
+ */
+private data class KeyboardKeys(
+    val focus: Int,
+    val restore: Int,
+)
+
 /** 結果の行の表示と操作。一覧の部品へまとめて渡す。 */
 private class RowHandlers(
     val icons: AppIcons,
@@ -317,6 +347,7 @@ private class RowHandlers(
     val onRowCapacity: (Int) -> Unit,
     val showReasons: Boolean,
     val fromTop: Boolean,
+    val menuResetKey: Int,
 )
 
 /**
@@ -408,7 +439,7 @@ private fun SearchField(
     onSearchAction: () -> Unit,
     showingAllApps: Boolean,
     autoFocus: Boolean,
-    focusKey: Int,
+    keys: KeyboardKeys,
     onOpenSettings: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -450,8 +481,9 @@ private fun SearchField(
         // 検索窓に入力フォーカスが移った（打てるようになった）ときを、画面を描き終えた時刻として OS に通知する（reportFullyDrawn）。
         // 起動の計測（:benchmark）が「呼び出してから打てるまで」を、最初の描画とは別に測るため。1 つの画面で 1 回だけ効く
         ReportDrawnWhen { focused }
-        // 開いたとき・すべてのアプリから戻ったときは打てるようにし、すべてのアプリを出したら一覧が見えるようにキーボードを下げる
-        LaunchedEffect(showingAllApps, focusKey) {
+        // 開いたとき・すべてのアプリから戻ったときは打てるようにし、すべてのアプリを出したら一覧が見えるようにキーボードを下げる。
+        // アプリの側からキーボードを下げるのは、すべてのアプリを出すときだけにする（利用者が閉じたときは出し直さない）
+        LaunchedEffect(showingAllApps, keys.focus) {
             if (showingAllApps) {
                 focusManager.clearFocus()
                 keyboard?.hide()
@@ -459,6 +491,19 @@ private fun SearchField(
                 focusRequester.requestFocus()
                 keyboard?.show()
             }
+        }
+        // ほかの画面から戻ったとき。2026-12 にエミュレータで確かめると、API 37 は OS が出し直し、API 28 は出し直さなかった
+        // （AOSP では、出し直す経路は Android 11 になく、12 では条件つき）。
+        // 入力フォーカスを得てから頼む（API 37 では、得る前の要求を OS が受けなかった）。
+        // 待つ間に画面を離れると合図が 0 に戻ってこの処理は取り消される。すべてのアプリに切り替わっていれば、出す時点で見て出さない
+        val windowInfo = LocalWindowInfo.current
+        val allApps by rememberUpdatedState(showingAllApps)
+        LaunchedEffect(keys.restore) {
+            if (keys.restore == 0) return@LaunchedEffect
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            if (allApps) return@LaunchedEffect
+            focusRequester.requestFocus()
+            keyboard?.show()
         }
     }
 }
@@ -764,7 +809,7 @@ private fun ResultRowItem(
     val actions = rows.menuFor(row)
     // 混ぜて出すと同じ名前のアプリが個人用と仕事用に並ぶ。アイコンのバッジは読み上げに出ないので、状態として読ませる
     val workState = if (row.isWork) stringResource(R.string.profile_work) else null
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember(rows.menuResetKey) { mutableStateOf(false) }
     // メニューは行のすぐ下に出す。Box で行とメニューの位置を揃える
     Box {
         // combinedClickable は子の文をまとめて読ませるので、TalkBack では「名前、一致項目」と読まれる。
@@ -785,7 +830,12 @@ private fun ResultRowItem(
             RowContent(row, reason, rows.icons)
         }
         // 行の左端の余白に揃える
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, offset = DpOffset(16.dp, 0.dp)) {
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            offset = DpOffset(16.dp, 0.dp),
+            properties = MENU_PROPERTIES,
+        ) {
             for (action in actions) {
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
@@ -859,6 +909,17 @@ private fun CenteredMessage(
         textAlign = TextAlign.Center,
     )
 }
+
+/**
+ * 長押しのメニューのウィンドウ。既定の Popup は入力フォーカスを取るので、検索窓のウィンドウがフォーカスを失い、
+ * OS がキーボードを閉じる（閉じると一覧が下がり、押していた行が指の下からずれる）。
+ * FLAG_ALT_FOCUSABLE_IM で「入力メソッドを使わないウィンドウ」にすると、フォーカスは取ったまま（戻るキーとメニューの外の押下で閉じる、
+ * ユーザー補助の操作がメニューのウィンドウから始まる、は既定と同じ）で、キーボードの対象は検索窓のウィンドウに残る。
+ * AOSP の AlertController が、入力欄のないダイアログに付けるのと同じフラグ。
+ * focusable = false にする方法は、戻るキーが先にキーボードへ行き、メニューの外を押すと下の行も押される（2026-12 に API 37 で確かめた）。
+ */
+private val MENU_PROPERTIES =
+    PopupProperties(flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
 
 /** 結果の 1 行の高さの下限。一覧に収まる行の数を見積もる。 */
 private val ROW_MIN_HEIGHT = 56.dp
