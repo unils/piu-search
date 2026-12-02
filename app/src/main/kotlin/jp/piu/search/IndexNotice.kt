@@ -17,7 +17,7 @@ enum class IndexNotice(
     /** 同期全体の失敗で、前の索引がある。 */
     SYNC_FAILED(R.string.index_notice_sync),
 
-    /** 同期全体の失敗で、索引がない。 */
+    /** 同期全体か一覧の取得に失敗し、索引がない。 */
     NO_INDEX(R.string.index_notice_no_index),
 
     /** 仕事用があるときの、個人用のプロファイルの失敗。 */

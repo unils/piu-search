@@ -84,7 +84,7 @@ class SearchDependencies(
  * 索引・記録・プロファイル・設定の流れと、自分の持つ検索語・タブ・全アプリの表示から [uiState] を作る。
  * 入力の流れはメインスレッドで受け、変化のたびに 1 か所（[refresh]）で作り直す。宣言的な `combine` にしないのは、
  * 作り直すたびに学習のセッションへ「見えていた上位」を送るので、計算の回数とスレッドを決めておく必要があるため。
- * 索引の状態と通知だけの変化では照合をやり直さない（[publish]）。
+ * 索引の準備状態が変わると照合し直す。通知だけの変化は画面に反映し、照合はやり直さない（[publish]）。
  *
  * 照合は軽い（アプリ 500 個で 0.2 ms ほど）ので、入力のたびにメインスレッドで行う。
  * 漢字の検索語は、まず表記のままで結果を出し、[SearchDependencies.readingDispatcher] で読みを付けてから出し直す（matching.md の「検索語の扱い」）。
@@ -518,7 +518,7 @@ class SearchViewModel(
 
     private fun nextIndexWait(): SearchContent? {
         val status = deps.index.status.value
-        val next = indexWaitOf(status, deps.index.snapshot.value, hasIndex)
+        val next = indexWaitOf(status, deps.index.snapshot.value, hasIndex, profiles.own, workProfileMode)
         // 最初の作成で公開したスナップショットから照合の索引を作る間は、「作っています」のまま出す（結果の直前に文が一瞬替わらないため）
         val building = SearchContent.Waiting(WaitReason.BUILDING_INDEX)
         val stillBuilding = status.loaded && indexWait == building && next == SearchContent.Waiting(WaitReason.LOADING_INDEX)
@@ -595,9 +595,14 @@ class SearchViewModel(
         val raw = query
         val searchQuery = SearchQuery.of(raw)
         if (searchQuery.isEmpty) return (wait ?: suggestions()).also { recordShown(it, typed) }
+        val hint = hintEngine
+        // どちらの照合対象にもアプリがなければ、読みを付けても一致は増えない
+        if (wait == null && selectedIndex.size == 0 && (hint == null || (derived?.work?.size ?: 0) == 0)) {
+            return SearchContent.NoMatch().also { recordShown(it, typed) }
+        }
         val refined = reading?.takeIf { it.first == raw }?.second
         val waiting = searchQuery.needsReading && refined == null
-        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hintEngine, refined ?: searchQuery, waiting, wait)
+        val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hint, refined ?: searchQuery, waiting, wait)
         recordShown(shown, typed)
         if (waiting && sessionActive) wantedReading = raw to searchQuery
         return shown
