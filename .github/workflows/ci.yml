@@ -72,7 +72,7 @@ jobs:
           retention-days: 14
 
   instrumented:
-    name: instrumented (API ${{ matrix.api-level }})
+    name: instrumented (API ${{ matrix.api-level }}${{ matrix.work-profile && ', work profile' || '' }})
     # 無料の runner ではエミュレータの起動が時間切れになることがあり（2026-10-27）、分数にも上限がある。
     # インストルメンテーションテストは push の前に手元のエミュレータで回し、ここは手動のときだけ回す
     if: github.event_name == 'workflow_dispatch'
@@ -84,6 +84,14 @@ jobs:
       matrix:
         # 最小 SDK と最新。37 の SDK コンポーネントは android-37.0 の名前で配られている
         api-level: ['28', '37.0']
+        work-profile: [false]
+        # 仕事用プロファイルを作る枠を、最新の API に 1 つだけ足す。前提（仕事用プロファイルとテスト用のアプリ）がそろわなければ失敗にする。
+        # 仕事用のテストは API の差より OS の新しい挙動（一時停止・プロファイルの扱い）に左右されやすく、最小の API 28 は手元のエミュレータで確かめる。
+        # 枠ごとにエミュレータを 1 つ起動するので、2 つ足すより時間と分数を抑えられる。
+        # R8 を通した版のテストは仕事用プロファイルに依らないので、この枠では回さない
+        include:
+          - api-level: '37.0'
+            work-profile: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -111,14 +119,24 @@ jobs:
           target: default
           arch: x86_64
           # R8 を通した版（app の benchmarkRelease）のインストルメンテーションテストも回す。release でだけ起きる不具合を拾うため。
-          # 前後の検査（ANR ダイアログ・端末ごとの件数）は Gradle のタスクに掛かっている（build-logic の piu.connected-test-checks）
-          script: ./gradlew --console=plain connectedDebugAndroidTest :release-test:connectedBenchmarkReleaseAndroidTest
+          # 前後の検査（ANR ダイアログ・端末ごとの件数）は Gradle のタスクに掛かっている（build-logic の piu.connected-test-checks）。
+          # 仕事用の枠は、テスト用のアプリを入れてから仕事用プロファイルを作り、そこにも入れる（tools/work-profile/create.sh）。
+          # このアクションは script を 1 行ずつ別の sh で動かすので、分岐は 1 行に書く
+          script: >-
+            if [ "$WORK_PROFILE" = true ];
+            then ./gradlew --console=plain :test-apps:installTestApps
+            && tools/work-profile/create.sh
+            && ./gradlew --console=plain connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.requireWorkProfile=true;
+            else ./gradlew --console=plain connectedDebugAndroidTest :release-test:connectedBenchmarkReleaseAndroidTest;
+            fi
+        env:
+          WORK_PROFILE: ${{ matrix.work-profile }}
 
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: instrumented-reports-api-${{ matrix.api-level }}
+          name: instrumented-reports-api-${{ matrix.api-level }}${{ matrix.work-profile && '-work-profile' || '' }}
           path: |
             */build/reports/androidTests/
             */build/outputs/androidTest-results/
