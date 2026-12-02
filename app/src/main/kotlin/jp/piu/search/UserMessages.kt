@@ -3,8 +3,10 @@
 package jp.piu.search
 
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.os.Trace
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -100,11 +102,18 @@ class ToastMessages(
  *   プロセスに 1 回だけ出す
  * - `launchRequested ms=<整数> recorded=<true|false>`: 行を押して起動を受け付けたときから、`LauncherApps.startMainActivity` を呼ぶ直前まで。
  *   recorded は記録の保存を待ったか（一時停止中の仕事用アプリへの要求では待たない）
+ * - `firstResult ms=<整数>`: このプロセスで初めて検索語を打ったときから、その検索語の結果（一致する行か「見つかりません」）を画面の状態に当てたときまで。
+ *   索引の読み戻しや最初の作成を待った分を含む。プロセスに 1 回だけ出す。同じ区間を、非同期のトレース区間 `PiuFirstResult` にも置く
+ *   （起動の計測（`:benchmark` の FirstResultBenchmark）が読む。非同期の区間は Android 10 以上だけ）
  *
  * 索引の同期の時間は、data の索引のアクターが `PiuIndexSync` に出す。
  */
 class LogTiming : SearchTiming {
     @Volatile private var readyLogged = false
+
+    // 以下はメインスレッドだけで読み書きする。typedAt は打った時刻で、まだ打っていなければ 0
+    private var typedAt = 0L
+    private var firstResultLogged = false
 
     override fun now(): Long = SystemClock.uptimeMillis()
 
@@ -112,6 +121,19 @@ class LogTiming : SearchTiming {
         if (readyLogged) return
         readyLogged = true
         Log.i(TAG, "searchReady ms=${now() - Process.getStartUptimeMillis()}")
+    }
+
+    override fun queryTyped() {
+        if (typedAt != 0L || firstResultLogged) return
+        typedAt = now()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.beginAsyncSection(FIRST_RESULT_SECTION, 0)
+    }
+
+    override fun firstResultShown() {
+        if (typedAt == 0L || firstResultLogged) return
+        firstResultLogged = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.endAsyncSection(FIRST_RESULT_SECTION, 0)
+        Log.i(TAG, "firstResult ms=${now() - typedAt}")
     }
 
     override fun launchRequested(
@@ -123,5 +145,8 @@ class LogTiming : SearchTiming {
 
     private companion object {
         const val TAG = "PiuTiming"
+
+        // 打ってから結果までは複数のコールバックにまたがり、同期の区間（beginSection）では入れ子にできないので、非同期の区間にする
+        const val FIRST_RESULT_SECTION = "PiuFirstResult"
     }
 }
