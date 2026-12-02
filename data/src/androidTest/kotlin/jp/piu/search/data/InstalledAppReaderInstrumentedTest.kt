@@ -4,6 +4,8 @@ package jp.piu.search.data
 
 import android.content.Context
 import android.content.res.Resources
+import android.os.ParcelFileDescriptor
+import android.os.UserHandle
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -123,17 +125,19 @@ class InstalledAppReaderInstrumentedTest {
     fun workProfileAppsHaveAnotherSerial() {
         // 仕事用プロファイルを作った端末でだけ確かめる（作り方は docs/developer-guide.md の「仕事用プロファイル」）。
         // 前提がないときの扱いは workProfileMissing
+        // 自分以外のプロファイルにはクローンなど仕事用でないものも入りうるので、管理対象プロファイル（仕事用）に絞る
         val profiles = source.profiles()
-        if (profiles.size < 2) return workProfileMissing("仕事用プロファイルがない")
         val serials = profiles.map { it.serial }
         assertEquals(serials.distinct(), serials)
+        val managed = managedUserIds()
+        val work = profiles.filter { !it.isCurrent && userId(it.user) in managed }.map { it.serial }.toSet()
+        if (work.isEmpty()) return workProfileMissing("仕事用プロファイルがない")
 
         val entries = testEntries()
-        val work = profiles.drop(1).map { it.serial }.toSet()
         val workEntries = entries.filter { it.id.profileSerial in work }
         workEntries.forEach { Log.i(TAG, "work ${it.id}: ${it.label} ${it.localizedLabels} ${it.genres}") }
         if (workEntries.isEmpty()) return workProfileMissing("仕事用プロファイルにテスト用のアプリが入っていない")
-        val personal = entries.filter { it.id.profileSerial == profiles.first().serial }
+        val personal = entries.filter { it.id.profileSerial == profiles.single { it.isCurrent }.serial }
         for (entry in workEntries) {
             val twin = personal.single { it.key == entry.key }
             assertNotEquals(twin.id, entry.id)
@@ -143,6 +147,22 @@ class InstalledAppReaderInstrumentedTest {
             assertEquals(twin.genres, entry.genres)
         }
     }
+
+    /** `pm list users` の管理対象プロファイル（フラグの 0x20 が FLAG_MANAGED_PROFILE）の番号。app の WorkProfiles と同じ見分け方。 */
+    private fun managedUserIds(): Set<Int> {
+        val output =
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm list users").let { descriptor ->
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+            }
+        return Regex("""UserInfo\{(\d+):[^:]*:([0-9a-fA-F]+)\}""")
+            .findAll(output)
+            .filter { it.groupValues[2].toInt(16) and FLAG_MANAGED_PROFILE != 0 }
+            .map { it.groupValues[1].toInt() }
+            .toSet()
+    }
+
+    // UserHandle.getIdentifier は公開されていないので、文字列の形から読む
+    private fun userId(user: UserHandle): Int = Regex("""\{(\d+)\}""").find(user.toString())!!.groupValues[1].toInt()
 
     private fun skip(reason: String) {
         Log.w(TAG, "検査を飛ばした: $reason")
@@ -181,6 +201,9 @@ class InstalledAppReaderInstrumentedTest {
 
         /** 仕事用プロファイルの前提がないときに失敗にする、計測用の引数（app の WorkProfiles.REQUIRE_ARGUMENT と同じ名前）。 */
         const val REQUIRE_WORK_PROFILE = "requireWorkProfile"
+
+        /** `UserInfo.FLAG_MANAGED_PROFILE`。 */
+        const val FLAG_MANAGED_PROFILE = 0x20
 
         /**
          * Google Play の版の APK（2026-11-06 に取り出した）のパッケージ → どの API でも読めるはずの組織名。

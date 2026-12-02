@@ -51,6 +51,11 @@ class TestRecords {
         consumeNotices()
     }
 
+    /** 学習 [pair] を消す。テストが書いた学習だけを後片付けするときに使う。 */
+    suspend fun remove(pair: LearnedPair) {
+        records.request(RecordsRequest.Remove(pair))
+    }
+
     /** 出しかけの自動学習（R2）の通知を消費する。 */
     fun consumeNotices() {
         settle()
