@@ -180,7 +180,10 @@ class SearchViewModel(
         savedState[KEY_QUERY] = raw
         showingAllApps = false
         // 作り直しの通知は、その画面で打ち始めるまで出す
-        if (raw.isNotEmpty()) rebuiltShown = false
+        if (raw.isNotEmpty()) {
+            rebuiltShown = false
+            deps.timing.queryTyped()
+        }
         refresh(typed = true)
     }
 
@@ -564,6 +567,7 @@ class SearchViewModel(
         wantedReading = null
         content = computeContent(typed)
         publish()
+        if (query.isNotEmpty() && (content is SearchContent.Results || content is SearchContent.NoMatch)) deps.timing.firstResultShown()
         // 出してから読みをリクエストする（読みがすぐ終わる Dispatcher でも、表記だけの結果で読みの結果を上書きしないため）
         wantedReading?.let { (raw, searchQuery) -> startReading(raw, searchQuery) }
     }
