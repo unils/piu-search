@@ -12,7 +12,8 @@ import jp.piu.search.core.text.NormalizedText
  * 1. 段階（[MatchStage]。完全一致 → 前方一致 → 単語境界からの前方一致 → ジャンル → 部分一致 → 頭文字・部分列一致 → 提供元）。
  *    学習で段階を引き上げたアプリ（[RankingSignals.stageLift]、learning.md の R6）は、元の段階から引き上げた幅だけ上の段階に置く
  * 2. 同じ段階の中で、学習で引き上げたアプリを先に。引き上げたアプリどうしは元の段階の上のほうを先に
- * 3. 同じ段階の中で、厳密形の一致を先に、緩い形の一致を直後に
+ * 3. 提供元は完全一致 → 前方一致の順。同じ当たり方では厳密形 → 緩い形の順で、形も同じなら単独の語を連結形より先にする。
+ *    ほかの段階では厳密形 → 緩い形の順
  * 4. 点（キーの種類の重み ＋ 学習の加点 ＋ 起動の回数と新しさの加点）の高い順
  * 5. 表示名の順（同じ点でも毎回同じ順になるように）
  *
@@ -110,19 +111,34 @@ public class SearchEngine(
         val strictForm = if (romaji && !forms.romajiIsStrict) KeyForm.LOOSE else KeyForm.STRICT
 
         // 入力途中の sh → s が短い語への完全一致にならないよう、完結した形と前方一致の形を別々に見る
-        fun hits(
-            prefixQuery: String,
-            completeQuery: String,
-        ) = (completeQuery.isNotEmpty() && key == completeQuery) ||
-            (prefixAllowed && prefixQuery.isNotEmpty() && key.startsWith(prefixQuery))
-        val form =
+        val strictKey = table.form[i] == KeyForm.STRICT
+        val exactForm =
             when {
-                table.form[i] == KeyForm.STRICT && hits(prefix, complete) -> strictForm
-                hits(loosePrefix, looseComplete) -> KeyForm.LOOSE
+                strictKey && key == complete -> strictForm
+                key == looseComplete -> KeyForm.LOOSE
+                else -> null
+            }
+        val form =
+            exactForm ?: when {
+                !prefixAllowed -> return
+                strictKey && prefix.isNotEmpty() && key.startsWith(prefix) -> strictForm
+                loosePrefix.isNotEmpty() && key.startsWith(loosePrefix) -> KeyForm.LOOSE
                 else -> return
             }
-        val stage = MatchStage.PROVIDER.ordinal
-        best.offer(table.app[i], stage, form, kindWeight[table.kind[i].ordinal], table.kind[i], table.shown[i], null, forms.fromReading)
+        // 桁の上から完全一致か、形、連結形かの順に置き、同じ段のアプリどうしと各アプリの最良の一致を同じ規則で選ぶ
+        val matchAndForm = (if (exactForm != null) 0 else KeyForm.entries.size) + form.ordinal
+        val orderWithinStage = 2 * matchAndForm + if (table.joinedPublisher[i]) 1 else 0
+        best.offer(
+            table.app[i],
+            MatchStage.PROVIDER.ordinal,
+            form,
+            kindWeight[table.kind[i].ordinal],
+            table.kind[i],
+            table.shown[i],
+            null,
+            forms.fromReading,
+            orderWithinStage,
+        )
     }
 
     /** 検索語の標準形のローマ字を、ローマ字のキーと比べる。ローマ字の形がない検索語（漢字が残る・途中で空になる）では何もしない。 */
@@ -228,12 +244,12 @@ public class SearchEngine(
             lift[app] = signals.stageLift(query, id).coerceIn(0, best.stage[app])
         }
         // 引き上げた幅が元の段階の差に届けば、その段階のアプリより先に並ぶ（差が 2 段なら 2 段引き上げて逆転する）。
-        // 学習のない検索語は lift が 0 なので、並びは段階 → 形 → 点のまま
+        // 学習のない検索語は lift が 0 なので、並びは段階 → 段階内の一致の順 → 点になる
         matched.sortWith(
             compareBy<Int> { best.stage[it] - lift[it] }
                 .thenBy { if (lift[it] > 0) 0 else 1 }
                 .thenBy { best.stage[it] }
-                .thenBy { best.form[it] }
+                .thenBy { best.orderWithinStage[it] }
                 .thenByDescending { score[it] }
                 .thenBy { index.labelRank[it] },
         )
@@ -268,6 +284,7 @@ public class SearchEngine(
     ) {
         val stage = IntArray(size) { NO_MATCH }
         val form = IntArray(size)
+        val orderWithinStage = IntArray(size)
         val weight = IntArray(size)
         val kind = arrayOfNulls<SearchKeyKind>(size)
         val text = arrayOfNulls<String>(size)
@@ -285,15 +302,17 @@ public class SearchEngine(
             text: String,
             genre: GenreId?,
             viaReading: Boolean,
+            orderWithinStage: Int = form.ordinal,
         ) {
             val current = this.stage[app]
             val better =
                 stage < current ||
-                    (stage == current && form.ordinal < this.form[app]) ||
-                    (stage == current && form.ordinal == this.form[app] && weight > this.weight[app])
+                    (stage == current && orderWithinStage < this.orderWithinStage[app]) ||
+                    (stage == current && orderWithinStage == this.orderWithinStage[app] && weight > this.weight[app])
             if (!better) return
             this.stage[app] = stage
             this.form[app] = form.ordinal
+            this.orderWithinStage[app] = orderWithinStage
             this.weight[app] = weight
             this.kind[app] = kind
             this.text[app] = text

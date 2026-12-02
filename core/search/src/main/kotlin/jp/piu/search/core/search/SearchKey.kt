@@ -45,7 +45,7 @@ public enum class SearchKeyKind {
     PACKAGE_NAME,
 
     /**
-     * 提供元: 署名証明書の組織名（`O=`）の語（`Rakuten Securities, Inc.` → `rakuten`・`securities`）と、その読み（ブランド名辞書）。
+     * 提供元: 署名証明書の組織名（`O=`）の語とその読み、表記の連結形（`Rakuten Securities, Inc.` → `rakuten`・`securities`・`rakutensecurities`）。
      *
      * 法人の種類の語（`inc` など）と、提供元を表さない組織名（F-Droid の鍵・`Unknown` など。[PublisherWords]）は除く。
      * 照合では、名前で当たるアプリの後のいちばん下の段（[MatchStage.PROVIDER]）に並べる。
@@ -97,9 +97,14 @@ public data class SearchKey(
      *
      * 「単語境界からの前方一致」（段階 3）に使う。`じょるだんのりかえあんない` なら `[5, 9]`（のりかえ・あんない の頭）。
      * 語は形態素解析器の語・英字の語（空白と記号で分ける）・数字の語。空白や記号は [text] から除かれ、区切りだけが残る。
+     * 提供元では組織名の連結形を単独の語と区別するために使う。
      * パッケージ名とジャンルのキーは 1 語なので空。
      */
     val wordStarts: List<Int> = emptyList(),
     /** 厳密形か緩い形か。 */
     val form: KeyForm = KeyForm.STRICT,
 )
+
+/** 組織名の表記を 2 語以上つないだ提供元のキーか。 */
+internal val SearchKey.isJoinedPublisher: Boolean
+    get() = kind == SearchKeyKind.PUBLISHER && wordStarts.isNotEmpty()

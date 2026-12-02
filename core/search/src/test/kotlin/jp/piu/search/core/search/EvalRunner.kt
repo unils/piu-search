@@ -215,6 +215,7 @@ internal class EvalRunner(
                 app.name,
                 listOfNotNull(app.englishName.ifEmpty { null }),
                 app.genres.map(::GenreId),
+                signerNames = app.signerNames,
             )
     }
 }

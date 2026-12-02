@@ -62,7 +62,7 @@ class EvalSetTest {
     fun `検査は apps の誤りを見つける`() {
         val broken =
             table(
-                listOf("表示名", "英語名", "パッケージ名", "ジャンル", "確かめ方", "メモ"),
+                EvalSet.APP_COLUMNS,
                 listOf("地図", "", "not a package", "map", "play"),
                 listOf("地図", "", "com.example.a", "", "どこか"),
                 listOf("時計", "", "com.example.b", "", "要確認"),
