@@ -175,7 +175,8 @@ data class ProfileSwitch(
  * @param onboarding 初回の案内。出すときだけ渡す。検索語が空の間、最近・よく使うアプリの代わりに出す
  * @param focusKey 変わるたびに、検索窓へ入力を向け直してキーボードを出す（呼び出し直されたとき）
  * @param restoreKeyboardKey 変わるたびに（0 を除く）、ウィンドウが入力フォーカスを得てからキーボードを出し直す。
- *   ほかの画面から戻ったときに、離れる前にキーボードが出ていた場合だけ変える。すべてのアプリを出しているときは出さない
+ *   ほかの画面から戻ったときに、離れる前にキーボードが出ていた場合だけ変える。0 に戻すと、まだ出していない合図を取り消す。
+ *   出す時点ですべてのアプリを出していれば出さない
  * @param notices 出す自動学習（R2）の通知。先頭から 1 つずつ、［取り消す］つきで数秒出す。打ち始めたら下げる（結果の 1 位に重なるため）
  * @param onUndoNotice 通知の［取り消す］を押したとき
  * @param onNoticeDone 通知を下げたとき（押した・時間が過ぎた・打ち始めた）。呼ばれたら [notices] から除く
@@ -488,12 +489,16 @@ private fun SearchField(
                 keyboard?.show()
             }
         }
-        // ほかの画面から戻ったとき。API 30 からは OS が出し直す（AOSP の ImeVisibilityStateComputer の SHOW_RESTORE_IME_VISIBILITY）が、
-        // API 28 は出し直さなかった（2026-12 にエミュレータで確かめた）。入力フォーカスを得てから頼む（API 37 では、得る前の要求を OS が受けなかった）
+        // ほかの画面から戻ったとき。2026-12 にエミュレータで確かめると、API 37 は OS が出し直し、API 28 は出し直さなかった
+        // （AOSP では、出し直す経路は Android 11 になく、12 では条件つき）。
+        // 入力フォーカスを得てから頼む（API 37 では、得る前の要求を OS が受けなかった）。
+        // 待つ間に画面を離れると合図が 0 に戻ってこの処理は取り消される。すべてのアプリに切り替わっていれば、出す時点で見て出さない
         val windowInfo = LocalWindowInfo.current
+        val allApps by rememberUpdatedState(showingAllApps)
         LaunchedEffect(keys.restore) {
-            if (keys.restore == 0 || showingAllApps) return@LaunchedEffect
+            if (keys.restore == 0) return@LaunchedEffect
             snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            if (allApps) return@LaunchedEffect
             focusRequester.requestFocus()
             keyboard?.show()
         }
