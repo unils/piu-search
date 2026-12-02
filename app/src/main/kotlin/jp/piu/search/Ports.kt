@@ -71,6 +71,12 @@ interface SearchTiming {
     /** 空でない索引を、検索の画面の状態に初めて当てた。 */
     fun searchReady()
 
+    /** 検索語を打った（空でない検索語にした）。プロセスで最初の 1 回から [firstResultShown] までを測る。 */
+    fun queryTyped()
+
+    /** 打った検索語の結果（一致する行か「見つかりません」）を、検索の画面の状態に当てた。 */
+    fun firstResultShown()
+
     /** [acceptedAt] に受け付けた起動を、OS にリクエストする直前。[recorded] は記録の保存を待ったか。 */
     fun launchRequested(
         acceptedAt: Long,

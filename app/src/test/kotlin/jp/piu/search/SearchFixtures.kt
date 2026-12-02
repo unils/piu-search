@@ -154,12 +154,22 @@ internal class FakeMessages : UserMessages {
 /** 計測の記録を覚える。 */
 internal class FakeTiming : SearchTiming {
     var ready = 0
+    var typed = 0
+    var firstResults = 0
     val launches = ArrayList<Boolean>()
 
     override fun now(): Long = 0
 
     override fun searchReady() {
         ready++
+    }
+
+    override fun queryTyped() {
+        typed++
+    }
+
+    override fun firstResultShown() {
+        firstResults++
     }
 
     override fun launchRequested(
