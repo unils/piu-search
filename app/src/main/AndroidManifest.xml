@@ -30,7 +30,11 @@
             singleTask: アイコン・アシスタント・タイルのどれから何度呼んでも、画面を 1 つにまとめる。
             起動経路ごとに intent の action が違う（MAIN・ASSIST・タイルは action なし）ので、standard と singleTop では、
             画面が残っているときに 2 つ目が積まれる。既にあれば onNewIntent で受け、空の検索語に戻す。
-            adjustResize: キーボードの高さを insets で受け取り、検索窓を上げるため
+            adjustResize: キーボードの高さを insets で受け取り、検索窓を上げるため。
+            stateVisible は足さない。adjustResize なら、前へ進んで開いたときに入力欄へフォーカスがあれば、OS は既定（stateUnspecified）でも
+            同じ時点でキーボードを出す（AOSP の ImeVisibilityStateComputer と Android 9 の InputMethodManagerService）。
+            2026-12 に API 28 と 37 のエミュレータで録画して比べ、出始める時刻は変わらなかった。
+            stateAlwaysVisible は、利用者が閉じたキーボードを、ほかの画面から戻ったときに出し直すので使わない
         -->
         <activity
             android:name=".SearchActivity"
