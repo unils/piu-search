@@ -94,7 +94,7 @@ enum class BackupFailure {
  * - 1 つでも壊れた記録があれば、ファイル全体を読まない（一部だけ読むと、どこまで戻ったかわからないため）
  */
 object LearningBackup {
-    /** 書式の名前。ほかの JSON を取り違えて読まないための印。 */
+    /** 書式の名前。ほかの JSON を取り違えて読まないための識別子。 */
     const val FORMAT = "jp.piu.search.learning"
 
     /** 今の書式の版。 */

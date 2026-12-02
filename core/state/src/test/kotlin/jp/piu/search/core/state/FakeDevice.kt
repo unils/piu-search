@@ -14,7 +14,7 @@ internal val ENV = Environment("ja-JP", "build-1", 1, 7, "brand-1", 1, 5)
 
 internal const val TODAY = "2026-11-18"
 
-/** 端末の組 1 つの中身。 */
+/** 端末のプロファイル別パッケージ 1 つの中身。 */
 internal data class FakePackage(
     val labels: Map<String, String>,
     val archived: Boolean = false,
@@ -27,7 +27,7 @@ internal data class FakePackage(
     val observation: PackageObservation get() = PackageObservation(labels.keys, archived, apkKey, updatedAt)
 }
 
-/** 端末のプロファイル 1 つ。[readsComplete] が偽なら、材料を読み終えた後に読めなくなる。 */
+/** 端末のプロファイル 1 つ。[readsComplete] が偽なら、アプリ情報を読み終えた後に読めなくなる。 */
 internal data class FakeProfile(
     val status: ListingStatus = ListingStatus.COMPLETE,
     val packages: Map<String, FakePackage> = emptyMap(),
@@ -74,7 +74,7 @@ internal val TRANSIENT = Failure("java.io.IOException", IssueCategory.TRANSIENT)
 internal val DETERMINISTIC = Failure("java.security.cert.CertificateException", IssueCategory.DETERMINISTIC)
 internal val BUG = Failure("java.lang.IllegalStateException", IssueCategory.SUSPECTED_BUG)
 
-/** 偽の生成器。入力と生成器の版・ブランド表から決まるキーを返す（版の違う回の結果を取り違えれば、キーの違いで見える）。 */
+/** 偽の生成器。入力と生成規則バージョン・ブランド名辞書から決まるキーを返す（バージョンの違う回の結果を取り違えれば、キーの違いで見える）。 */
 internal fun fakeKeys(
     entry: AppEntry,
     env: Environment,
@@ -86,7 +86,7 @@ internal fun fakeKeys(
         entry.localizedLabels.map { SearchKey(NormalizedText("loc:$it"), SearchKeyKind.LOCALIZED_NAME) } +
         entry.signerNames.map { SearchKey(NormalizedText("pub:$it"), SearchKeyKind.PUBLISHER) }
 
-/** 材料もキーも作らない計画か（試験の読みやすさのため）。 */
+/** アプリ情報取得も検索キー生成も行わない計画か（テストの読みやすさのため）。 */
 internal val SyncPlan.isIdle: Boolean get() = !hasBuildWork
 
 /** 同期 1 回の入力と出力。 */
@@ -133,14 +133,14 @@ internal fun sync(
                 }.filterValues { it.isNotEmpty() },
         )
     val outcome = IndexRules.apply(prepared, genres, built)
-    // 規則が作った写しは、保存して読み戻しても同じで、検索に使う値と最後の試みの整合を満たす
+    // 規則が作ったスナップショットは、保存して読み戻しても同じで、現在の有効データと直近の試行記録の整合を満たす
     check(IndexSnapshot.restore(outcome.snapshot.packages.values, outcome.snapshot.listings) == outcome.snapshot)
     val jobs = prepared.jobs.groupBy { PackageKey(it.entry.id.profileSerial, it.entry.id.packageName) }
     return Round(previous, observation, plan, reads, jobs, built, genres, outcome)
 }
 
-// 偽の読み手。読む前後の鍵を取り、段の順（ENTRY・LABEL・SIGNER）に、注入した失敗の最初のものを本当の失敗として返す。
-// アーカイブ済み（補助の材料を頼まれない）は補助の段を読まないので、その段の失敗も起きず、空で成功する
+// 偽の読み取り処理。読み取り前後の変更検知キーを取り、処理工程の順（ENTRY・LABEL・SIGNER）に、注入した失敗の最初のものを実際の失敗として返す。
+// アーカイブ済み（追加のアプリ情報をリクエストされない）は追加の工程を読まないので、その工程の失敗も起きず、空で成功する
 private fun read(
     device: FakeDevice,
     plan: SyncPlan,

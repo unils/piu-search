@@ -41,33 +41,33 @@ import jp.piu.search.core.state.IssueCategory
 import jp.piu.search.core.state.ListingStatus
 import jp.piu.search.core.state.Stage
 
-/** テストから「索引の状態」の画面を探すための印。 */
+/** テストから「索引の状態」の画面を探すためのテストタグ。 */
 const val INDEX_STATUS_TAG = "index_status"
 
-/** テストから「報告用の文を見る」を探すための印。 */
+/** テストから「診断情報を見る」を探すためのテストタグ。 */
 const val INDEX_STATUS_REPORT_TAG = "index_status_report"
 
-/** テストから issue のページへのリンクを探すための印。 */
+/** テストから issue のページへのリンクを探すためのテストタグ。 */
 const val INDEX_STATUS_ISSUES_TAG = "index_status_issues"
 
-/** テストから報告用の文の窓の文を探すための印。 */
+/** テストから報告用の診断情報のダイアログの本文を探すためのテストタグ。 */
 const val INDEX_REPORT_TEXT_TAG = "index_report_text"
 
-/** テストから報告用の文の「コピー」を探すための印。 */
+/** テストから報告用の診断情報の「コピー」を探すためのテストタグ。 */
 const val INDEX_REPORT_COPY_TAG = "index_report_copy"
 
-/** テストから報告用の文の「閉じる」を探すための印。 */
+/** テストから報告用の診断情報の「閉じる」を探すためのテストタグ。 */
 const val INDEX_REPORT_CLOSE_TAG = "index_report_close"
 
-/** テストから読めていない情報の行を探すための印。 */
+/** テストから取得・生成エラーの行を探すためのテストタグ。 */
 const val INDEX_ISSUE_ROW_TAG = "index_issue_row"
 
 /**
  * 「索引の状態」の画面の操作。
  *
- * @property onShowReport 「報告用の文を見る」を押したとき
- * @property onCopyReport 報告用の文の窓の「コピー」を押したとき。引数は見せている文
- * @property onCloseReport 報告用の文の窓を閉じたとき
+ * @property onShowReport 「診断情報を見る」を押したとき
+ * @property onCopyReport 報告用の診断情報のダイアログの「コピー」を押したとき。引数は見せている内容
+ * @property onCloseReport 報告用の診断情報のダイアログを閉じたとき
  * @property onOpenIssues issue のページへのリンクを押したとき
  */
 class IndexStatusActions(
@@ -78,12 +78,12 @@ class IndexStatusActions(
 )
 
 /**
- * 「索引の状態」の画面（ui.md の「索引の状態」）。概要・アプリの一覧・ジャンルの判定・読めていない情報・報告の順に並べる。
+ * 「索引の状態」の画面（ui.md の「索引の状態」）。概要・アプリの一覧・ジャンルの判定・取得・作成できなかった情報・不具合の報告の順に並べる。
  * 件数が 0 の項目も「なし」と出して残し、問題がないことも見えるようにする。
  *
  * @param status 出す中身
  * @param savedAtText 最後に保存できた時刻の表示。保存したことがなければ null
- * @param report 報告用の文の窓に出す文。窓を閉じていれば null。見せる文とコピーする文は同じもの
+ * @param report 報告用の診断情報のダイアログに出す内容。ダイアログを閉じていれば null。見せる内容とコピーする内容は同じもの
  * @param actions 操作
  */
 @Composable
@@ -95,7 +95,7 @@ fun IndexStatusScreen(
     modifier: Modifier = Modifier,
 ) {
     if (report != null) ReportDialog(report, actions)
-    // testTag を画面の外（UiAutomator）から resource-id として引けるようにする。R8 を通した版の計器テスト（:release-test）が使う
+    // testTag を画面の外（UiAutomator）から resource-id として引けるようにする。R8 を通した版のインストルメンテーションテスト（:release-test）が使う
     Surface(modifier = modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         ReadableWidth {
             Column(
@@ -254,8 +254,8 @@ private fun IssueItem(row: IssueRow) {
 }
 
 /**
- * 報告用の文の窓。全画面に文をそのまま全部出し、「コピー」と「閉じる」を置く。
- * 利用者が貼る前に何が入っているかを確かめられるよう、コピーする文と同じものを見せる。
+ * 報告用の診断情報のダイアログ。全画面に診断情報をそのまま全部出し、「コピー」と「閉じる」を置く。
+ * 利用者が貼る前に何が入っているかを確かめられるよう、コピーする内容と同じものを見せる。
  */
 @Composable
 private fun ReportDialog(
@@ -263,7 +263,7 @@ private fun ReportDialog(
     actions: IndexStatusActions,
 ) {
     Dialog(onDismissRequest = actions.onCloseReport, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // 窓は別の木なので、ここでも resource-id として引けるようにする
+        // ダイアログは別の木なので、ここでも resource-id として引けるようにする
         Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Text(

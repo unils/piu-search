@@ -22,19 +22,19 @@ import kotlinx.coroutines.launch
 /**
  * 検索の画面。ランチャーのアイコン・デジタルアシスタント（`ACTION_ASSIST`）・クイック設定のタイル（[SearchTileService]）から開く。
  *
- * 状態は [SearchViewModel] が持ち、この画面は描画と、OS の画面（アプリ情報・設定・学習の一覧・索引の状態・アシスタントの設定）を開く操作だけを持つ。
- * `onStart`/`onStop` は前面の知らせを ViewModel に渡すだけ。設定は流れで受けるので、`onResume` で読み直さない。
+ * 状態は [SearchViewModel] が持ち、この画面は描画と、OS の画面（アプリ情報・設定・学習データの一覧・索引の状態・アシスタントの設定）を開く操作だけを持つ。
+ * `onStart`/`onStop` は前面の通知を ViewModel に渡すだけ。設定は流れで受けるので、`onResume` で読み直さない。
  *
- * 起動のモードは singleTask で、どの入口から何度呼んでも画面は 1 つ。画面が残っているところへ呼び出し直されたら
+ * 起動のモードは singleTask で、どの起動経路から何度呼んでも画面は 1 つ。画面が残っているところへ呼び出し直されたら
  * [onNewIntent] で受け、新しく開いたときと同じ空の検索語・個人用に戻す。
- * 結果のアプリを開いたら、OS が受け付けた後にこの画面を閉じてタスクごと消す。閉じるのは、起動を受け付けた画面（札 [screen]）だけ。
+ * 結果のアプリを開いたら、OS が受け付けた後にこの画面を閉じてタスクごと消す。閉じるのは、起動を受け付けた画面（Activity インスタンスの識別値 [screen]）だけ。
  * 閉じかけ・壊れかけの画面への操作は受けない（閉じる前の追加のタップで、記録と起動を重ねないため）。
  */
 class SearchActivity : ComponentActivity() {
     private lateinit var viewModel: SearchViewModel
     private lateinit var entrySetup: EntrySetup
 
-    // この画面の札。作り直した画面は別の札になり、作り直す前の起動の完了で閉じない
+    // この画面の Activity インスタンスの識別値。作り直した画面は別の識別値になり、作り直す前の起動の完了で閉じない
     private val screen = ScreenToken()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +43,7 @@ class SearchActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = appContainer
         entrySetup = EntrySetup(this)
-        // 構成の変更では同じ状態とセッションを使い、プロセスの作り直しでは検索語だけを戻す
+        // 構成の変更では同じ状態とセッションを使い、プロセス終了後の再起動と状態復元では検索語だけを戻す
         viewModel =
             ViewModelProvider(
                 this,
@@ -156,7 +156,7 @@ class SearchActivity : ComponentActivity() {
     }
 
     private fun openSettings() {
-        // 学習の一覧と同じく、同じタスク（履歴画面に残さない）に積む。「戻る」で検索の画面に戻る
+        // 学習データの一覧と同じく、同じタスク（履歴画面に残さない）に積む。「戻る」で検索画面に戻る
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 

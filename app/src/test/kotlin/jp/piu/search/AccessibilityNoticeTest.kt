@@ -26,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** 救済の知らせの時間と重なり（#28・#29）、行の読み上げでの仕事用の区別（#27）、起動前の保存失敗の知らせ。 */
+/** 自動学習（R2）の通知の時間と重なり（#28・#29）、行の読み上げでの仕事用の区別（#27）、起動前の保存失敗の通知。 */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP")
 class AccessibilityNoticeTest {
@@ -41,7 +41,7 @@ class AccessibilityNoticeTest {
 
     private var nextId = 1L
 
-    // 知らせは識別子で見分けるので、作るたびに別の識別子にする
+    // 通知は識別子で見分けるので、作るたびに別の識別子にする
     private fun notice(label: String) =
         RescueNotice(nextId++, LearnedPair(NormalizedText("おかね"), AppId("io.example.$label", "Main", 0)), label, null, 0L)
 

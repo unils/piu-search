@@ -31,7 +31,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 本物の端末で、テスト用のアプリ（test-apps/）を入れる・更新する・消すと、索引の書き手の次の同期で写しに反映されることを確かめる。
+// 本物の端末で、テスト用のアプリ（test-apps/）を入れる・更新する・消すと、索引アクターの次の同期でスナップショットに反映されることを確かめる。
 // 更新には、:test-apps:installTestApps が端末に置いた transit の更新の試験用の版（versionCode 2、名前が「…2」）を使う。
 // 試験の後は、もとの版（debug）に戻す
 @RunWith(AndroidJUnit4::class)
@@ -60,7 +60,7 @@ class IndexActorInstrumentedTest {
         assertEquals("もとの版に戻した", 1, installedVersion())
     }
 
-    // 前の書き手を止めてから、同じ DB で開く（次にアプリを開いたとき）
+    // 前のアクターを止めてから、同じ DB で開く（次にアプリを開いたとき）
     private fun newWriter(): IndexActor {
         runBlocking { writers.forEach { it.job.cancelAndJoin() } }
         writers.clear()
@@ -109,7 +109,7 @@ class IndexActorInstrumentedTest {
         assertEquals(profilesWithTransit(), writer.sync().materialsRead)
         assertEquals(listOf(TRANSIT_LABELS[0]), writer.snapshot.value.labelsFor("のりかえ"))
 
-        // 変更の番号は使わない。毎回の一覧の鍵（APK の属性と更新の時刻）の違いで拾う
+        // 変更番号は使わない。毎回の一覧の変更検知キー（APK の属性と更新時刻）の違いで拾う
         shell("pm install -r $UPDATE_APK")
         assertEquals(2, installedVersion())
         assertEquals(profilesWithTransit(), writer.sync().materialsRead)
@@ -123,7 +123,7 @@ class IndexActorInstrumentedTest {
         assertEquals(listOf(TRANSIT_LABELS[1]), reopened.snapshot.value.labelsFor("のりかえ"))
     }
 
-    // 端末のすべての入口（テスト用のアプリに限らない）で、同じ状態のまま同期を続けると何も読み直さない。
+    // 端末のすべての起動用 Activity（テスト用のアプリに限らない）で、同じ状態のまま同期を続けると何も読み直さない。
     // 読み直しや失敗が残ると、利用者には開くたびの辞書の読み込みと「索引を更新できなかった」の表示になる
     @Test
     fun repeatedSyncsOnTheSameDeviceReadNothing() {
@@ -132,20 +132,20 @@ class IndexActorInstrumentedTest {
         Log.i(TAG, "最初の同期: $first")
 
         assertConverged(newWriter())
-        // 再起動の後: 鍵のない組（APK の属性も更新の時刻もない組）だけを読み直す。一覧の鍵がある組は読み直さない
+        // 再起動の後: 変更検知キーのないプロファイル別パッケージ（APK の属性も更新時刻もないもの）だけを読み直す。一覧の変更検知キーがあるものは読み直さない
         bootCount = 2
         val rebooted = newWriter()
         runBlocking { rebooted.status.first { it.loaded } }
         val keyless =
             rebooted.snapshot.value.packages.values
                 .count { it.observed.keyless }
-        assertEquals("再起動の後に読むのは鍵のない組だけ", keyless, rebooted.sync().materialsRead)
+        assertEquals("再起動の後に読むのは変更検知キーのないプロファイル別パッケージだけ", keyless, rebooted.sync().materialsRead)
         assertConverged(rebooted)
     }
 
-    // 0.1.0 型の不具合（system image のアプリで毎回失敗する）を見逃さない。収束しても、欠けが増えれば検索の材料が失われるので、
-    // test-apps 以外の入口の欠けを段と理由ごとに数え、system image ごとの既知の件数と比べる（増減の相殺も見逃さない）。
-    // test-apps の分類ごとのアプリの欠けは MaterialIssueInstrumentedTest が厳密に確かめる
+    // 0.1.0 型の不具合（system image のアプリで毎回失敗する）を見逃さない。収束しても、取得・生成エラーが増えれば検索の元データが失われるので、
+    // test-apps 以外の起動用 Activity のエラーを工程と理由ごとに数え、system image ごとの既知の件数と比べる（増減の相殺も見逃さない）。
+    // test-apps の分類ごとのアプリのエラーは MaterialIssueInstrumentedTest が厳密に確かめる
     private fun assertConverged(writer: IndexActor) {
         val report = writer.sync()
         val status = writer.status.value
@@ -157,7 +157,7 @@ class IndexActorInstrumentedTest {
                 .groupingBy { (_, issue) -> "${issue.stage}:${issue.failure.cause}" }
                 .eachCount()
                 .toSortedMap()
-        Log.i(TAG, "test-apps 以外の欠け（$IMAGE）: $breakdown")
+        Log.i(TAG, "test-apps 以外の取得・生成エラー（$IMAGE）: $breakdown")
         val retrying = packages.filter { it.attempt.retry }.map { it.key }
         val bugs = issues.filter { (_, issue) -> issue.failure.category == IssueCategory.SUSPECTED_BUG }
         if (report.materialsRead != 0 || report.keysBuilt != 0 || report.failed || status.genreFailure != null ||
@@ -165,7 +165,7 @@ class IndexActorInstrumentedTest {
             writer.snapshot.value.listings.values
                 .any { it != ListingStatus.COMPLETE }
         ) {
-            throw AssertionError("同じ状態の同期で読み直しか失敗が残った: $report $status\n再試行: $retrying\n欠け: $issues")
+            throw AssertionError("同じ状態の同期で読み直しか失敗が残った: $report $status\n再試行: $retrying\nエラー: $issues")
         }
         val known = KNOWN_ISSUES[IMAGE]
         if (known == null) {
@@ -173,10 +173,10 @@ class IndexActorInstrumentedTest {
             Log.w(TAG, "既知の件数のない image（$IMAGE）なので比べない")
             return
         }
-        assertEquals("test-apps 以外の欠け（$IMAGE。image を上げたら testing.md のとおり測り直す）", known, breakdown)
+        assertEquals("test-apps 以外の取得・生成エラー（$IMAGE。image を上げたら testing.md のとおり測り直す）", known, breakdown)
     }
 
-    // 知らせ（LauncherApps.Callback）を書き手に渡すと、前面の間は同期を頼まなくても写しに届く（app の PackageWatcher と同じ渡し方）
+    // パッケージ変更通知（LauncherApps.Callback）をアクターに渡すと、フォアグラウンドの間は同期をリクエストしなくてもスナップショットに届く（app の PackageWatcher と同じ渡し方）
     @Test
     fun noticesWhileInTheForegroundAreReflectedWithoutAskingForSync() {
         val writer = newWriter()
@@ -262,7 +262,7 @@ class IndexActorInstrumentedTest {
         condition: (IndexSnapshot) -> Boolean,
     ): Boolean = runBlocking { withTimeoutOrNull(TIMEOUT_MILLIS) { writer.snapshot.first(condition) } } != null
 
-    /** transit の入口があるプロファイルの数。仕事用プロファイルにも入っていれば、入れ直しと更新でその分も作り直す。 */
+    /** transit の起動用 Activity があるプロファイルの数。仕事用プロファイルにも入っていれば、入れ直しと更新でその分も作り直す。 */
     private fun profilesWithTransit(): Int {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         return launcherApps.profiles.count { launcherApps.getActivityList(TRANSIT, it).isNotEmpty() }
@@ -297,7 +297,7 @@ class IndexActorInstrumentedTest {
         val IMAGE = "${android.os.Build.PRODUCT}/${android.os.Build.VERSION.SDK_INT}"
 
         /**
-         * system image ごとの、test-apps 以外の入口の欠けの件数（`段:理由` ごと）。同期を 2 回続けた後の値。
+         * system image ごとの、test-apps 以外の起動用 Activity の取得・生成エラー件数（`工程:理由` ごと）。同期を 2 回続けた後の値。
          * image を上げたら測り直して直す（testing.md の「索引の同期」）。
          */
         val KNOWN_ISSUES: Map<String, Map<String, Int>> =

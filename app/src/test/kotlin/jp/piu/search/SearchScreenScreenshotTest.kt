@@ -63,9 +63,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// 検索の画面の主な状態のスクリーンショット（testing.md の 4）。正解の画像は src/test/screenshots にあり、check で比べる。
+// 検索の画面の主な状態のスクリーンショット（testing.md の 4）。比較用の基準画像は src/test/screenshots にあり、check で比べる。
 // 見た目を変えたら ./gradlew :app:recordRoborazziDebug で撮り直し、差分を見てからコミットする。
-// 結果は本物の照合（Kuromoji とブランド表）で作り、出た理由の文も本物の経路で出す。アイコンは色の丸の偽物
+// 結果は本物の照合（Kuromoji とブランド表）で作り、一致項目の表示テキストも本物の経路で出す。アイコンは色の丸の偽物
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ja-rJP-w360dp-h640dp-xhdpi")
@@ -102,7 +102,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun workProfileWithSearchBarOnTop() {
-        // 切り替えと一時停止の知らせも検索窓の側に寄せる
+        // 切り替えと一時停止の通知も検索窓の側に寄せる
         capture(
             "profile_work_top",
             query = "きんたい",
@@ -115,7 +115,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun resultsWithoutReasons() {
-        // 設定で出た理由を出さない。行は名前だけになる
+        // 設定で一致項目を出さない。行は名前だけになる
         capture("results_no_reasons", query = "ちず", showReasons = false)
     }
 
@@ -138,7 +138,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun allApps() {
-        // 検索語を残したまま、すべてのアプリを名前の順に出す。右端は頭文字の索引
+        // 検索語を残したまま、すべてのアプリを名前の順に出す。右端は頭文字インデックス
         capture("all_apps", query = "ぴざ", allApps = true)
     }
 
@@ -183,7 +183,7 @@ class SearchScreenScreenshotTest {
         capture("all_apps_tablet_landscape", query = "ぴざ", allApps = true)
     }
 
-    // 索引の知らせ（ui.md の「索引に関する通知」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
+    // 索引に関する通知（ui.md の「索引に関する通知」）。4 つの文を日本語と英語で、長い文は文字の大きさ 200% でも撮る
     @Test
     fun indexNoticeSyncFailed() {
         capture("index_notice_sync", query = "ちず", indexNotice = IndexNotice.SYNC_FAILED)
@@ -290,14 +290,14 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun onboardingWithoutTileRequest() {
-        // Android 12 以前は OS にタイルの追加を頼めないので、足し方の文だけを出す
+        // Android 12 以前は OS にタイルの追加をリクエストできないので、足し方の文だけを出す
         capture("onboarding_manual_tile", query = "", onboarding = true, tileRequest = false)
     }
 
     @Test
     @OptIn(ExperimentalRoborazziApi::class)
     fun rowMenu() {
-        // 長押しのメニューは別の窓（ポップアップ）に出るので、画面全体を撮る
+        // 長押しメニューは別のウィンドウ（ポップアップ）に出るので、画面全体を撮る
         render(query = "ちず", menu = true)
         // 指で長押しすると、押した跡（ripple）の模様が回すたびに変わる。跡の出ない長押しの操作（TalkBack と同じ経路）で開く
         compose
@@ -311,7 +311,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun learnedRow() {
-        // すべてのアプリから開いて学んだ語。名前でも読みでも当たらず、出た理由は「学習」
+        // すべてのアプリから開いて学んだ語。名前でも読みでも当たらず、一致項目は「学習した語」
         capture("learned_row", query = "でんしゃ", learning = LEARNING)
     }
 
@@ -330,8 +330,8 @@ class SearchScreenScreenshotTest {
 
     @Test
     fun rescueNotice() {
-        // 前に開いたときの救済の知らせ。検索窓の直上に［取り消す］つきで出す。
-        // 知らせは数秒で下がるので、時計を止めて、出る動きの後で撮る
+        // 前に開いたときの自動学習（R2）の通知。検索窓の直上に［取り消す］つきで出す。
+        // 通知は数秒で下がるので、時計を止めて、出る動きの後で撮る
         compose.mainClock.autoAdvance = false
         render(query = "", learning = LEARNING, notices = listOf(RescueNotice(1, DENSHA, "乗換案内", null, NOW)))
         compose.mainClock.advanceTimeBy(NOTICE_SETTLE_MILLIS)
@@ -583,8 +583,8 @@ class SearchScreenScreenshotTest {
         val NO_WORK = Profiles(0, emptySet(), workPaused = false)
 
         /**
-         * 画面のスレッドの上で、読みと派生の索引をその場で作る [SearchViewModel]（スクリーンショットは描く前に中身を決めるため）。
-         * Robolectric のテストは画面のスレッドで動くので、画面のスレッドの Dispatcher（immediate）もその場で動く。
+         * メインスレッドの上で、読みと派生インデックスをその場で作る [SearchViewModel]（スクリーンショットは描く前に中身を決めるため）。
+         * Robolectric のテストはメインスレッドで動くので、メインスレッドの Dispatcher（immediate）もその場で動く。
          */
         fun staticSearch(
             index: SearchIndex,

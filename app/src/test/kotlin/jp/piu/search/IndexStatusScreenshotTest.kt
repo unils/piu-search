@@ -26,7 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// 「索引の状態」の画面（ui.md の「索引の状態」）と報告用の文の窓のスクリーンショット。正解の画像は src/test/screenshots にあり、check で比べる。
+// 「索引の状態」の画面（ui.md の「索引の状態」）と報告用の診断情報のダイアログのスクリーンショット。比較用の基準画像は src/test/screenshots にあり、check で比べる。
 // 縦に送る画面なので、全体が入る高さで撮る
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -138,7 +138,7 @@ class IndexStatusScreenshotTest {
     private companion object {
         const val SAVED_AT = "2026/11/15 10:23"
 
-        // 2026-11-15T10:23:45Z。報告用の文には日だけが入る
+        // 2026-11-15T10:23:45Z。報告用の診断情報には日だけが入る
         const val SAVED_AT_MILLIS = 1_794_738_225_000L
 
         val OK: IndexStatus =

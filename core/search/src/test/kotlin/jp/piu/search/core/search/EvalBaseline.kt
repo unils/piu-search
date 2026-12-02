@@ -37,7 +37,7 @@ internal class EvalBaseline(
      * 今の結果との比べ。
      *
      * @property regressions 基準より下がった検索語と、基準と評価セットの食い違い。空でなければ check を落とす
-     * @property improvements 基準より上がった検索語。落とさないが、基準を書き直すと固定できる
+     * @property improvements 基準より上がった検索語。落とさないが、基準結果（`baseline.tsv`）を更新すると固定できる
      */
     class Comparison(
         val regressions: List<String>,
@@ -116,7 +116,7 @@ internal class EvalBaseline(
 
         /**
          * 基準の TSV。行は評価セットと同じ順に並べ、上位のアプリの名前は持たない。
-         * 書き直したときの差分を、順位の変わった行だけにするため。頭の注記の指標は読む人のためで、比べには使わない。
+         * 更新したときの差分を、順位の変わった行だけにするため。頭の注記の指標は読む人のためで、比べには使わない。
          */
         fun format(
             plain: EvalReport,

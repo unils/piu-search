@@ -24,7 +24,7 @@ import org.junit.Test
 import java.io.IOException
 import java.security.MessageDigest
 
-// 組の状態のバイト列。JVM だけで確かめる（Android の型を使わない）
+// プロファイル別パッケージの状態のバイト列。JVM だけで確かめる（Android の型を使わない）
 class StateCodecTest {
     @Test
     fun everyFieldSurvivesARoundTrip() {
@@ -40,7 +40,7 @@ class StateCodecTest {
 
     @Test
     fun theEncodingIsPinnedSoThatAChangeRequiresANewDatabaseVersion() {
-        // この値が変わったら、バイト列の形が変わった。IndexRoomDatabase.VERSION を上げ、ここの値と版を書き直す
+        // この値が変わったら、バイト列の形式が変わった。IndexRoomDatabase.VERSION を上げ、ここの値とバージョンを書き直す
         assertEquals(1, IndexRoomDatabase.VERSION)
         assertEquals(PINNED, sha256(StateCodec.encode(STATE)))
     }
@@ -50,7 +50,7 @@ class StateCodecTest {
         val bytes = StateCodec.encode(STATE)
         assertThrows(IOException::class.java) { StateCodec.decode(KEY, bytes.copyOf(bytes.size - 3)) }
         assertThrows(IOException::class.java) { StateCodec.decode(KEY, bytes + byteArrayOf(0)) }
-        // 知らない列挙の名前（版を上げずに列挙を変えた）
+        // 知らない列挙の名前（バージョンを上げずに列挙を変えた）
         val renamed = String(bytes, Charsets.ISO_8859_1).replace("LOOSE", "LOOSF").toByteArray(Charsets.ISO_8859_1)
         assertThrows(IllegalArgumentException::class.java) { StateCodec.decode(KEY, renamed) }
     }

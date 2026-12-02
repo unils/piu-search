@@ -9,9 +9,9 @@ import java.io.File
 import java.io.IOException
 
 /**
- * SQLite が破損を知らせたら、「壊れて作り直した」の印 [mark] を残してから、既定の扱い（DB のファイルを消し、開き直して空から始める）に任せる
- * open helper。壊れることはまれなので、原本を残して記録を使えないままにするより、空から始めて、そのことを利用者に 1 回知らせる。
- * 印は `noBackupFilesDir` の小さなファイルで、[RecordsActor] が公開し、画面が知らせを出したら消す。
+ * SQLite が破損を通知したら、「壊れて作り直した」の初期化フラグ [mark] を残してから、既定の扱い（DB ファイルを消し、開き直して空から始める）に任せる
+ * open helper。壊れることはまれなので、原本を残して記録を使えないままにするより、空から始めて、そのことを利用者に 1 回通知する。
+ * フラグは `noBackupFilesDir` の小さなファイルで、[RecordsActor] が公開し、画面が通知を出したら消す。
  */
 internal class MarkOnCorruptionFactory(
     private val delegate: SupportSQLiteOpenHelper.Factory,
@@ -52,14 +52,14 @@ internal class MarkOnCorruptionFactory(
 
         override fun onCorruption(db: SupportSQLiteDatabase) {
             Log.w(TAG, "記録の DB の破損を検出した。消して作り直す")
-            // 印を残せなくても作り直す（知らせが出ないだけで、記録の機能は使える）
+            // フラグを残せなくても作り直す（通知が出ないだけで、記録の機能は使える）
             try {
                 mark.parentFile?.mkdirs()
                 mark.createNewFile()
             } catch (e: IOException) {
-                Log.w(TAG, "作り直しの印を残せない: ${e.javaClass.name}")
+                Log.w(TAG, "作り直しのフラグを残せない: ${e.javaClass.name}")
             } catch (e: SecurityException) {
-                Log.w(TAG, "作り直しの印を残せない: ${e.javaClass.name}")
+                Log.w(TAG, "作り直しのフラグを残せない: ${e.javaClass.name}")
             }
             delegate.onCorruption(db)
         }

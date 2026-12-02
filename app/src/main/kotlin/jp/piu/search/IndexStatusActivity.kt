@@ -24,10 +24,10 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * 「索引の状態」の画面（[IndexStatusScreen]）。設定の項目と、検索画面の索引の知らせから開く。
+ * 「索引の状態」の画面（[IndexStatusScreen]）。設定の項目と、検索画面の索引に関する通知から開く。
  *
- * 開くたびに同期を頼み、索引の写しと書き手の状態の流れで表示を新しくする（[IndexStatusViewModel]）。
- * 報告用の文は「報告用の文を見る」を押したときに裏のスレッドで作る（欠けのある組の事実を端末から読むため）。
+ * 開くたびに同期をリクエストし、索引のスナップショットとアクターの状態の流れで表示を新しくする（[IndexStatusViewModel]）。
+ * 報告用の診断情報は「診断情報を見る」を押したときにバックグラウンドスレッドで作る（取得・生成エラーのあるプロファイル別パッケージの事実を端末から読むため）。
  */
 class IndexStatusActivity : ComponentActivity() {
     private val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)

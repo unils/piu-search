@@ -31,7 +31,7 @@ class AllAppsInstrumentedTest {
     private val records = TestRecords()
 
     /**
-     * 「zzzq」の学習を消す。すべてのアプリから開くと救済で「zzzq」→ 乗換案内テストを覚えるので、
+     * 「zzzq」の学習を消す。すべてのアプリから開くと自動学習（R2）で「zzzq」→ 乗換案内テストを覚えるので、
      * アプリのデータが残ったまま次に回すと「zzzq」で学習の行が出て、「見つかりません」にならなかった（時々落ちた原因）。
      */
     @Before

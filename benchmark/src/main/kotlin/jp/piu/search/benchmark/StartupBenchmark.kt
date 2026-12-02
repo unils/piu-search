@@ -17,9 +17,9 @@ import org.junit.runners.Parameterized
  *
  * 指標は [StartupTimingMetric] の 2 つ。
  * - timeToInitialDisplayMs: 最初の描画まで（OS の「Displayed」）。検索窓はこの描画に入る
- * - timeToFullDisplayMs: 検索窓に焦点が来るまで（アプリの `reportFullyDrawn`。SearchScreen.kt の ReportDrawnWhen）
+ * - timeToFullDisplayMs: 検索窓に入力フォーカスが移るまで（アプリの `reportFullyDrawn`。SearchScreen.kt の ReportDrawnWhen）
  *
- * 起動の状態（プロセスなし／プロセスあり）と、コンパイルの状態の組で測る。
+ * 起動の状態（コールドスタート（プロセスなし）／ウォームスタート（プロセスあり））と、コンパイルの状態の組み合わせで測る。
  * - [CompilationMode.None]: 先にコンパイルしない（JIT だけ）。Baseline Profile がないときの下限
  * - [CompilationMode.Partial]: APK の Baseline Profile（ライブラリの分とアプリの分）でコンパイルする。インストールの後に
  *   ProfileInstaller が入れる状態
@@ -49,10 +49,10 @@ class StartupBenchmark(
 
     /** 組み合わせ。 */
     companion object {
-        /** 1 つの組で測る回数。エミュレータの値はぶれるので、中央値とばらつきを見られる数にする。 */
+        /** 1 つの組み合わせで測る回数。エミュレータの値はぶれるので、中央値とばらつきを見られる数にする。 */
         const val ITERATIONS = 15
 
-        /** 起動の状態とコンパイルの状態の組。 */
+        /** 起動の状態とコンパイルの状態の組み合わせ。 */
         @JvmStatic
         @Parameterized.Parameters(name = "{0}-{1}")
         fun parameters(): List<Array<Any>> =

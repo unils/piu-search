@@ -20,11 +20,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// 「索引の状態」の中身（ui.md の「索引の状態」）を、索引の写しと書き手の状態から作る規則
+// 「索引の状態」の中身（ui.md の「索引の状態」）を、索引のスナップショットとアクターの状態から作る規則
 class IndexStatusTest {
     @Test
     fun appsAreCountedByPackageAndSplitByProfile() {
-        // 入口を 2 つ持つアプリも 1 個と数える
+        // 起動用 Activity を 2 つ持つアプリも 1 個と数える
         val twoEntries =
             IndexSnapshot.restore(
                 listOf(
@@ -62,7 +62,7 @@ class IndexStatusTest {
 
     @Test
     fun beforeAnySyncOfThisProcessNothingIsClaimedEvenWithASavedSnapshot() {
-        // 保存した写しの一覧の状態は前のプロセスの結果なので、同期が終わるまで結果としては出さない
+        // 保存したスナップショットの一覧の状態は前のプロセスの結果なので、同期が終わるまで結果としては出さない
         val saved = snapshot(MIXED_APPS, listings = mapOf(PERSONAL to ListingStatus.FAILED), archived = 1)
         val status = IndexStatus.of(saved, writer(synced = false), PERSONAL)
         assertNull(status.outcome)
@@ -95,7 +95,7 @@ class IndexStatusTest {
     @Test
     fun issuesAreOrderedByCategoryThenLabel() {
         val status = IndexStatus.of(snapshot(MIXED_APPS, MIXED_ISSUES.reversed()), writer(), PERSONAL)
-        // 不具合の疑い → 一時的（読み直し待ち → 読み直し済み）→ 決定的
+        // 不具合の疑い → 一時的（読み直し待ち → 読み直し済み）→ 同一条件で再現
         assertEquals(
             listOf("com.example.work", "com.example.mail", "com.example.camera", "com.example.maps"),
             status.issues.map { it.issue.key.packageName },

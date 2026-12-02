@@ -16,24 +16,24 @@ import jp.piu.search.data.InputSummary
 import jp.piu.search.data.MaterialCauses
 import java.security.MessageDigest
 
-/** 索引のキーの生成。版とブランド表の値はキーの鍵に入り、変われば全件のキーを作り直す。 */
+/** 索引の検索キーの生成。バージョンとブランド名辞書の値は `DerivedKey` に入り、変われば全件の検索キーを作り直す。 */
 public interface KeyFactory {
-    /** キーの生成の規則の版。 */
+    /** 検索キー生成規則のバージョン。 */
     public val generatorVersion: Int
 
-    /** ブランド表の中身から作る値。 */
+    /** ブランド名辞書の中身から作るハッシュ値。 */
     public val brandTableHash: String
 
-    /** [jobs] のキーを作る。すべての頼みの分をちょうど返し、作れなかった入口は [KeyOutcome.Failed] にする。 */
+    /** [jobs] の検索キーを作る。すべてのリクエストの分をちょうど返し、作れなかった起動用 Activity は [KeyOutcome.Failed] にする。 */
     public fun build(jobs: List<KeyJob>): Map<KeyJob, KeyOutcome>
 }
 
 /**
- * [SearchKeyGenerator] で作る [KeyFactory]。生成器とブランド表は最初に使うときに読む。
- * キーの生成の失敗は、このアプリの処理の失敗なので、理由によらず不具合の疑い（0.2.0 の `KEYS` の段と同じ）。
+ * [SearchKeyGenerator] で作る [KeyFactory]。生成器とブランド名辞書は最初に使うときに読む。
+ * 検索キー生成の失敗は、このアプリの処理の失敗なので、理由によらず不具合の疑い（0.2.0 の `KEYS` 工程と同じ）。
  *
  * @param warmUp 形態素解析器の辞書をまだ読んでいなければ読む。読めなければ例外
- * @param generatorFactory 生成器を作る。テストで、ブランド表と形態素解析器を差し替える
+ * @param generatorFactory 生成器を作る。テストで、ブランド名辞書と形態素解析器を差し替える
  */
 internal class GeneratorKeyFactory(
     private val warmUp: () -> Unit,
@@ -46,13 +46,13 @@ internal class GeneratorKeyFactory(
 
     private val generator by lazy(generatorFactory)
 
-    // 生成器の版（SearchIndexVersion）は辞書・正規化・読みの補いの変更で上げる。ブランド表は上げ忘れても拾えるよう中身で比べる
+    // 生成規則のバージョン（SearchIndexVersion）は辞書・正規化・読みの補足辞書の変更で上げる。ブランド名辞書は上げ忘れても拾えるよう中身で比べる
     override val generatorVersion: Int = SearchIndexVersion.CURRENT
 
     override val brandTableHash: String by lazy {
         val bytes =
             checkNotNull(BrandTable::class.java.getResourceAsStream(BrandTable.RESOURCE_NAME)) {
-                "資源 ${BrandTable.RESOURCE_NAME} が見つからない"
+                "リソース ${BrandTable.RESOURCE_NAME} が見つからない"
             }.use { it.readBytes() }
         MessageDigest
             .getInstance("SHA-256")
@@ -63,7 +63,7 @@ internal class GeneratorKeyFactory(
 
     override fun build(jobs: List<KeyJob>): Map<KeyJob, KeyOutcome> {
         if (jobs.isEmpty()) return emptyMap()
-        // 辞書の初期化の失敗の単位は、キーを作る入口すべて。入口ごとに読み込みを試し直さない（0.2.0 と同じ）。Error は捕まえない
+        // 辞書の初期化の失敗の単位は、検索キーを作る起動用 Activity すべて。Activity ごとに読み込みを試し直さない（0.2.0 と同じ）。Error は捕捉しない
         val warmUpFailure =
             try {
                 warmUp()

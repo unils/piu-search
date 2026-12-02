@@ -11,7 +11,7 @@ internal class TsvTable(
 )
 
 /**
- * 表の 1 行。[line] は元のファイルの行番号（1 始まり）で、誤りの知らせに使う。
+ * 表の 1 行。[line] は元のファイルの行番号（1 始まり）で、エラーメッセージに使う。
  *
  * 行末の空の列は省いてよい。エディタが行末の空白を消す（.editorconfig の trim_trailing_whitespace）ため。
  */

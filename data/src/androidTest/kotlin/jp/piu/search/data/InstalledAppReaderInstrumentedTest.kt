@@ -16,14 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// 本物の LauncherApps と PackageManager を相手に、テスト用のアプリ（test-apps/）から索引の材料が作れることを確かめる。
+// 本物の LauncherApps と PackageManager を相手に、テスト用のアプリ（test-apps/）から索引のアプリ情報が作れることを確かめる。
 // テスト用のアプリは connectedDebugAndroidTest の前に :test-apps:installTestApps が入れる
 @RunWith(AndroidJUnit4::class)
 class InstalledAppReaderInstrumentedTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val source = AppSource(context)
 
-    /** テスト用のアプリの入口ごとの、日本語と英語の名前とジャンル（test-apps/ の資源とマニフェスト）。 */
+    /** テスト用のアプリの起動用 Activity ごとの、日本語と英語の名前とジャンル（test-apps/ のリソースとマニフェスト）。 */
     private val expected =
         listOf(
             Expected("browser", "TestActivity", ja = "閲覧テスト", en = "Web Probe", genres = listOf("browser")),
@@ -51,7 +51,7 @@ class InstalledAppReaderInstrumentedTest {
         // LAUNCHER を持たない nolauncher は出ず、2 つ持つ twolaunchers は 2 件
         assertEquals((expected.map { it.key } + JA_ONLY_KEY).sorted(), entries.map { it.key }.sorted())
 
-        // 名前が values-ja/ にだけある。日本語の名前は、表示名か別の言語の名前のどちらかで読める（英語は読めない。欠けは MaterialIssueInstrumentedTest）。
+        // 名前が values-ja/ にだけある。日本語の名前は、表示名か別の言語の名前のどちらかで読める（英語は読めない。エラーの扱いは MaterialIssueInstrumentedTest）。
         // 日本語でない端末の表示名は OS が決める（API 37 のエミュレータでは Activity のクラス名だった。2026-11-16）
         val jaOnly = entries.single { it.key == JA_ONLY_KEY }
         Log.i(TAG, "values-ja だけの名前: 表示名 ${jaOnly.label}、別の言語 ${jaOnly.localizedLabels}")

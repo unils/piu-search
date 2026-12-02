@@ -10,11 +10,11 @@ import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearnedRecord
 
 /**
- * 記録の写し（学習と起動の記録）。1 つのトランザクションで読み、1 つの写しにする。
+ * 記録のスナップショット（学習と起動の記録）。1 つのトランザクションで読み、1 つのスナップショットにする。
  *
  * 等しさは中身（学習の組ごとの記録と起動の記録）で比べる。[LearnedMemory] と [LaunchHistory] は中身で比べないため。
  *
- * 作るときに起動の記録の Map を写し取る。読み込みの変換が作った可変の Map を後で変えても、写しが変わらないようにするため
+ * 作るときに起動の記録の Map をコピーする。読み込みの変換が作った可変の Map を後で変えても、スナップショットが変わらないようにするため
  * （学習は [LearnedMemory] が記録から自分の Map を作るので、そのままでよい）。
  */
 public class UserRecords(
@@ -47,7 +47,7 @@ public class UserRecords(
 
     /** 定数。 */
     public companion object {
-        /** 記録のない写し。読み込みの失敗の代わりには使わない（空から保存すると保存済みの記録を上書きするため）。 */
+        /** 記録のないスナップショット。読み込みの失敗の代わりには使わない（空から保存すると保存済みの記録を上書きするため）。 */
         public val EMPTY: UserRecords = UserRecords(LearnedMemory.EMPTY, LaunchHistory.EMPTY)
     }
 }
@@ -55,7 +55,7 @@ public class UserRecords(
 /**
  * 記録の DB への書き込み 1 回の中身。1 つのトランザクションで書く。
  *
- * @property clearLearned 学習の表の全行を消す（全消去。写しに見えない旧版の行も残さないため）
+ * @property clearLearned 学習の表の全行を消す（全消去。スナップショットに見えない旧バージョンの行も残さないため）
  * @property clearLaunches 起動の記録の表の全行を消す
  * @property deleteSerials この番号のプロファイルの行を両方の表から消す（プロファイルの整理）
  * @property learnedPut 書く学習の行

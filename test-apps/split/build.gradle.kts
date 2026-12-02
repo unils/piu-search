@@ -3,7 +3,7 @@
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import jp.piu.search.buildlogic.InstallSplitApksTask
 
-// split の APK を持つアプリ。動的な機能のモジュール（:test-apps:split:feature）の APK を split として一緒に入れる
+// 分割 APK（split）を持つアプリ。動的な機能のモジュール（:test-apps:split:feature）の APK を分割 APK として一緒に入れる
 plugins {
     id("piu.test-app")
 }
@@ -14,11 +14,11 @@ android {
 
 val adbExecutable = extensions.getByType<ApplicationAndroidComponentsExtension>().sdkComponents.adb
 
-// installDebug は base しか入れないので、続けて base と split を組で入れ直す（InstallSplitApksTask）
+// installDebug は base しか入れないので、続けて base と分割 APK（split）をセットで入れ直す（InstallSplitApksTask）
 val installWithSplit =
     tasks.register<InstallSplitApksTask>("installWithSplit") {
         group = "install"
-        description = "base と split の APK を組で入れる"
+        description = "base と分割 APK（split）をセットで入れる"
         dependsOn("assembleDebug", ":test-apps:split:feature:assembleDebug")
         // 機能のモジュールの出力は、既定の build ディレクトリにある（ほかのプロジェクトの設定に触れない）
         apks.from(

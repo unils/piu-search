@@ -13,10 +13,10 @@ import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
 /**
- * base と split の APK を、つないだすべての端末に 1 つのアプリとして入れる（`adb install-multiple -r`）。
+ * base と分割 APK（split）を、つないだすべての端末に 1 つのアプリとして入れる（`adb install-multiple -r`）。
  *
  * 動的な機能のモジュールを持つアプリの `installDebug` は、base の APK しか入れない（AGP 9.5.1 で、App Bundle から
- * 端末向けに取り出した `base-master` だけを入れた。2026-11-16 確認）。split のあるアプリを試すため、自分で組にして入れる。
+ * 端末向けに取り出した `base-master` だけを入れた。2026-11-16 確認）。分割 APK（split）のあるアプリを試すため、自分でセットにして入れる。
  * 端末の選び方は [AdbDevices]。
  */
 abstract class InstallSplitApksTask
@@ -24,7 +24,7 @@ abstract class InstallSplitApksTask
     constructor(
         private val exec: ExecOperations,
     ) : DefaultTask() {
-        /** base と split の APK。 */
+        /** base と分割 APK（split）。 */
         @get:InputFiles
         abstract val apks: ConfigurableFileCollection
 
@@ -36,7 +36,7 @@ abstract class InstallSplitApksTask
         @TaskAction
         fun install() {
             val files = apks.files.filter { it.name.endsWith(".apk") }.sorted()
-            if (files.size < 2) throw GradleException("base と split の APK がそろっていない: $files")
+            if (files.size < 2) throw GradleException("base と分割 APK（split）がそろっていない: $files")
             val adbPath = adb.get().asFile.absolutePath
             val serials = AdbDevices.serials(exec, adbPath)
             if (serials.isEmpty()) throw GradleException("端末がつながっていない")

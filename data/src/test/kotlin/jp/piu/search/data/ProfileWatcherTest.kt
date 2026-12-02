@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.CopyOnWriteArrayList
 
-// プロファイルの状態の流れを、偽の読み方と本物の放送の登録（Robolectric）で確かめる
+// プロファイルの状態のストリームを、偽の読み方と本物のブロードキャストの登録（Robolectric）で確かめる
 @RunWith(AndroidJUnit4::class)
 class ProfileWatcherTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -45,12 +45,12 @@ class ProfileWatcherTest {
         watcher.start()
         next = { WITH_WORK }
         val changes = CopyOnWriteArrayList<Unit>()
-        // changes は再生しないので、放送の前に購読を始める（IO に送ると、購読より先に放送が届きうる）
+        // changes は再生しないので、ブロードキャストの前に購読を始める（IO に送ると、購読より先にブロードキャストが届きうる）
         scope.launch(start = CoroutineStart.UNDISPATCHED) { watcher.changes.collect { changes += it } }
         send(Intent.ACTION_MANAGED_PROFILE_ADDED)
         runBlocking { withTimeout(TIMEOUT) { watcher.profiles.first { it == WITH_WORK } } }
         runBlocking { withTimeout(TIMEOUT) { while (changes.isEmpty()) kotlinx.coroutines.delay(10) } }
-        // 2 度 start しても受け取りは 1 つ（2 つなら、1 回の放送で 2 回読み直しうる）
+        // 2 度 start しても受信登録は 1 つ（2 つなら、1 回のブロードキャストで 2 回読み直しうる）
         assertEquals(before + 1, receivers())
     }
 
@@ -58,7 +58,7 @@ class ProfileWatcherTest {
     fun aFailedQueryKeepsThePreviousValueAndABroadcastWithTheSameValueIsStillAnnounced() {
         watcher.start()
         val changes = CopyOnWriteArrayList<Unit>()
-        // changes は再生しないので、放送の前に購読を始める（IO に送ると、購読より先に放送が届きうる）
+        // changes は再生しないので、ブロードキャストの前に購読を始める（IO に送ると、購読より先にブロードキャストが届きうる）
         scope.launch(start = CoroutineStart.UNDISPATCHED) { watcher.changes.collect { changes += it } }
         next = { throw IllegalStateException("binder") }
         send(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)

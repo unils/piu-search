@@ -34,20 +34,20 @@ licensee {
 }
 
 /**
- * 根の NOTICE（Kuromoji と IPADIC の注意書きを含む）と LICENSE（Apache-2.0 の全文）を、APK の assets/licenses/ に写す。
- * リポジトリに写しを置かず、根のファイルを正にする。
+ * ルートの NOTICE（Kuromoji と IPADIC の注意書きを含む）と LICENSE（Apache-2.0 の全文）を、APK の assets/licenses/ にコピーする。
+ * リポジトリに複製を置かず、ルートのファイルを正にする。
  */
 abstract class CopyLegalTexts : DefaultTask() {
-    /** 写すファイル。 */
+    /** コピーするファイル。 */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val texts: ConfigurableFileCollection
 
-    /** assets の根になるディレクトリ。AGP が variant ごとに決める。 */
+    /** assets のルートディレクトリ。AGP が variant ごとに決める。 */
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
-    /** 写す。 */
+    /** コピーする。 */
     @TaskAction
     fun copy() {
         val dir = outputDir.get().asFile.resolve("licenses")
@@ -94,10 +94,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // release の鍵はビルドの設定に入れない（リポジトリの外に置き、組み立てた後に署名する）。
+            // release の鍵はビルドの設定に入れない（リポジトリの外に置き、ビルドした後に署名する）。
             // そのため Baseline Profile のプラグインが作る benchmarkRelease・nonMinifiedRelease は debug の鍵で署名される
             // git のリモートの URL とコミットを META-INF/version-control-info.textproto に入れない。
-            // 組み立てる場所（clone の仕方）で中身が変わり、F-Droid の組み立てと APK が一致しなくなるため
+            // ビルドする場所（clone の仕方）で中身が変わり、F-Droid のビルドと APK が一致しなくなるため
             vcsInfo.include = false
         }
     }
@@ -117,14 +117,14 @@ android {
 
     buildFeatures {
         compose = true
-        // 版の名前とソースの URL を設定画面に出すため
+        // バージョン名とソースの URL を設定画面に出すため
         buildConfig = true
     }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            // Robolectric 4.17 は SDK 37 の像で JDK の内部（jdk.internal.access）に触れる。
+            // Robolectric 4.17 は SDK 37 のイメージで JDK の内部（jdk.internal.access）に触れる。
             // 公式の回避策（robolectric/robolectric#11434）
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
         }
@@ -149,17 +149,17 @@ android {
 
 // 生成は手で回す（./gradlew :app:generateBaselineProfile。API 33 以上の端末かエミュレータが要る）。
 // 生成はエミュレータに頼り、ビルドのたびに回すと同じソースから同じ APK を作れない（再現可能なビルド。decisions.md の 2026-11-03）。
-// 生成したもの（baseline-prof.txt と、起動用の startup-prof.txt）は src/release/generated/baselineProfiles/ に置いて
+// 生成したもの（baseline-prof.txt と、起動プロファイルの startup-prof.txt）は src/release/generated/baselineProfiles/ に置いて
 // リポジトリに入れ、release と benchmarkRelease が読む
 baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true
-    // R8 が startup-prof.txt のクラスを classes.dex にまとめる（DEX の並べ替え）。AGP 9.4 では既定で有効だが、
+    // R8 が startup-prof.txt のクラスを classes.dex にまとめる（DEX レイアウト最適化）。AGP 9.4 では既定で有効だが、
     // 既定が変わっても release の APK の中身が黙って変わらないよう、公式の文書と Now in Android に合わせて明示する
     dexLayoutOptimization = true
 }
 
-// スクリーンショットの正解の画像はリポジトリに入れ、変わったら差分を見て更新する（testing.md）。
+// スクリーンショットの比較用の基準画像はリポジトリに入れ、変わったら差分を見て更新する（testing.md）。
 // 単体テスト（check）では比べ（gradle.properties の roborazzi.test.verify）、記録し直すときは recordRoborazziDebug を回す
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
@@ -194,9 +194,9 @@ dependencies {
     // Compose のテストが推移的に引く Espresso 3.5 は、新しい SDK にない InputManager.getInstance() を呼んで落ちる
     testImplementation(libs.androidx.test.espresso.core)
     testImplementation(libs.roborazzi)
-    // ViewModel と記録の書き手の流れを、仮想の時計の Dispatcher で順に進めるため
+    // ViewModel と記録のアクターの流れを、仮想の時計の Dispatcher で順に進めるため
     testImplementation(libs.kotlinx.coroutines.test)
-    // 計器テスト（エミュレータの上）。Robolectric のテストと同じ道具で書く
+    // インストルメンテーションテスト（エミュレータの上）。Robolectric のテストと同じツールで書く
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(platform(libs.compose.bom))
@@ -208,7 +208,7 @@ dependencies {
     baselineProfile(project(":benchmark"))
 }
 
-// 計器テストの前に、テスト用のアプリ（test-apps/）を端末に入れる。本物の PackageManager を相手に索引を確かめるため
+// インストルメンテーションテストの前に、テスト用のアプリ（test-apps/）を端末に入れる。本物の PackageManager を相手に索引を確かめるため
 tasks.named { it == "connectedDebugAndroidTest" }.configureEach {
     dependsOn(":test-apps:installTestApps")
 }

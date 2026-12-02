@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
-// 「索引の状態」の画面（ui.md の「索引の状態」）。中身の作り方は IndexStatusTest、文の書式は IndexReportTest
+// 「索引の状態」の画面（ui.md の「索引の状態」）。中身の作り方は IndexStatusTest、診断情報の書式は IndexReportTest
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP")
 class IndexStatusScreenTest {
@@ -225,7 +225,7 @@ class IndexStatusScreenTest {
             .map { it.text }
 }
 
-// 「索引の状態」の Activity: 報告用の文をコピーしたときの知らせと、クリップボードの中身
+// 「索引の状態」の Activity: 報告用の診断情報をコピーしたときの通知と、クリップボードの中身
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP")
 class IndexStatusActivityTest {

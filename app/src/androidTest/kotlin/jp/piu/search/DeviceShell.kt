@@ -8,7 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import java.io.FileInputStream
 
-/** 計器テストで、端末の shell のコマンドを使い、状態を待つ道具。 */
+/** インストルメンテーションテストで、端末の shell のコマンドを使い、状態を待つ道具。 */
 class DeviceShell {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 

@@ -23,7 +23,7 @@ public fun interface ReadingAnalyzer {
 /**
  * 語ひとつの表記・読み・位置。
  *
- * 英字や記号の語の読みは、ブランド表と略語の規則（`core:search`）で別に付けるため、ここでは付けない。
+ * 英字や記号の語の読みは、ブランド名辞書と略語の規則（`core:search`）で別に付けるため、ここでは付けない。
  */
 public data class ReadingToken(
     /** 元の文字列のとおりの表記。 */

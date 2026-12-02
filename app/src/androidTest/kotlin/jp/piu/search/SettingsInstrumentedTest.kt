@@ -81,10 +81,10 @@ class SettingsInstrumentedTest {
         // アプリ情報の画面の「アプリ内の設定」（新しい版は行、古い版は見出しの歯車）を、画面の木から探して押す
         var target: String? = null
         var expanded = false
-        device.waitFor("アプリ情報にアプリ内の設定の入口が出る") {
+        device.waitFor("アプリ情報にアプリ内の設定項目が出る") {
             target = findAppSettingsEntry()
             // Android 9 の AOSP の Settings は、アプリ情報の行を先頭の 6 つだけ見せ（app_info_settings.xml の
-            // initialExpandedChildrenCount="6"）、残りを「Advanced」の行に畳む。入口の行（app_settings_link）は畳まれた側にあり、
+            // initialExpandedChildrenCount="6"）、残りを「Advanced」の行に畳む。設定項目の行（app_settings_link）は畳まれた側にあり、
             // 畳んだ行の要約に名前だけが並ぶので、その行を一度押して開く
             if (target == null && !expanded) {
                 findCollapsedGroupWithEntry()?.let {
@@ -94,7 +94,7 @@ class SettingsInstrumentedTest {
             }
             target != null
         }
-        Log.i(TAG, "アプリ内の設定の入口: $target")
+        Log.i(TAG, "アプリ内の設定項目: $target")
         device.shell("input tap $target")
 
         awaitResumed<SettingsActivity>()
@@ -102,7 +102,7 @@ class SettingsInstrumentedTest {
     }
 
     /**
-     * 前面の窓の画面の木（アクセシビリティのノード）から入口を探し、押す位置（"x y"）を返す。なければ null。
+     * 前面のウィンドウの画面の木（アクセシビリティのノード）から設定項目を探し、押す位置（"x y"）を返す。なければ null。
      * `uiautomator dump` は、テストが UiAutomation をつないでいる間は使えないので、同じ UiAutomation で木を読む。
      */
     private fun findAppSettingsEntry(): String? =
@@ -112,14 +112,14 @@ class SettingsInstrumentedTest {
                 (node.className == IMAGE_BUTTON && ENTRY_IDS.any { node.viewIdResourceName.orEmpty().endsWith(it) })
         }
 
-    /** 畳んだ行（要約が「Battery, Open by default, Additional settings in the app」のように、入口の名前を含むが一致はしない）の位置。 */
+    /** 畳んだ行（要約が「Battery, Open by default, Additional settings in the app」のように、設定項目の名前を含むが一致はしない）の位置。 */
     private fun findCollapsedGroupWithEntry(): String? =
         findVisible { node ->
             val text = node.text?.toString() ?: return@findVisible false
             text !in ENTRY_TEXTS && ENTRY_TEXTS.any { text.contains(it) }
         }
 
-    /** 前面の窓の画面の木を幅優先でたどり、条件に合う見えているノードの中心（"x y"）を返す。 */
+    /** 前面のウィンドウの画面の木を幅優先でたどり、条件に合う見えているノードの中心（"x y"）を返す。 */
     private fun findVisible(predicate: (AccessibilityNodeInfo) -> Boolean): String? {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return null
         val queue = ArrayDeque(listOf(root))
@@ -138,7 +138,7 @@ class SettingsInstrumentedTest {
         device.waitFor("${A::class.java.simpleName} が前に出る") { onMain { resumed().any { it is A } } }
     }
 
-    /** 開いたばかりの窓は「戻る」を捨てることがある（EntryPointsInstrumentedTest と同じ）ので、戻るまで押し直す。 */
+    /** 開いたばかりのウィンドウは「戻る」を捨てることがある（EntryPointsInstrumentedTest と同じ）ので、戻るまで押し直す。 */
     private inline fun <reified A : Activity> pressBackUntilResumed() {
         val deadline = SystemClock.uptimeMillis() + DeviceShell.TIMEOUT_MILLIS
         while (!onMain { resumed().any { it is A } }) {
@@ -173,7 +173,7 @@ class SettingsInstrumentedTest {
         const val TAG = "SettingsTest"
         const val BACK_RETRY_MILLIS = 2_000L
 
-        /** 入口の文字（AOSP の Settings の app_settings_link など）。エミュレータの言語の英語と日本語。 */
+        /** 設定項目の文字（AOSP の Settings の app_settings_link など）。エミュレータの言語の英語と日本語。 */
         val ENTRY_TEXTS = setOf("Additional settings in the app", "アプリ内のその他の設定", "App settings", "アプリの設定")
 
         /**

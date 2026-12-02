@@ -15,17 +15,17 @@ import jp.piu.search.core.search.GenreId
  * 「この依頼を受けられるアプリはこのジャンル」の 1 行（matching.md の「intent filter とカテゴリによるジャンル」）。
  *
  * [intent] を受けられる Activity を持つアプリを [genre] に入れる。
- * intent は `<queries>` に書かない。問い合わせに出るのは入口（`MAIN`＋`LAUNCHER`）が見えるアプリだけで、索引に入れるのもそれだけのため
+ * intent は `<queries>` に書かない。問い合わせに出るのは起動用 Activity（`MAIN`＋`LAUNCHER`）が見えるアプリだけで、索引に入れるのもそれだけのため
  * （パッケージの可視性はパッケージの単位。architecture.md の「権限とマニフェスト」）。
  */
 internal class GenreRule(
     val genre: GenreId,
     val intent: IntentSpec,
-    /** この版より前の端末では問い合わせない。定数が OS にないので、宣言するアプリもない。 */
+    /** この API レベルより前の端末では問い合わせない。定数が OS にないので、宣言するアプリもない。 */
     val minSdk: Int = 0,
     /** 既定ブラウザによる絞り込みなど、問い合わせごとの OS の条件を変える。 */
     val queryFlags: Int = 0,
-    /** カメラの暗黙の問い合わせではシステムアプリしか返らないため、入口を持つパッケージごとに問う。 */
+    /** カメラの暗黙の問い合わせではシステムアプリしか返らないため、起動用 Activity を持つパッケージごとに問う。 */
     val perPackage: Boolean = false,
 )
 
@@ -54,7 +54,7 @@ internal data class IntentSpec(
     }
 }
 
-/** 起動の入口に `CATEGORY_APP_*` を付けた Activity の問い合わせ（`Intent.makeMainSelectorActivity` と同じ組）。 */
+/** 起動用 Activity に `CATEGORY_APP_*` を付けた Activity の問い合わせ（`Intent.makeMainSelectorActivity` と同じ組み合わせ）。 */
 private fun mainWith(category: String) = IntentSpec(Intent.ACTION_MAIN, categories = setOf(category))
 
 private fun view(data: String) = IntentSpec(Intent.ACTION_VIEW, data = data)
@@ -71,7 +71,7 @@ private const val CONTENT_AUTHORITY = "jp.piu.search.genre"
 /**
  * ジャンルの判定の表。並びは matching.md の表と同じ。
  *
- * 版で分ける定数（`CATEGORY_APP_FILES` は 29、`CATEGORY_APP_WEATHER` は 33、`ACTION_TRANSLATE` は 29）は、文字列が
+ * API レベルで分ける定数（`CATEGORY_APP_FILES` は 29、`CATEGORY_APP_WEATHER` は 33、`ACTION_TRANSLATE` は 29）は、文字列が
  * コンパイル時に埋め込まれるので古い端末でも参照できる。問い合わせるかは [GenreRule.minSdk] で分ける。
  */
 @SuppressLint("InlinedApi")
@@ -129,7 +129,7 @@ internal val APP_CATEGORY_GENRES: Map<Int, GenreId> =
         ApplicationInfo.CATEGORY_SOCIAL to Genres.SOCIAL,
     )
 
-/** ジャンルの id（matching.md の「ジャンルの ID」。`GenreVocabulary.DEFAULT` の鍵と同じ文字列）。 */
+/** ジャンルの ID（matching.md の「ジャンルの ID」。`GenreVocabulary.DEFAULT` のキーと同じ文字列）。 */
 internal object Genres {
     val MAPS = GenreId("maps")
     val EMAIL = GenreId("email")

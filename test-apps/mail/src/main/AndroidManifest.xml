@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
      mailto: を受けるアプリ（ジャンル: メール）。intent filter は、実際のメールのアプリと同じく、
-     起動の入口とは別の Activity（作成の画面）に置く。ジャンルをアプリの単位で結び付けられるかを確かめる
+     起動用 Activity とは別の Activity（作成画面）に置く。ジャンルをアプリの単位で結び付けられるかを確かめる
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

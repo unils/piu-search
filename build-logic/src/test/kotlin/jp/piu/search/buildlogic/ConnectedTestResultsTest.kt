@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class ConnectedTestResultsTest {
     @Test
-    fun `応答なしの窓をプロセスごとに 1 つ拾う`() {
+    fun `ANR ダイアログをプロセスごとに 1 つ拾う`() {
         // API 37 のエミュレータで SystemUI が出したときの dumpsys window windows（抜粋）
         val dumpsys =
             """
@@ -22,7 +22,7 @@ class ConnectedTestResultsTest {
     }
 
     @Test
-    fun `応答なしの窓がなければ空`() {
+    fun `ANR ダイアログがなければ空`() {
         val dumpsys =
             """
             Window #0 Window{4d5e6f u0 NotificationShade}:

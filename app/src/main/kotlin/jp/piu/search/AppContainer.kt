@@ -43,15 +43,15 @@ import jp.piu.search.data.index.IndexStatus as IndexWriterStatus
 /**
  * 部品の組み立て（architecture.md の「モジュール」）。アプリの中で 1 つだけ作り、[PiuApplication] が持つ。
  *
- * 依存の注入のライブラリは使わず、ここで手で組む。記録と索引の書き手（actor）は、作った時点で読み込みを始める。
+ * 依存の注入のライブラリは使わず、ここで手で組む。記録と索引のアクター（`RecordsActor`・`IndexActor`）は、作った時点で読み込みを始める。
  * 遅延にしないのは、検索画面を開かないプロセス（タイル・アプリ情報から設定だけを開いたなど）でも、消えたプロファイルの記録の整理を行うため。
- * 作るのは画面のスレッドで、Room は `build()` だけ（ファイルは書き手の裏のスレッドで最初に触れたときに開く）。
+ * 作るのはメインスレッドで、Room は `build()` だけ（ファイルはアクターのバックグラウンドスレッドで最初に触れたときに開く）。
  *
- * 書き手・読み・派生の索引は、それぞれ 1 本の裏のスレッドで動かす。索引の書き手（材料の読み取りとキーの生成）と読み・派生の索引は、
- * 描画と競わないよう `THREAD_PRIORITY_BACKGROUND` にする（0.2.0 の同期と同じ。共有の IO の池の優先度は変えない）。
+ * アクター・読み・派生インデックスは、それぞれ 1 本のバックグラウンドスレッドで動かす。索引のアクター（アプリ情報の読み取りと検索キーの生成）と読み・派生インデックスは、
+ * 描画と競わないよう `THREAD_PRIORITY_BACKGROUND` にする（0.2.0 の同期と同じ。共有の IO スレッドプールの優先度は変えない）。
  *
  * @param appVersionCode 今の Piu Search の `versionCode`。テストで版の変更を起こすために差し替えられる
- * @param profileProbe 記録の書き手がプロファイルの存在を問い合わせる口。テストで書き手を止めるために差し替えられる
+ * @param profileProbe 記録のアクターがプロファイルの存在を問い合わせる口。テストでアクターを止めるために差し替えられる
  * @param indexPortOverride 画面が読む索引の口。テストで、端末を読まずに決まった索引を渡すために差し替えられる
  */
 class AppContainer(
@@ -78,7 +78,7 @@ class AppContainer(
     val derivedDispatcher: CoroutineDispatcher = thread("piu-derived-index", Process.THREAD_PRIORITY_BACKGROUND)
 
     /**
-     * アプリの寿命の scope（画面のスレッド）。画面が閉じても続ける仕事（受理した起動・ファイル操作・記録の頼みの結果の知らせ）を動かす。
+     * プロセス存続中の `CoroutineScope`（メインスレッド）。画面が閉じても続ける処理（受理した起動・ファイル操作・記録リクエストの結果通知）を動かす。
      * プロセスが終わるまで取り消さない（テストの片付けだけが [cancel] する）。
      */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineName("piu-app"))
@@ -86,10 +86,10 @@ class AppContainer(
     /** 形態素解析器。索引のキーの生成と、漢字の検索語の読みで共有する。 */
     val analyzer: KuromojiReadingAnalyzer = KuromojiReadingAnalyzer()
 
-    /** 記録（学習と起動の記録）の書き手。`piu.db`。 */
+    /** 記録（学習と起動の記録）のアクター。`piu.db`。 */
     val records: RecordsActor = RecordsActor.open(appContext, appScope, profileProbe, recordsDispatcher)
 
-    /** 索引の書き手。`index.db`。このアプリの版が変われば、欠けのある組を読み直す。 */
+    /** 索引のアクター。`index.db`。このアプリの版が変われば、取得・生成エラーのあるプロファイル別パッケージを読み直す。 */
     val index: IndexActor = IndexActor.open(appContext, appScope, appVersionCode, analyzer, indexDispatcher)
 
     /** プロファイルの状態。 */
@@ -104,40 +104,40 @@ class AppContainer(
     /** 結果のアプリを開く部品。 */
     val launcher: AppLauncher = AppLauncher(appContext, users::userFor)
 
-    /** 結果の行のアイコン。読み込みは 1 本の裏のスレッドで行う。 */
+    /** 結果の行のアイコン。読み込みは 1 本のバックグラウンドスレッドで行う。 */
     val icons: LauncherAppIcons =
         LauncherAppIcons(appContext, users, backgroundThread("piu-icons", Process.THREAD_PRIORITY_BACKGROUND).also(executors::add))
 
-    /** パッケージの変更の知らせ。 */
+    /** パッケージ変更通知の監視。 */
     val packages: PackageWatcher =
         PackageWatcher(appContext.getSystemService(LauncherApps::class.java), index::packagesChanged, icons::invalidate)
 
-    /** 画面が閉じても出す知らせ。 */
+    /** 画面が閉じても出す通知。 */
     val messages: UserMessages = ToastMessages(appContext)
 
-    /** 計測の印。 */
+    /** 計測の記録。 */
     val timing: SearchTiming = LogTiming()
 
     /**
-     * 直近にアプリを開いたときの、記録の保存に失敗したか。開くと検索の画面は閉じるので、次に画面を開いたときに控えめに知らせるためここに持つ。
+     * 直近にアプリを開いたときの、記録の保存に失敗したか。開くと検索画面は閉じるので、次に画面を開いたときに控えめに通知するためここに持つ。
      * 次の保存が成功したら下ろす。
      */
     val openRecordFailed: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
-    /** 検索画面が前面か。プロファイルの放送の後に同期するかを決める。 */
+    /** 検索画面が前面か。プロファイルのブロードキャストの後に同期するかを決める。 */
     val searchForeground: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
-    /** 学習の書き出し・読み込みなどの結果で、学習の一覧の画面がまだ出し終えていないもの。画面を作り直しても失わないよう、ここに置く。 */
+    /** 学習の書き出し・読み込みなどの結果で、学習データの一覧画面がまだ出し終えていないもの。画面を作り直しても失わないよう、ここに置く。 */
     val backupOutcome: ResultBox<BackupOutcome> = ResultBox()
 
-    /** 照合に使う索引。写しが変わるたびに 1 回だけ、裏のスレッドで作る（検索・学習の一覧の表示名で共有する）。 */
+    /** 照合に使う索引。スナップショットが変わるたびに 1 回だけ、バックグラウンドスレッドで作る（検索・学習データの一覧の表示名で共有する）。 */
     val searchIndex: StateFlow<SearchIndex> =
         index.snapshot
             .map { it.toSearchIndex() }
             .flowOn(derivedDispatcher)
             .stateIn(appScope, SharingStarted.Eagerly, SearchIndex.EMPTY)
 
-    /** 画面が記録の書き手に頼む口。 */
+    /** 画面が記録のアクターにリクエストする口。 */
     val recordsPort: RecordsPort =
         object : RecordsPort {
             override val state: StateFlow<RecordsState> get() = records.state
@@ -152,7 +152,7 @@ class AppContainer(
             override fun acknowledgeRebuilt() = records.acknowledgeRebuilt()
         }
 
-    /** 画面が索引の書き手に頼む口。 */
+    /** 画面が索引のアクターにリクエストする口。 */
     val indexPort: IndexPort =
         indexPortOverride ?: object : IndexPort {
             override val searchIndex: StateFlow<SearchIndex> get() = this@AppContainer.searchIndex
@@ -185,14 +185,14 @@ class AppContainer(
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             index.staleIcons.collect { keys -> icons.invalidate(keys.mapTo(HashSet()) { it.packageName }) }
         }
-        // 放送の後は、記録の整理を試し、検索画面が前面なら同期する（裏では次に開いたときの同期に任せる）
+        // ブロードキャストの後は、記録の整理を試し、検索画面が前面なら同期する（バックグラウンドでは次に開いたときの同期に任せる）
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             profiles.changes.collect {
                 records.refresh()
                 if (searchForeground.value) index.requestSync()
             }
         }
-        // 書き手が止まったら、スレッドを片付ける（テストで部品を作り直すときだけ起きる）
+        // アクターが止まったら、スレッドを片付ける（テストで部品を作り直すときだけ起きる）
         appScope.coroutineContext[Job]?.invokeOnCompletion { executors.forEach(ExecutorService::shutdown) }
     }
 
@@ -219,7 +219,7 @@ class AppContainer(
     /** 学習の書き出しと読み込みで、個人用・仕事用を読み替えるための今の番号。 */
     fun backupProfiles(): BackupProfiles = profiles.profiles.value.let { BackupProfiles(it.own, it.work) }
 
-    /** 放送と Callback の受け取りを始める。プロセスの起動時に呼ぶ。 */
+    /** ブロードキャストと Callback の受け取りを始める。プロセスの起動時に呼ぶ。 */
     fun start() {
         profiles.start()
         packages.start()
@@ -227,7 +227,7 @@ class AppContainer(
 
     /**
      * メモリが足りないとき（`onTrimMemory`）に、形態素解析器の辞書（端末で数十 MB）とアイコンを手放す。
-     * 画面が裏に回った（BACKGROUND 以上）なら手放す。次に要るときに読み込み直す。
+     * 画面がバックグラウンドに回った（BACKGROUND 以上）なら手放す。次に要るときに読み込み直す。
      */
     fun onTrimMemory(level: Int) {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
@@ -237,7 +237,7 @@ class AppContainer(
     }
 
     /**
-     * 受け取りを終え、アプリの寿命の scope を取り消す。終わるのは待たない（画面のスレッドで呼ぶので、画面のスレッドに戻る子を待つと止まるため）。
+     * 受け取りを終え、プロセス存続中の `CoroutineScope` を取り消す。終わるのは待たない（メインスレッドで呼ぶので、メインスレッドに戻る子を待つと止まるため）。
      * プロセスの寿命より短いテストで、部品を片付けるために使う。
      */
     fun cancel() {

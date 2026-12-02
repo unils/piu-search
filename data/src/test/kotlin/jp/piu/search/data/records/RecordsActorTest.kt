@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.random.Random
 
-// 記録の書き手を、本物の Room（Robolectric）の上で確かめる。故障は、保存先の偽物（DB に触れる前に失敗）と、
+// 記録アクターを、本物の Room（Robolectric）の上で確かめる。故障は、保存先の偽物（DB に触れる前に失敗）と、
 // SQLite のトリガー（トランザクションの途中で失敗）の 2 通りで起こす
 // runCurrent（仮想の時計を進めずに、今動ける coroutine を動かす）は 1.9 で実験的な API
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,7 +62,7 @@ class RecordsActorTest {
             val actor = actor(database)
             actor.refresh().await()
             val before = actor.state.value
-            // 学習の行を書いた後、起動の記録の行を書くところで失敗させる（アプリを開く頼みは 1 つのトランザクション）
+            // 学習の行を書いた後、起動の記録の行を書くところで失敗させる（アプリを開くリクエストは 1 つのトランザクション）
             trigger("CREATE TRIGGER fail_launch BEFORE INSERT ON launch_stat BEGIN SELECT RAISE(ABORT, '書き込みの失敗'); END")
             val open = RecordsRequest.Open(LearningDecision(pair("あたらしい", OWN_APP), emptyList()), OWN_APP, at = 2000)
             assertEquals(RecordsResult.Failure(RecordsFailure.WRITE_FAILED), actor.request(open))
@@ -86,13 +86,13 @@ class RecordsActorTest {
             runCurrent()
             assertEquals("java.io.IOException", actor.state.value.loadFailure)
             assertNull(actor.state.value.records)
-            // 読み直してもまた失敗する。空の写しから計算して保存済みの記録を上書きしない
+            // 読み直してもまた失敗する。空のスナップショットから計算して保存済みの記録を上書きしない
             val suppress = RecordsRequest.Suppress(pair("よみ", OWN_APP), at = 3000)
             assertEquals(RecordsResult.Failure(RecordsFailure.NOT_LOADED), actor.request(suppress))
             assertTrue(storage.writes.isEmpty())
             assertEquals(2, storage.loads)
 
-            // 次の頼みで読み直し、保存済みの記録の上に積む
+            // 次のリクエストで読み直し、保存済みの記録の上に積む
             assertTrue(actor.request(suppress) is RecordsResult.Success)
             val records = checkNotNull(actor.state.value.records)
             assertEquals(true, records.learned.records[pair("よみ", OWN_APP)]?.suppressed)
@@ -116,7 +116,7 @@ class RecordsActorTest {
         runTest {
             database.write(seedWrite())
             val actor = actor(database)
-            // 書き手が読み込む前に頼む。読み込みを待ってから積むので、保存済みの記録は消えない
+            // アクターが読み込む前にリクエストする。読み込みを待ってから積むので、保存済みの記録は消えない
             val result = actor.submit(RecordsRequest.Open(LearningDecision(null, emptyList()), OTHER_APP, at = 5))
             assertTrue(result.await() is RecordsResult.Success)
             assertEquals(
@@ -136,7 +136,7 @@ class RecordsActorTest {
             val notice = (actor.request(rescue) as RecordsResult.Success).notices.single()
             assertTrue(actor.state.value.canUndo(notice.id))
 
-            // 仕事用プロファイルを消した。知らせを受けた書き手が、その場で問い合わせて確かめる
+            // 仕事用プロファイルを消した。通知を受けたアクターが、その場で問い合わせて確かめる
             probe.serials = setOf(OWN)
             actor.refresh().await()
             assertEquals(
@@ -179,7 +179,7 @@ class RecordsActorTest {
             assertEquals(setOf(WORK), actor.state.value.pendingPrune)
             assertEquals(setOf(OWN, WORK), database.load().storedSerials)
 
-            // 集合は変わらないまま。頼みのたびに試す（まだ失敗する間も、頼みそのものは書ける）
+            // 集合は変わらないまま。リクエストのたびに試す（まだ失敗する間も、リクエストそのものは書ける）
             assertTrue(actor.request(RecordsRequest.Suppress(pair("よみ", OWN_APP), at = 3000)) is RecordsResult.Success)
             assertEquals(setOf(WORK), actor.state.value.pendingPrune)
             trigger("DROP TRIGGER fail_prune")
@@ -217,7 +217,7 @@ class RecordsActorTest {
             val random = Random(7)
             val pairs = (0 until 20).map { pair("ご$it", OWN_APP) }
             val last = HashMap<Int, Boolean>()
-            // 待たずに続けて入れる。抑制と削除は順序で結果が変わる
+            // 待たずに続けて入れる。非表示設定と削除は順序で結果が変わる
             val replies =
                 (0 until 200).map {
                     val i = random.nextInt(pairs.size)
@@ -241,7 +241,7 @@ class RecordsActorTest {
 
     @Test
     fun manyConcurrentSendersAreProcessedOneByOneAndTheSnapshotMatchesTheDatabase() {
-        // 本物のスレッドで、書き手も多くの送り手も並行に動かす
+        // 本物のスレッドで、アクターも多くの呼び出し元も並行に動かす
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             val actor = RecordsActor(scope, database, probe, Dispatchers.IO)
@@ -289,7 +289,7 @@ class RecordsActorTest {
                     }
                 }
             runCurrent()
-            // 出力を待つ間も、ほかの頼みは進む。書き出す写しは、頼んだ時点の確定した写し
+            // 出力を待つ間も、ほかのリクエストは進む。書き出すスナップショットは、リクエストした時点の確定したスナップショット
             assertTrue(actor.request(RecordsRequest.Suppress(pair("よみ", OWN_APP), at = 3000)) is RecordsResult.Success)
             writing.complete(Unit)
             export.join()
@@ -341,7 +341,7 @@ class RecordsActorTest {
             runBlocking {
                 val sender =
                     launch(Dispatchers.Default) { actor.request(RecordsRequest.Open(LearningDecision(null, emptyList()), OWN_APP, at = 1)) }
-                // 書き込みの最中に、送り手だけが待つのをやめる
+                // 書き込みの最中に、呼び出し元だけが待つのをやめる
                 storage.awaitEntered()
                 sender.cancel()
                 storage.release.countDown()
@@ -465,11 +465,11 @@ class RecordsActorTest {
                     TIMEOUT,
                 ) { actor.request(RecordsRequest.Open(LearningDecision(null, emptyList()), OWN_APP, at = 1)) }
             }
-            // 2 つ目の書き手は、それぞれの写しから書いて増分を失うので作らせない。同じものを渡す
+            // 2 つ目のアクターは、それぞれのスナップショットから書いて増分を失うので作らせない。同じものを渡す
             val second = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             assertThrows(IllegalStateException::class.java) { RecordsActor.open(context, name, second, probe) }
             second.cancel()
-            // 止めれば、同じ名前でまた作れる（前の書き手の DB は閉じている）
+            // 止めれば、同じ名前でまた作れる（前のアクターの DB は閉じている）
             first.cancel()
             runBlocking { withTimeout(TIMEOUT) { first.coroutineContext[Job]!!.join() } }
             val again = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -546,7 +546,7 @@ class RecordsActorTest {
             // 空の Ready で始め、作り直したことを出す
             assertEquals(UserRecords.EMPTY, actor.state.value.records)
             assertTrue(actor.rebuiltAfterCorruption.value)
-            // ほかの頼みでは消えない。画面が知らせを出したら消す
+            // ほかのリクエストでは消えない。画面が通知を出したら消す
             assertTrue(actor.request(RecordsRequest.Open(LearningDecision(null, emptyList()), OWN_APP, at = 1)) is RecordsResult.Success)
             assertTrue(actor.rebuiltAfterCorruption.value)
             actor.acknowledgeRebuilt()
@@ -599,7 +599,7 @@ class RecordsActorTest {
     private fun TestScope.actor(storage: RecordsStorage): RecordsActor =
         RecordsActor(backgroundScope, storage, probe, StandardTestDispatcher(testScheduler))
 
-    // 書き手と送り手を本物のスレッドで動かす
+    // アクターと呼び出し元を本物のスレッドで動かす
     private fun threaded(
         storage: RecordsStorage,
         body: (RecordsActor, CoroutineScope) -> Unit,

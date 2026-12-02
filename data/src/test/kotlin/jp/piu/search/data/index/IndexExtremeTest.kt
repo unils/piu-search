@@ -27,8 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // 異常な場合（M5-03）: 端末のアプリが 0 個（自分だけ）・数千個・表示名が空や極端に長い・同じ名前が多い。
-// 索引の書き手・保存（index.db）・読み戻し・照合が落ちず、保存した中身が読み戻しで変わらないことを、偽の端末と本物のキーの生成で確かめる。
-// 自分（このアプリ）は読み手が一覧から除くので、偽の端末に何も入れないことが「自分だけ」に当たる
+// 索引アクター・保存（index.db）・読み戻し・照合が落ちず、保存した中身が読み戻しで変わらないことを、偽の端末と本物の検索キー生成で確かめる。
+// 自分（このアプリ）は読み取り処理が一覧から除くので、偽の端末に何も入れないことが「自分だけ」に当たる
 @RunWith(AndroidJUnit4::class)
 class IndexExtremeTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -125,7 +125,7 @@ class IndexExtremeTest {
     fun manyAppsWithTheSameNameStayDistinct() =
         runTest {
             val same = (0 until SAME).map { i -> app("io.example.same$i", "テスト") }
-            // 同じパッケージの 2 つの入口と、主と仕事用プロファイルの同じアプリ
+            // 同じパッケージの 2 つの起動用 Activity と、主と仕事用プロファイルの同じアプリ
             val twoEntries =
                 listOf(
                     InstalledApp(AppEntry(AppId("io.example.two", "io.example.two.A", OWN), "テスト"), 1_000),
@@ -158,7 +158,7 @@ class IndexExtremeTest {
             StandardTestDispatcher(testScheduler),
         )
 
-    // 前の書き手を止めて DB を閉じ、同じファイルで開き直す（次にアプリを開いたとき）
+    // 前のアクターを止めて DB を閉じ、同じファイルで開き直す（次にアプリを開いたとき）
     private suspend fun TestScope.reopen(previous: IndexActor): IndexActor {
         previous.job.cancelAndJoin()
         opened.forEach(IndexDatabase::close)
@@ -174,7 +174,7 @@ class IndexExtremeTest {
         const val SAME = 200
         const val NANOS_PER_MILLI = 1_000_000L
 
-        // 読みを付ける実物（Kuromoji とブランド表）。辞書の読み込みは 0.2 秒ほどなので、テストの間で共有する
+        // 読みを付ける実物（Kuromoji とブランド名辞書）。辞書の読み込みは 0.2 秒ほどなので、テストの間で共有する
         val analyzer by lazy { KuromojiReadingAnalyzer() }
         val brands by lazy { BrandTable.loadDefault() }
 

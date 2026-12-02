@@ -16,7 +16,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * 報告用の文に入れる、端末とこのアプリの版。
+ * 報告用の診断情報に入れる、端末とこのアプリの版。
  *
  * @property versionName このアプリの版の名前
  * @property versionCode このアプリの `versionCode`
@@ -59,13 +59,13 @@ data class DeviceInfo(
 }
 
 /**
- * 欠けのある組の、0.1.0 の不具合と同じ型を見分けるための事実（ui.md の「不具合報告用の診断情報」）。読めなかった値は null（文では `?`）。
+ * 取得・生成エラーのあるプロファイル別パッケージの、0.1.0 の不具合と同じ型を見分けるための事実（ui.md の「不具合報告用の診断情報」）。読めなかった値は null（診断情報では `?`）。
  * パスは入れない（乱数の部分が端末ごとに違い、識別子に近いため）。
  *
  * @property system system のアプリか
  * @property apex APEX の中の APK か
  * @property splits split の APK の数
- * @property key 変化の検出の鍵があるか（個人用は更新時刻、仕事用は指紋）
+ * @property key 変更検知キーがあるか（個人用は更新時刻、仕事用は APK 変更検知キー）
  */
 data class PackageFacts(
     val system: Boolean? = null,
@@ -75,16 +75,16 @@ data class PackageFacts(
 )
 
 /**
- * 報告用の文（ui.md の「不具合報告用の診断情報」）。画面の言語によらず英語の固定の書式で、見せる文とコピーする文は同じもの。
+ * 報告用の診断情報（ui.md の「不具合報告用の診断情報」）。画面の言語によらず英語の固定の書式で、見せる内容とコピーする内容は同じもの。
  *
  * 表示名・例外のメッセージ・時刻（日より細かいもの）・パスは入れない。日は UTC の `YYYY-MM-DD`。
  */
 object IndexReport {
-    /** 文に書く欠けの行の上限。超えた分は件数だけ書く。 */
+    /** 診断情報に書く取得・生成エラーの行の上限。超えた分は件数だけ書く。 */
     const val MAX_ISSUES: Int = 200
 
     /**
-     * [status] と [device] から文を作る。[facts] は欠けのある組ごとの事実で、ないものは `?` にする。
+     * [status] と [device] から報告用の診断情報を作る。[facts] は取得・生成エラーのあるプロファイル別パッケージごとの事実で、ないものは `?` にする。
      */
     fun text(
         status: IndexStatus,
@@ -145,7 +145,7 @@ object IndexReport {
         if (category == IssueCategory.TRANSIENT) append(" retry=${flag(issue.retryOnce)}")
         append(" system=${flag(facts.system)} apex=${flag(facts.apex)} splits=${facts.splits ?: "?"} key=${flag(facts.key)}")
         val bug = category == IssueCategory.SUSPECTED_BUG
-        // 失敗したときに保存した入力の要約を使う。今の索引の表示名は、旧索引の行を保った組では失敗したときの入力と違う
+        // 失敗したときに保存した入力の要約を使う。今の索引の表示名は、旧索引の行を保ったプロファイル別パッケージでは失敗したときの入力と違う
         if (bug && issue.stage == Stage.KEYS) issue.inputSummary?.let { append(" input=$it") }
         if (bug) append(" ver=${issue.versionCode}")
         appendLine(" since=${issue.firstFailedOn} last=${issue.lastFailedOn}")
@@ -181,20 +181,20 @@ object IndexReport {
 }
 
 /**
- * 欠けのある組の事実（[PackageFacts]）を端末から読む。文を作るときに 1 回だけ、裏のスレッドで呼ぶ。
+ * 取得・生成エラーのあるプロファイル別パッケージの事実（[PackageFacts]）を端末から読む。診断情報を作るときに 1 回だけ、バックグラウンドスレッドで呼ぶ。
  *
- * 鍵は data の一覧の観測（[AppSource.stampProfiles]）から取り、同期と同じ式で「あるか」を見る。
- * 一時停止中などで読めないプロファイルの組は、すべて `?` にする。
+ * 変更検知キーは data の一覧の観測（[AppSource.stampProfiles]）から取り、同期と同じ式で「あるか」を見る。
+ * 一時停止中などで読めないプロファイルのパッケージ（`PackageKey`）は、すべて `?` にする。
  */
 class PackageFactsReader(
     private val context: Context,
 ) {
-    /** [keys] の組の事実。読めなかった組は値を null にする。 */
+    /** [keys] のプロファイル別パッケージの事実。読めなかったものは値を null にする。 */
     fun read(keys: Collection<PackageKey>): Map<PackageKey, PackageFacts> {
         if (keys.isEmpty()) return emptyMap()
         val source = AppSource(context)
         val launcherApps = context.getSystemService(LauncherApps::class.java)
-        // どの段の失敗でも、報告の文が作れないよりは `?` で出す方がよい
+        // どの段階の失敗でも、報告用の診断情報が作れないよりは `?` で出す方がよい
         val profiles = orNull { source.profiles().associateBy { it.serial } }.orEmpty()
         val stamps =
             orNull { source.stampProfiles(withUpdateTime = true) }

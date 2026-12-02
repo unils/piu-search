@@ -5,9 +5,9 @@ package jp.piu.search.tools.dict
 import jp.piu.search.core.text.CharKind
 import jp.piu.search.core.text.TextNormalizer
 
-/** 表の 1 行の問題。[line] は 1 から数えた行の番号。 */
+/** ブランド名辞書の 1 行の問題。[line] は 1 から数えた行番号。 */
 public data class Problem(
-    /** 行の番号（1 から）。 */
+    /** 行番号（1 から）。 */
     val line: Int,
     /** 何が誤りか。 */
     val message: String,
@@ -18,14 +18,14 @@ public data class Problem(
 /**
  * `brands.tsv` の書式の検査。
  *
- * 読み込みの側（`core:search` の BrandTable）は崩れた行で止まるだけなので、ここで全部の誤りを行の番号つきで並べる。
+ * 読み込み側（`core:search` の `BrandTable`）は崩れた行で止まるだけなので、ここで全部の誤りを行番号つきで並べる。
  * 規則:
  *
  * - 空の行と `#` で始まる行は飛ばす
  * - 列はタブ区切りで 3 つ（綴り・読み・メモ）
  * - 綴りは [TextNormalizer.strict] を通した形のままで、英字を含み、英字と数字だけ
  * - 読みは `,` 区切りで 1 つ以上。それぞれ空でなく、ひらがなと「ー」だけ。同じ行で重ならない
- * - 綴りが表の中で重ならない
+ * - 綴りが辞書の中で重ならない
  */
 public object BrandTableValidator {
     private const val COLUMN_COUNT = 3

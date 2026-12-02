@@ -20,14 +20,14 @@ internal const val WORK = 11L
 /** 偽の端末の仕事用プロファイルのユーザー id。 */
 internal const val WORK_USER_ID = 10
 
-/** ユーザー 1 つの uid の幅（AOSP の `UserHandle.PER_USER_RANGE`。公開 API にないので値を写す）。 */
+/** ユーザー 1 つの UID の幅（AOSP の `UserHandle.PER_USER_RANGE`。公開 API にないので値をそのまま定義する）。 */
 private const val PER_USER_RANGE = 100_000
 
-/** 偽の端末の入口の表示名の資源の id（[FakeDevice.labelReader] を渡したとき）。 */
+/** 偽の端末の起動用 Activity の表示名リソース ID（[FakeDevice.labelReader] を渡したとき）。 */
 internal const val LABEL_RES = 0x7f0b0001
 
 /**
- * 偽の端末に入れるアプリの入口 1 つ。指紋を省くと、時刻から作る（時刻もなければ鍵なし）。
+ * 偽の端末に入れるアプリの起動用 Activity 1 つ。変更検知キーを省くと、時刻から作る（時刻もなければキーなし）。
  *
  * @property archived アーカイブ済みか
  */
@@ -43,12 +43,12 @@ internal data class InstalledApp(
 }
 
 /**
- * 偽の端末。索引の読み手（`index.DeviceAppsReader`）のテストが、読み手の下に置く。
+ * 偽の端末。索引の読み取り処理（`index.DeviceAppsReader`）のテストが、読み取り処理の下に置く。
  *
- * 段の失敗は「読み切れたか」で渡さず、段ごとの例外か結果で渡す（[fail]・[vanished]・[listingLabelFailures]・[keysDuringRead]）。
- * 組み立てと分類は本物の [readPackage] と [MaterialCauses] を通す（testing.md の「分類」）。
- * [labelReader]・[signerReader] を渡すと、別の言語の名前と署名も本物の読み手で読む（入力の資源と PackageInfo はテストが偽装する）。
- * 渡さなければ、入口の [AppEntry.localizedLabels]・[AppEntry.signerNames] と [fail] の例外をそのまま返す。
+ * 工程の失敗は「読み切れたか」で渡さず、工程ごとの例外か結果で渡す（[fail]・[vanished]・[listingLabelFailures]・[keysDuringRead]）。
+ * 組み立てと分類は本物の [readPackage] と [MaterialCauses] を通す（testing.md の「索引の同期」）。
+ * [labelReader]・[signerReader] を渡すと、別の言語の名前と署名も本物の読み取り処理で読む（入力のリソースと PackageInfo はテストが偽装する）。
+ * 渡さなければ、起動用 Activity の [AppEntry.localizedLabels]・[AppEntry.signerNames] と [fail] の例外をそのまま返す。
  */
 internal class FakeDevice : DeviceApps {
     override fun buildFingerprint(): String = "test-build"
@@ -62,28 +62,28 @@ internal class FakeDevice : DeviceApps {
     private val profiles = linkedSetOf(PERSONAL, WORK)
     val unavailable = HashSet<Long>()
 
-    /** 別の言語の名前の本物の読み手。入口の表示名の資源の id は [LABEL_RES]。 */
+    /** 別の言語の名前の本物の読み取り処理。起動用 Activity の表示名リソース ID は [LABEL_RES]。 */
     var labelReader: LocalizedLabelReader? = null
 
-    /** 署名の本物の読み手。仕事用の入口の APK のパスはない（`ARCHIVE_UNREADABLE` になる）。 */
+    /** 署名の本物の読み取り処理。仕事用の起動用 Activity の APK のパスはない（`ARCHIVE_UNREADABLE` になる）。 */
     var signerReader: SignerReader? = null
 
-    /** 段の失敗。`ENTRY` は詳細の問い合わせ、`LABEL` は別の言語の名前、`SIGNER` は署名の読み取りで投げる。 */
+    /** 工程の失敗。`ENTRY` は詳細の問い合わせ、`LABEL` は別の言語の名前、`SIGNER` は署名の読み取りで投げる。 */
     val failures = HashMap<Pair<PackageKey, MaterialStage>, Throwable>()
 
-    /** 一覧の表示名の取得が例外になる入口。 */
+    /** 一覧の表示名の取得が例外になる起動用 Activity。 */
     val listingLabelFailures = HashMap<AppId, RuntimeException>()
 
-    /** 詳細から消える入口（`VANISHED`）。 */
+    /** 詳細から消える起動用 Activity（`VANISHED`）。 */
     val vanished = HashSet<AppId>()
 
-    /** 読み取りの前（0）・後（1）の鍵を差し替える。null なら今の値。 */
+    /** 読み取りの前（0）・後（1）の変更検知キーを差し替える。null なら今の値。 */
     var keysDuringRead: (PackageKey, Int) -> ApkKeys? = { _, _ -> null }
 
     /** ジャンルの問い合わせで投げる例外。 */
     var genreFailure: RuntimeException? = null
 
-    /** 詳細を読みに行った組（同期をまたいで記録する）。 */
+    /** 詳細を読みに行ったプロファイル別パッケージ（同期をまたいで記録する）。 */
     val reads = ArrayList<PackageKey>()
 
     private var listed: Map<AppId, InstalledApp> = emptyMap()

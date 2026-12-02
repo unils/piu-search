@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 name: 要望
-description: 新しい機能や、今の動きを変える提案
+description: 新しい機能や、現在の動作を変更する提案
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        権限や通信を足す提案は、通らないことがあります。このアプリはネットに接続せず、端末のすべてのアプリを見る権限も持たない方針です（[CONTRIBUTING.md](https://github.com/unils/piu-search/blob/main/CONTRIBUTING.md#権限通信依存)）。
+        権限や通信を追加する提案は、採用できないことがあります。このアプリはインターネットに接続せず、端末のすべてのアプリを参照する権限も持たない方針です（[CONTRIBUTING.md](https://github.com/unils/piu-search/blob/main/CONTRIBUTING.md#権限通信依存)）。
 
   - type: textarea
     id: problem
     attributes:
       label: 困っていること
-      description: どんな場面で、何がやりにくいか
+      description: どのような場面で、何がやりにくいかを教えてください。
     validations:
       required: true
 
   - type: textarea
     id: proposal
     attributes:
-      label: こうなるとよい
+      label: 提案したい内容
     validations:
       required: true
 

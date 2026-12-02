@@ -53,23 +53,23 @@ import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearnedRecord
 import jp.piu.search.core.search.SearchIndex
 
-/** テストから学習の一覧を探すための印。 */
+/** テストから学習データの一覧を探すためのテストタグ。 */
 const val LEARNED_LIST_TAG = "learned_list"
 
-/** テストから「書き出す」を探すための印。 */
+/** テストから「書き出す」を探すためのテストタグ。 */
 const val LEARNED_EXPORT_TAG = "learned_export"
 
-/** テストから「読み込む」を探すための印。 */
+/** テストから「読み込む」を探すためのテストタグ。 */
 const val LEARNED_IMPORT_TAG = "learned_import"
 
-/** テストから「すべて消す」を探すための印。 */
+/** テストから「すべて消す」を探すためのテストタグ。 */
 const val LEARNED_CLEAR_TAG = "learned_clear"
 
-/** テストから全消去の確かめの「消す」を探すための印。 */
+/** テストから全消去の確かめの「消す」を探すためのテストタグ。 */
 const val LEARNED_CLEAR_CONFIRM_TAG = "learned_clear_confirm"
 
 /**
- * 学習の一覧の 1 行（ui.md の設定画面の「学習」）。
+ * 学習データの一覧の 1 行（ui.md の「設定画面」）。
  *
  * @property pair 組。消すときに使う
  * @property label アプリの表示名。索引にない（消えた）アプリならパッケージ名
@@ -77,8 +77,8 @@ const val LEARNED_CLEAR_CONFIRM_TAG = "learned_clear_confirm"
  * @property work 仕事用プロファイルのアプリか
  * @property count 記録した回数
  * @property lastUsed 最後に使った日（表示用の文字列）
- * @property rescued 救済になったことがあるか（名前で出なくても、この語でアプリが出る）
- * @property suppressed 「この語では出さない」の印
+ * @property rescued 自動学習（R2）になったことがあるか（名前で出なくても、この語でアプリが出る）
+ * @property suppressed 検索語ごとの非表示設定（「この検索語では表示しない」）
  */
 data class LearnedEntry(
     val pair: LearnedPair,
@@ -95,7 +95,7 @@ data class LearnedEntry(
  * 学習 [memory] を一覧の行にする。新しく使った順（誤った組は、覚えた直後に気づくことが多いため）。
  *
  * @param index アプリの表示名を引く索引
- * @param ownSerial このアプリが動いているプロファイルの番号。ほかは仕事用として印を出す
+ * @param ownSerial このアプリが動いているプロファイルの番号。ほかは仕事用のラベルを出す
  * @param formatDate 時刻（エポックからのミリ秒）を日付の文字列にする
  */
 fun learnedEntries(
@@ -121,7 +121,7 @@ fun learnedEntries(
         }
 
 /**
- * 画面の下に短く出す知らせ 1 つ。
+ * 画面の下に短く出す通知 1 つ。
  *
  * @property key 結果ごとの識別子。等しさはこれで決める（同じ文面の別の結果を取り違えないため）
  * @property text 文
@@ -132,7 +132,7 @@ class ScreenMessage(
 )
 
 /**
- * 学習の一覧の画面: 組の一覧・個別の削除・全消去（確かめつき）・書き出し・読み込み。
+ * 学習データの一覧画面: 組の一覧・個別の削除・全消去（確かめつき）・書き出し・読み込み。
  *
  * 操作のボタンは片手で届くよう下に置く（検索画面と同じ）。
  *
@@ -141,7 +141,7 @@ class ScreenMessage(
  * @param onClearAll 全消去を確かめたとき
  * @param onExport 「書き出す」を押したとき
  * @param onImport 「読み込む」を押したとき
- * @param message 下に短く出す知らせ（書き出し・読み込みの結果）。出し終えたら、出し始めた知らせを [onMessageShown] に渡す
+ * @param message 下に短く出す通知（書き出し・読み込みの結果）。出し終えたら、出し始めた通知を [onMessageShown] に渡す
  */
 @Composable
 fun LearnedListScreen(
@@ -162,7 +162,7 @@ fun LearnedListScreen(
         snackbar.showSnackbar(shown.text)
         currentShown(shown)
     }
-    // 向きを変えても確かめの窓を残す
+    // 向きを変えても確認ダイアログを残す
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = modifier.fillMaxSize()) {
         ReadableWidth {
@@ -284,7 +284,7 @@ private fun appLine(entry: LearnedEntry): String {
 
 @Composable
 private fun detailLine(entry: LearnedEntry): String {
-    // 印だけの組（回数 0）は、回数と日付より印を先に伝える
+    // 非表示設定だけの組（回数 0）は、回数と日付より非表示設定を先に伝える
     if (entry.suppressed) return stringResource(R.string.learned_suppressed)
     return listOfNotNull(
         pluralStringResource(R.plurals.learned_count, entry.count, entry.count),

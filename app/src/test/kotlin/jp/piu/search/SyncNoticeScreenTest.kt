@@ -27,7 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-// 検索画面の索引の知らせ（ui.md の「索引に関する通知」）。どの知らせを出すかは IndexNoticeTest、ここは画面に出る形と操作
+// 検索画面の索引に関する通知（ui.md の「索引に関する通知」）。どの通知を出すかは IndexNoticeTest、ここは画面に出る形と操作
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "ja-rJP")
 class SyncNoticeScreenTest {

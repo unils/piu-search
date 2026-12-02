@@ -14,9 +14,9 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
-/** 学習の書き出しと読み込みで、ファイルの外の側（記録の書き手）に頼むこと。本物は `RecordsActor` の export と import。 */
+/** 学習の書き出しと読み込みで、ファイルの外の側（記録のアクター）にリクエストすること。本物は `RecordsActor` の export と import。 */
 interface LearningStore {
-    /** それまでの頼みを当てた写しを [write] に渡す。読めていなければ [write] を呼ばずに null。 */
+    /** それまでのリクエストを当てたスナップショットを [write] に渡す。読めていなければ [write] を呼ばずに null。 */
     suspend fun <T> export(write: suspend (UserRecords) -> T): T?
 
     /** [records] を、時刻 [at] に今の学習と合わせる。 */
@@ -27,8 +27,8 @@ interface LearningStore {
 }
 
 /**
- * 学習の書き出し・読み込み（learning.md の「保存と持ち出し」）。ファイルの読み書きと解析は [io] で行い、記録の書き手の列を止めない。
- * 書き手が行うのは、写しの受け渡しと、受け入れ先の確認・最新の記録との合わせ・保存だけ。
+ * 学習の書き出し・読み込み（learning.md の「保存と持ち出し」）。ファイルの読み書きと解析は [io] で行い、記録のアクターの列を止めない。
+ * アクターが行うのは、スナップショットの受け渡しと、受け入れ先の確認・最新の記録との合わせ・保存だけ。
  *
  * ログには URI と例外のメッセージを出さず、例外の型だけを残す（識別子を含みうるため）。
  *
@@ -68,8 +68,8 @@ class LearningTransfer(
     }
 
     /**
-     * [uri] の学習を読み、今の学習と合わせる。読めない・壊れている・新しい版なら、記録の書き手に何も頼まずにわけを返す。
-     * 捨てた件数は、ファイルの中で捨てた分と、消えたプロファイルのために書き手が受けなかった分の和。
+     * [uri] の学習を読み、今の学習と合わせる。読めない・壊れている・新しい版なら、記録のアクターに何もリクエストせずにわけを返す。
+     * 捨てた件数は、ファイルの中で捨てた分と、消えたプロファイルのためにアクターが受けなかった分の和。
      */
     suspend fun import(uri: Uri): BackupOutcome.Imported {
         val decoded =

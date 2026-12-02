@@ -12,8 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// テスト用のアプリ（test-apps/）が、計器テストの前に端末へ入ったことを確かめる。
-// 索引の計器テスト（M2-02 以降）が、入れ忘れで紛らわしく落ちないようにするための前提の検査。
+// テスト用のアプリ（test-apps/）が、インストルメンテーションテストの前に端末へ入ったことを確かめる。
+// 索引のインストルメンテーションテスト（M2-02 以降）が、入れ忘れで紛らわしく落ちないようにするための前提の検査。
 // アプリのマニフェストの <queries>（MAIN と LAUNCHER）で見える範囲だけを見る
 @RunWith(AndroidJUnit4::class)
 class TestAppsInstalledInstrumentedTest {

@@ -13,7 +13,7 @@ kotlin {
     jvmToolchain(libs.versions.jdkToolchain.get().toInt())
     explicitApi()
     compilerOptions {
-        // Android（data・app）から使うので、Android のモジュールと同じ版のバイトコードにそろえる
+        // Android（data・app）から使うので、Android のモジュールと同じバージョンのバイトコードにそろえる
         jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvmTarget.get()))
         allWarningsAsErrors.set(true)
     }

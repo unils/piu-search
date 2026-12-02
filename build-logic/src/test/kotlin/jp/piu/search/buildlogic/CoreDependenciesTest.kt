@@ -48,7 +48,7 @@ class CoreDependenciesTest {
     }
 
     @Test
-    fun `表示はライブラリなら座標、プロジェクトなら道`() {
+    fun `表示はライブラリなら座標、プロジェクトならパス`() {
         assertEquals("androidx.core:core:1.0", Component("androidx.core", "core", "1.0").toString())
         assertEquals("project :data", Component(name = "data", projectPath = ":data").toString())
     }

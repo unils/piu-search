@@ -132,7 +132,7 @@ internal class EvalReport(
      *
      * 1. 「学習」の分類の 3 位以内が [MIN_LEARNED_TOP3_RATE] 以上
      * 2. 学習を除く分類ごとに、1 位・3 位以内・MRR のどれも [before] より下がらない。
-     *    ただし学習の分類で同じ検索語を教えた検索語（[QueryOutcome.taught]）は比べない。
+     *    ただし学習の分類で評価用に学習させた検索語（[QueryOutcome.taught]）は比べない。
      *    「ぎんこう」は学習の分類で名前に銀行のない 2 つを、ジャンルの分類で名前に銀行のある 6 つを、ともにすべて上位に求め、両方は満たせないため
      */
     fun learnedFailures(before: EvalReport): List<String> {

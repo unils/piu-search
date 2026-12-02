@@ -18,7 +18,7 @@ import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-// 記録の側のテストに共通の材料。自分の番号は 0、仕事用は 11
+// 記録側のテストに共通のテスト用データ。自分の番号は 0、仕事用は 11
 
 internal const val OWN = 0L
 internal const val WORK = 11L
@@ -149,7 +149,7 @@ internal fun <T> withRawDatabase(
 
 internal fun SQLiteDatabase.count(sql: String): Long = rawQuery(sql, null).use { if (it.moveToFirst()) it.getLong(0) else -1 }
 
-/** DB のファイルの先頭（SQLite の見出し）を壊す。開くと SQLite が破損を知らせる。 */
+/** DB ファイルの先頭（SQLite のヘッダ）を壊す。開くと SQLite が破損を通知する。 */
 internal fun corrupt(
     context: Context,
     name: String,
@@ -160,21 +160,21 @@ internal fun corrupt(
     file.writeBytes(bytes)
 }
 
-/** 「壊れて作り直した」の印のファイル。 */
+/** 「壊れて作り直した」の初期化フラグのファイル。 */
 internal fun rebuiltMark(
     context: Context,
     name: String,
 ): java.io.File = java.io.File(context.noBackupFilesDir, "$name.rebuilt")
 
 /**
- * 0.2.0 以前の `piu.db`（版 1〜6）を、書き出したスキーマ（data/schemas/jp.piu.search.data.db.PiuRoomDatabase/）から作る道具。
+ * 0.2.0 以前の `piu.db`（バージョン 1〜6）を、書き出したスキーマ（data/schemas/jp.piu.search.data.db.PiuRoomDatabase/）から作る道具。
  *
- * その版の DB のクラスはもうないので、スキーマのフォルダの名前で引く（クラスを受ける形は、クラスの名前からフォルダを決める）。
- * 名前で引く形は自動の移行を扱えないので非推奨になっているが、版 6 までに自動の移行はない。
+ * そのバージョンの DB クラスはもうないので、スキーマのフォルダ名で引く（クラスを受ける形は、クラス名からフォルダを決める）。
+ * 名前で引く形は自動移行を扱えないので非推奨になっているが、バージョン 6 までに自動移行はない。
  */
 @Suppress("DEPRECATION")
 internal fun legacyMigrationHelper(): MigrationTestHelper =
     MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), "jp.piu.search.data.db.PiuRoomDatabase")
 
-/** 版 6 までの移行（[Migration6To7] の前まで）。古い版の DB を版 6 へ 1 段ずつ進めて、各段の表の形を書き出したスキーマと比べる。 */
+/** バージョン 6 までの移行（[Migration6To7] の前まで）。古いバージョンの DB をバージョン 6 へ 1 段階ずつ進めて、各段階のテーブル構造を書き出したスキーマと比べる。 */
 internal val LEGACY_MIGRATIONS = RecordsRoomDatabase.MIGRATIONS.filterNot { it === Migration6To7 }.toTypedArray()

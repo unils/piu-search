@@ -32,11 +32,11 @@ public data class Profile(
 )
 
 /**
- * 一覧の観測の、入口 1 つ（[AppSource.stampProfiles]）。組の入口の集合・アーカイブ済みか・鍵を、保存した値と比べるのに使う。
+ * パッケージ観測情報の、起動用 Activity 1 つ（[AppSource.stampProfiles]）。プロファイル別パッケージの起動用 Activity の集合・アーカイブ済みか・変更検知キーを、保存した値と比べるのに使う。
  *
- * @property id 入口の識別子
- * @property packageUpdatedAt パッケージの最後の更新の時刻（ミリ秒）。引かなかった・読めなかったときは null。0 は有効な時刻
- * @property apkFingerprint base と split のパス・時刻・大きさ。作れなければ null（失敗ではない）
+ * @property id 起動用 Activity の識別子
+ * @property packageUpdatedAt パッケージの最後の更新時刻（ミリ秒）。引かなかった・読めなかったときは null。0 は有効な時刻
+ * @property apkFingerprint ベース APK と分割 APK のパス・更新時刻・サイズ。作れなければ null（失敗ではない）
  * @property isCurrentProfile 自分のプロファイルなら変更番号を使う
  * @property category ジャンルを毎回判定するためのカテゴリ
  * @property isArchived アーカイブ済みか（`ApplicationInfo.isArchived`。API 34 以下は常に偽）
@@ -51,10 +51,10 @@ public data class ActivityStamp(
 )
 
 /**
- * 組の変化の検出の鍵（architecture.md の「変更検知用の値の比較」）。作れなかった値は null で、失敗ではない。
+ * プロファイル別パッケージの変更検知キー（architecture.md の「変更検知用の値の比較」）。作れなかった値は null で、失敗ではない。
  *
- * @property updatedAt パッケージの最後の更新の時刻（ミリ秒）。0 は有効な時刻
- * @property fingerprint base と split の APK の指紋
+ * @property updatedAt パッケージの最後の更新時刻（ミリ秒）。0 は有効な時刻
+ * @property fingerprint ベース APK と分割 APK の変更検知キー
  */
 public data class ApkKeys(
     val updatedAt: Long?,
@@ -62,7 +62,7 @@ public data class ApkKeys(
 )
 
 /**
- * 一覧の観測と、その入口の `LauncherActivityInfo`。詳細を読む組の表示名と鍵の観測は、一覧の段の情報から取る。
+ * 一覧の観測結果と、その起動用 Activity の `LauncherActivityInfo`。詳細を読むプロファイル別パッケージの表示名と変更検知キーの観測は、一覧取得時の情報から取る。
  *
  * @property profiles プロファイルごとの一覧
  */
@@ -77,20 +77,20 @@ internal class Listing(
 }
 
 /**
- * ランチャーに並ぶ Activity 1 つ（起動の入口）。[AppSource] が作る。
+ * ランチャーに表示される起動用 Activity 1 つ。[AppSource] が作る。
  */
 public class LaunchableActivity(
-    /** 入口の識別子。 */
+    /** 起動用 Activity の識別子。 */
     public val id: AppId,
     /** 端末の言語での表示名（ホーム画面に出る名前）。 */
     public val label: String,
-    /** 入口のあるプロファイル。 */
+    /** 起動用 Activity のあるプロファイル。 */
     public val user: UserHandle,
-    /** 入口を持つアプリの情報。資源の読み込みと `category` に使う。 */
+    /** 起動用 Activity を持つアプリの情報。リソースの読み込みと `category` に使う。 */
     public val applicationInfo: ApplicationInfo,
     /**
-     * Activity 自身の表示名の資源 id。0 はアプリの表示名を受け継ぐこと。
-     * null は分からないこと（資源でない名前を持つ、または API 30 以前で仕事用プロファイルにしかないアプリ）。
+     * Activity 自身の表示名のリソース ID。0 はアプリの表示名を受け継ぐこと。
+     * null は分からないこと（リソース参照でない名前を持つ、または API 30 以前で仕事用プロファイルにしかないアプリ）。
      */
     public val activityLabelRes: Int?,
 ) {
@@ -103,7 +103,7 @@ public class LaunchableActivity(
 /**
  * 端末の起動できるアプリの一覧（architecture.md の「プロファイル」）。
  *
- * `LauncherApps` で、主プロファイルと同じプロファイルグループの仕事用プロファイルの入口を列挙する。
+ * `LauncherApps` で、主プロファイルと同じプロファイルグループの仕事用プロファイルの起動用 Activity を列挙する。
  * 見えるのは `<queries>` の `MAIN`＋`LAUNCHER` に当たるアプリで、`QUERY_ALL_PACKAGES` は要らない。
  * プライベートスペースは OS が見せないので出ない（android-platform.md）。
  */
@@ -122,27 +122,27 @@ public class AppSource(
             .sortedByDescending { it.isCurrent }
     }
 
-    /** 一時停止・ロック中の一覧は正常な空と区別するため、読み取りの対象から外す。 */
+    /** 一時停止・ロック中の一覧は、本当に空の一覧と区別するため、読み取りの対象から外す。 */
     public fun readableProfiles(): List<Profile> = profiles().filter(::isReadable)
 
     /**
-     * すべてのプロファイルの起動の入口。1 つのアプリが入口を 2 つ持てば 2 件になる。
-     * [packages] を渡せば、そのパッケージの入口だけ（null ならすべて）。
+     * すべてのプロファイルの起動用 Activity。1 つのアプリが起動用 Activity を 2 つ持てば 2 件になる。
+     * [packages] を渡せば、そのパッケージの起動用 Activity だけ（null ならすべて）。
      */
     public fun activities(packages: Set<String>? = null): List<LaunchableActivity> =
         launcherEntries(packages).map { (info, profile) -> toLaunchable(info, profile) }
 
     /**
-     * すべてのプロファイルの一覧の観測。表示名は読まないので [activities] より軽い。[withUpdateTime] が false なら時刻は引かず null にする。
+     * すべてのプロファイルのパッケージ観測情報。表示名は読まないので [activities] より軽い。[withUpdateTime] が false なら時刻は引かず null にする。
      * 一覧を読めなかったプロファイルがあれば [IllegalStateException]。
      */
     public fun stamps(withUpdateTime: Boolean): List<ActivityStamp> {
         val profiles = stampProfiles(withUpdateTime)
-        check(profiles.values.none { it.status == ProfileReadStatus.FAILED }) { "入口の一覧を読めないプロファイルがある" }
+        check(profiles.values.none { it.status == ProfileReadStatus.FAILED }) { "起動用 Activity の一覧を読めないプロファイルがある" }
         return profiles.values.flatMap { it.items }
     }
 
-    /** 一覧の失敗を空のプロファイルにしない。仕事用の APK の指紋は変更番号によらず毎回読む。 */
+    /** 一覧の失敗を空のプロファイルにしない。仕事用の APK 変更検知キーは変更番号によらず毎回読む。 */
     public fun stampProfiles(withUpdateTime: Boolean): Map<Long, ProfileRead<ActivityStamp>> = listing(withUpdateTime).profiles
 
     internal fun listing(withUpdateTime: Boolean): Listing {
@@ -175,7 +175,7 @@ public class AppSource(
         )
     }
 
-    /** 一覧の段の情報から、組の鍵を観測する。読み取りの前後の比較と、一覧で時刻を引かなかった組に使う。 */
+    /** 一覧取得時の情報から、プロファイル別パッケージの変更検知キーを観測する。読み取り前後の比較と、一覧で時刻を引かなかったプロファイル別パッケージに使う。 */
     internal fun observeKeys(
         info: LauncherActivityInfo,
         isCurrentProfile: Boolean,
@@ -185,7 +185,7 @@ public class AppSource(
             apkFingerprint(info.applicationInfo),
         )
 
-    /** パッケージの入口の詳細。一覧を取った後に消えたら空。例外は呼び出し側（組の `ENTRY` の段）で扱う。 */
+    /** パッケージの起動用 Activity の詳細。一覧を取った後に消えたら空。例外は呼び出し側（プロファイル別パッケージの `ENTRY` 工程）で扱う。 */
     internal fun details(
         packageName: String,
         profile: Profile,
@@ -195,7 +195,7 @@ public class AppSource(
             .filter(::isAppEntry)
             .map { toLaunchable(it, profile) }
 
-    // 失敗の単位はプロファイル。一覧そのものの例外だけをここで捕まえる。組の鍵の例外は鍵を「なし」にするので、ここまで来ない
+    // 失敗の単位はプロファイル。一覧そのものの例外だけをここで捕捉する。プロファイル別パッケージの変更検知キーの例外は値を「なし」にするので、ここまで来ない
     private fun enumerate(
         profile: Profile,
         convert: (List<LauncherActivityInfo>) -> List<ActivityStamp>,
@@ -215,7 +215,7 @@ public class AppSource(
             ProfileRead(ProfileReadStatus.FAILED, failure = MaterialCauses.causeOf(e))
         }
 
-    /** 材料の読み取り中の一時停止も、正常な空として保存しないために再確認する。 */
+    /** アプリ情報の読み取り中の一時停止も、該当データなし（正常）として保存しないために再確認する。 */
     internal fun profileReadStatus(serial: Long): ProfileReadStatus =
         try {
             val profile = profiles().firstOrNull { it.serial == serial }
@@ -245,14 +245,14 @@ public class AppSource(
             infos.filter(::isAppEntry).map { it to profile }
         }
 
-    // AOSP LauncherAppsService.getHiddenAppActivityInfo（android14-release）は、対象パッケージにこのクラスの入口を合成する。
-    // アプリを開く入口ではなく設定のアプリ情報へ転送するため、名前やアイコンを読まずに除く（根拠は architecture.md）
+    // AOSP LauncherAppsService.getHiddenAppActivityInfo（android14-release）は、対象パッケージにこのクラスの Activity を合成する。
+    // アプリを開く起動用 Activity ではなく設定のアプリ情報へ転送するため、名前やアイコンを読まずに除く（根拠は architecture.md）
     private fun isAppEntry(info: LauncherActivityInfo): Boolean = info.componentName.className != "android.app.AppDetailsActivity"
 
-    // 自分のプロファイルは PackageInfo.lastUpdateTime（architecture.md の「データの保存」）。
-    // 仕事用プロファイルのパッケージは PackageManager から引けないので、APK のファイルの更新の時刻を使う。
-    // 鍵が作れないことは失敗にしない（architecture.md の「変更検知用の値の比較」）。ここの例外をプロファイル全体の失敗に広げると、
-    // 1 つの組の時刻のためにプロファイルのすべての組が古いまま残るので、組の時刻を「なし」にして続ける
+    // 自分のプロファイルは PackageInfo.lastUpdateTime（architecture.md の「用語」）。
+    // 仕事用プロファイルのパッケージは PackageManager から引けないので、APK ファイルの更新時刻を使う。
+    // 変更検知キーが作れないことは失敗にしない（architecture.md の「変更検知用の値の比較」）。ここの例外をプロファイル全体の失敗に広げると、
+    // 1 つのプロファイル別パッケージの時刻のためにプロファイル内のすべてが古いまま残るので、その時刻を「なし」にして続ける
     private fun updatedAt(
         packageName: String,
         applicationInfo: ApplicationInfo,
@@ -298,7 +298,7 @@ public class AppSource(
                 info.activityInfo
             } else {
                 // API 30 以前は LauncherActivityInfo から ActivityInfo が取れない。PackageManager は自分のプロファイルしか
-                // 引けないので、仕事用プロファイルの入口には、主プロファイルにある同じパッケージの情報を使う（同じ APK の見込み。
+                // 引けないので、仕事用プロファイルの起動用 Activity には、主プロファイルにある同じパッケージの情報を使う（同じ APK の見込み。
                 // 別の言語の名前を読むときも、API 30 以前は主プロファイルのパッケージから読む）
                 try {
                     @Suppress("DEPRECATION")
@@ -320,8 +320,8 @@ public class AppSource(
 internal fun isArchived(info: ApplicationInfo): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && info.isArchived
 
 /**
- * base と split の APK のパス・時刻・大きさを並べた指紋。ファイルの不在や読み取りの失敗では作らない（null。失敗ではない）。
- * 順序の揺れは変化に数えない。大きさは、時刻が 0 に固定される APEX の中の APK でも、版の違いを拾う見込みが高いため。
+ * ベース APK と分割 APK のパス・更新時刻・サイズを並べた変更検知キー。ファイルの不在や読み取りの失敗では作らない（null。失敗ではない）。
+ * 順序の揺れは変化に数えない。サイズは、時刻が 0 に固定される APEX の中の APK でも、バージョンの違いを拾う見込みが高いため。
  */
 internal fun apkFingerprint(info: ApplicationInfo): String? {
     val base = info.sourceDir?.takeIf { it.isNotBlank() } ?: return null
@@ -334,9 +334,9 @@ internal fun apkFingerprint(info: ApplicationInfo): String? {
     return attributes.joinToString("|")
 }
 
-// 時刻は例外で失敗を知らせる NIO で読む。File.lastModified は失敗も 0 で返すが、APEX の中の APK
+// 時刻は例外で失敗を通知する NIO で読む。File.lastModified は失敗も 0 で返すが、APEX の中の APK
 // （例: Android 15 以降のターミナル）は本当に時刻が 0 で、失敗と区別できないと毎回の同期で読み直し続けるため。
-// 鍵が作れないことは失敗にしないので、例外の型によらず「なし」にする
+// 変更検知キーが作れないことは失敗にしないので、例外の型によらず「なし」にする
 private fun apkAttributes(path: String): BasicFileAttributes? =
     try {
         Files.readAttributes(Paths.get(path), BasicFileAttributes::class.java).takeIf { it.isRegularFile }

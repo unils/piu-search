@@ -10,7 +10,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 // マニフェストの <queries> が起動できるアプリ（MAIN＋LAUNCHER）の 1 つだけであることを確かめる。
 // 見える範囲を最小にする方針（architecture.md の「権限とマニフェスト」）で、ジャンルの判定の intent を書き足すと落ちる。
-// 書かなくてもジャンルが取れることは、計器テスト（InstalledAppReaderInstrumentedTest）が端末で確かめる
+// 書かなくてもジャンルが取れることは、インストルメンテーションテスト（InstalledAppReaderInstrumentedTest）が端末で確かめる
 class QueriesManifestTest {
     @Test
     fun onlyLauncherIntentIsDeclared() {

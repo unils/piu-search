@@ -8,22 +8,22 @@ import java.security.MessageDigest
 
 class SearchIndexVersionTest {
     /**
-     * ブランド表の中身（綴りと読み。メモとコメントは除く）・読みの補い（[ReadingSupplements]）と索引の版の組を固定する。
+     * ブランド名辞書の中身（綴りと読み。メモとコメントは除く）・読みの補足辞書（[ReadingSupplements]）と索引バージョンの組を固定する。
      *
-     * 表を変えると端末の索引のキーが古くなる。版を上げ忘れると、更新した人の端末では作り直されない。
-     * 失敗したら [SearchIndexVersion.CURRENT] を 1 つ上げ、ここの版とハッシュを新しい値にする。
+     * 辞書を変えると端末の索引のキーが古くなる。バージョンを上げ忘れると、更新した人の端末では作り直されない。
+     * 失敗したら [SearchIndexVersion.CURRENT] を 1 つ上げ、ここのバージョンとハッシュを新しい値にする。
      */
     @Test
-    fun `ブランド表を変えたら索引の版を上げる`() {
+    fun `ブランド名辞書を変えたら索引バージョンを上げる`() {
         assertEquals(
             EXPECTED_VERSION to EXPECTED_BRANDS_SHA256,
             SearchIndexVersion.CURRENT to brandTableDigest(),
-            "brands.tsv の綴りか読みが変わった。SearchIndexVersion.CURRENT を上げ、このテストの版とハッシュを直す",
+            "brands.tsv の綴りか読みが変わった。SearchIndexVersion.CURRENT を上げ、このテストのバージョンとハッシュを直す",
         )
     }
 
     @Test
-    fun `読みの補いを変えたら索引の版を上げる`() {
+    fun `読みの補足辞書を変えたら索引バージョンを上げる`() {
         val content =
             ReadingSupplements.ENTRIES.entries.joinToString(
                 "\n",
@@ -31,7 +31,7 @@ class SearchIndexVersionTest {
         assertEquals(
             EXPECTED_VERSION to EXPECTED_SUPPLEMENTS_SHA256,
             SearchIndexVersion.CURRENT to sha256(content),
-            "ReadingSupplements の中身が変わった。SearchIndexVersion.CURRENT を上げ、このテストの版とハッシュを直す",
+            "ReadingSupplements の中身が変わった。SearchIndexVersion.CURRENT を上げ、このテストのバージョンとハッシュを直す",
         )
     }
 

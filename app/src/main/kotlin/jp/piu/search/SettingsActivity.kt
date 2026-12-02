@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * 設定画面（[SettingsScreen]）。検索の画面の検索窓の中の歯車と、OS の「アプリ情報」の歯車（`ACTION_APPLICATION_PREFERENCES`）から開く。
  *
  * 値は [SettingsStore] に選んだその場で書く。検索の画面は設定の流れを購読するので、戻ればすぐ効く。
- * 「索引の状態」の件数は、索引の写しと書き手の状態の流れから作る。
+ * 「索引の状態」の件数は、索引のスナップショットとアクターの状態の流れから作る。
  */
 class SettingsActivity : ComponentActivity() {
     private lateinit var entrySetup: EntrySetup
@@ -71,7 +71,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // OS のアプリ情報から先に開いたときは、このプロセスでまだ同期していない。学習の一覧と同じく同期を頼む
+        // OS のアプリ情報から先に開いたときは、このプロセスでまだ同期していない。学習データの一覧と同じく同期をリクエストする
         appContainer.indexPort.requestSync()
     }
 

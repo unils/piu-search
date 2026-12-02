@@ -36,7 +36,7 @@ import jp.piu.search.core.state.IssueCategory as StateCategory
 import jp.piu.search.data.PackageKey as StoredKey
 
 /**
- * 同期 1 回の、読み手が観測する環境。
+ * 同期 1 回の、読み取り処理が観測する環境。
  *
  * @property locale 端末の言語（`LocaleList.toLanguageTags` の形）
  * @property osBuild OS のビルド
@@ -49,42 +49,42 @@ public data class DeviceEnvironment(
 )
 
 /**
- * 索引の書き手（[IndexActor]）が端末に問い合わせること。結果は同期の規則（`IndexRules`）の入力の形で返し、
- * 一覧・材料・ジャンルの失敗は例外でなく結果の値で知らせる（失敗の単位はプロファイル・組・同期 1 回のジャンル）。
+ * 索引のアクター（[IndexActor]）が端末に問い合わせること。結果は同期規則（`IndexRules`）の入力の形で返し、
+ * 一覧・アプリ情報・ジャンルの失敗は例外でなく結果の値で伝える（失敗の単位はプロファイル・プロファイル別パッケージ・同期 1 回のジャンル）。
  *
- * 書き手が 1 本の列から順に呼ぶ。[readMaterials] と [genres] は、直前の [observe] の一覧を使う。
+ * アクターが 1 本のキューから順に呼ぶ。[readMaterials] と [genres] は、直前の [observe] の一覧を使う。
  */
 public interface DeviceReader {
-    /** 読み取りの部品の版。何を・どう読むかを変えたら上げる（材料の鍵に入り、上げると全件を読み直す）。 */
+    /** 読み取り処理のバージョン。何を・どう読むかを変えたら上げる（`MaterialKey` に入り、上げると全件を読み直す）。 */
     public val readerVersion: Int
 
     /** 今の言語・OS のビルド・再起動の回数。 */
     public fun environment(): DeviceEnvironment
 
     /**
-     * 一覧の観測。[known] は写しにあるプロファイルの番号で、それと今回の一覧に現れた番号のうち、存在しないと確かめられたものを
+     * パッケージ観測情報の取得。[known] はスナップショットにあるプロファイルの番号で、それと今回の一覧に現れた番号のうち、存在しないと確かめられたものを
      * [DeviceObservation.removedProfiles] に入れる（問い合わせが失敗したら空）。
      */
     public fun observe(known: Set<Long>): DeviceObservation
 
-    /** 知らせの通知元 [user] のシリアル番号。分からなければ null（次の同期で解決し直す）。 */
+    /** パッケージ変更通知の通知元 [user] のシリアル番号。分からなければ null（次の同期で解決し直す）。 */
     public fun serialOf(user: UserHandle): Long?
 
-    /** [request] の組の材料を読む。頼みの組の分をちょうど返す（読めないプロファイルなら組の結果なし）。 */
+    /** [request] のプロファイル別パッケージのアプリ情報を読む。リクエスト対象の分をちょうど返す（読めないプロファイルなら結果なし）。 */
     public fun readMaterials(request: ProfileReadRequest): ProfileReads
 
-    /** [request] の入口のジャンル。 */
+    /** [request] の起動用 Activity のジャンル。 */
     public fun genres(request: GenreRequest): GenreResult
 }
 
 /**
- * 0.2.0 の読み手（[DeviceApps]: `AppSource`・`InstalledAppReader`・`LocalizedLabelReader`・`SignerReader`・`GenreResolver`）を包む [DeviceReader]。
- * 何を・どう読むかは変えず、結果の形だけを同期の規則の入力に変える。
+ * 0.2.0 の読み取り処理（[DeviceApps]: `AppSource`・`InstalledAppReader`・`LocalizedLabelReader`・`SignerReader`・`GenreResolver`）を包む [DeviceReader]。
+ * 何を・どう読むかは変えず、結果の形だけを同期規則の入力に変える。
  *
- * ないことが決まっているもの（その言語に名前の資源がない `Resources.NotFoundException`・署名がない `NO_SIGNERS`・
- * API 30 以下で仕事用のプロファイルにしかないアプリの別の言語の名前）は、失敗でなく空の値で読めたとする。
- * 名前が資源でない・アーカイブ済みは、もとから読み手が失敗にしない。
- * それ以外の段の失敗は、段の順（ENTRY・LABEL・SIGNER）で最初のものを組の失敗にする。
+ * 該当データなし・取得対象外（正常）となるケース（その言語に表示名のリソースがない `Resources.NotFoundException`・署名がない `NO_SIGNERS`・
+ * API 30 以下で仕事用プロファイルにしかないアプリの別の言語の名前）は、失敗でなく空の値で読めたとする。
+ * 名前がリソース参照でない・アーカイブ済みは、もとから読み取り処理が失敗にしない。
+ * それ以外の工程の失敗は、工程の順（ENTRY・LABEL・SIGNER）で最初のものをプロファイル別パッケージの失敗にする。
  *
  * @param existingProfiles 存在するプロファイルの番号。問い合わせが失敗したら null
  * @param sdkInt 端末の API レベル。テストで差し替える
@@ -98,7 +98,7 @@ internal class DeviceAppsReader(
 ) : DeviceReader {
     constructor(context: Context) : this(context, null)
 
-    /** 再起動の回数を [bootCountOverride] に差し替えて作る。計器テストが、再起動の代わりに回数を変える。 */
+    /** 再起動の回数を [bootCountOverride] に差し替えて作る。インストルメンテーションテストが、再起動の代わりに回数を変える。 */
     constructor(context: Context, bootCountOverride: (() -> Int?)?) : this(
         AndroidDeviceApps(context.applicationContext, bootCountOverride = bootCountOverride),
         ExistingProfiles(context)::serials,
@@ -107,7 +107,7 @@ internal class DeviceAppsReader(
 
     override val readerVersion: Int = READER_VERSION
 
-    // 書き手の列の中でだけ読み書きする。直前の一覧の入口で、材料とジャンルを読む
+    // アクターのキューの中でだけ読み書きする。直前の一覧の起動用 Activity で、アプリ情報とジャンルを読む
     private var stamps: Map<PackageKey, List<ActivityStamp>> = emptyMap()
     private var stampById: Map<AppId, ActivityStamp> = emptyMap()
 
@@ -116,7 +116,7 @@ internal class DeviceAppsReader(
     override fun serialOf(user: UserHandle): Long? = apps.profileSerial(user)
 
     override fun observe(known: Set<Long>): DeviceObservation {
-        // 個人用の組も更新の時刻を毎回引く（鍵に入れ、0.2.0 の全件の見直しと同じ検出の範囲を保つ）
+        // 個人用のプロファイル別パッケージも更新時刻を毎回引く（変更検知キーに入れ、0.2.0 の全件見直しと同じ検出の範囲を保つ）
         val listing = apps.stampProfiles(withUpdateTime = true)
         val complete = listing.values.filter { it.status == ProfileReadStatus.COMPLETE }.flatMap { it.items }
         stamps = complete.groupBy { PackageKey(it.id.profileSerial, it.id.packageName) }
@@ -130,7 +130,7 @@ internal class DeviceAppsReader(
             }
         return DeviceObservation(
             listing.mapValues { (serial, read) -> listingOf(serial, read) },
-            // 一覧に現れた番号も照らす。削除を確かめた後も LauncherApps の一覧が古いまま返すと、写しから落とした組が次の同期で戻るため
+            // 一覧に現れた番号も照らす。削除を確かめた後も LauncherApps の一覧が古いまま返すと、スナップショットから落としたプロファイル別パッケージが次の同期で戻るため
             if (existing == null) emptySet() else (known + listing.keys) - existing,
         )
     }
@@ -147,7 +147,7 @@ internal class DeviceAppsReader(
                         .filterKeys { it.profileSerial == serial }
                         .entries
                         .associate { (key, entries) ->
-                            // 時刻と指紋はパッケージの値なので、どの入口から取っても同じ
+                            // 時刻と変更検知キーはパッケージの値なので、どの起動用 Activity から取っても同じ
                             val first = entries.first()
                             key.packageName to
                                 PackageObservation(
@@ -186,7 +186,7 @@ internal class DeviceAppsReader(
                 ProfileReads(request, statusOf(profile.status), failure = profile.failure)
             }
         } catch (e: RuntimeException) {
-            // 読み手の中の例外（組の段の境界の外）。プロファイルの単位の失敗にして、組を前の写しのまま保つ
+            // 読み取り処理の中の例外（プロファイル別パッケージの工程の境界の外）。プロファイル単位の失敗にして、プロファイル別パッケージを前のスナップショットのまま保つ
             ProfileReads(request, ListingStatus.FAILED, failure = MaterialCauses.causeOf(e))
         }
 
@@ -202,8 +202,8 @@ internal class DeviceAppsReader(
                 .toMap()
         read.entryFailure?.let { return MaterialRead.Failed(Stage.ENTRY, failureOf(MaterialStage.ENTRY, it), before, after, labels) }
         if (!job.auxiliary) return MaterialRead.Read(labels, before, after)
-        // 言語・入口ごとの失敗から、ないことが決まっているものを除いた最初の 1 つを組の失敗にする。
-        // 最初の失敗だけを見ると、先の言語の資源がないことが、後の言語の一時的な失敗を隠し、成功した空として再試行されなくなる
+        // 言語・起動用 Activity ごとの失敗から、該当データなし（正常）のものを除いた最初の 1 つをプロファイル別パッケージの失敗にする。
+        // 最初の失敗だけを見ると、先の言語のリソースがないことが、後の言語の一時的な失敗を隠し、該当データなし（正常）として再試行されなくなる
         read.labelFailures.firstOrNull { it.cause != NOT_FOUND && !absentFromOwnProfile(job, it) }?.let {
             return MaterialRead.Failed(Stage.LABEL, failureOf(MaterialStage.LABEL, it), before, after, labels)
         }
@@ -219,8 +219,8 @@ internal class DeviceAppsReader(
         )
     }
 
-    // API 30 以下は、別の言語の名前を自分のプロファイルのパッケージの資源から読む（LocalizedLabelReader）。仕事用にしかないアプリでは
-    // createPackageContext が NameNotFoundException になり、APK が替わるまで同じ。読めた表示名と署名まで捨てて代わりのキーにしないため、
+    // API 30 以下は、別の言語の名前を自分のプロファイルのパッケージのリソースから読む（LocalizedLabelReader）。仕事用にしかないアプリでは
+    // createPackageContext が NameNotFoundException になり、APK が替わるまで同じ。読めた表示名と署名まで捨ててフォールバック用の検索キーにしないため、
     // 別の言語の名前だけがないとする。自分のプロファイルから見えないと確かめられたときだけで、見える・確かめられないなら失敗のまま
     // （一覧の後に消えた・別の理由を隠さないため）。API 31 以上の NameNotFoundException は一覧の後に消えたことなので、一時的な失敗のまま
     private fun absentFromOwnProfile(
@@ -244,14 +244,14 @@ internal class DeviceAppsReader(
 
     companion object {
         /**
-         * 読み取りの部品の版。
+         * 読み取り処理のバージョン。
          *
-         * 2: 別の言語の名前で、ある言語の資源がないことが後の言語の失敗を隠さないようにした。1 で欠けなしと保存した組にも、
+         * 2: 別の言語の名前で、ある言語のリソースがないことが後の言語の失敗を隠さないようにした。1 でエラーなしと保存したプロファイル別パッケージにも、
          * 隠れた一時的な失敗がありうるので、全件を 1 度読み直す（2026-11-29）。
          */
         const val READER_VERSION = 2
 
-        // その言語に名前の資源がない（values-ja だけにある名前など）。ないことが決まっているので空で成功とする
+        // その言語に表示名のリソースがない（values-ja だけにある名前など）。該当データなし（正常）なので空で成功とする
         private val NOT_FOUND: String = Resources.NotFoundException::class.java.name
         private val NAME_NOT_FOUND: String = PackageManager.NameNotFoundException::class.java.name
 
@@ -277,7 +277,7 @@ internal class DeviceAppsReader(
                 ProfileReadStatus.FAILED -> ListingStatus.FAILED
             }
 
-        // 区分は 0.2.0 と同じく理由と段から引き、名前で写す（2 つの列挙は同じ並び）
+        // 区分は 0.2.0 と同じく理由と処理工程から引き、名前で変換する（2 つの列挙は同じ並び）
         fun failureOf(
             stage: MaterialStage,
             failure: ReadFailure,

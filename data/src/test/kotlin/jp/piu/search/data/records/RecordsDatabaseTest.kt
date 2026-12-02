@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-// 記録の DB の読み書きが、1 つのトランザクションで全部か無かになることを、本物の SQLite で確かめる
+// 記録 DB の読み書きが、1 つのトランザクションで原子的に行われることを、本物の SQLite で確かめる
 @RunWith(AndroidJUnit4::class)
 class RecordsDatabaseTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -64,7 +64,7 @@ class RecordsDatabaseTest {
         withRawDatabase(context, FILE) {
             it.execSQL("INSERT INTO learned VALUES ('${"あ".repeat(65)}', 'io.example.old', 'Main', 13, 1, 1, 0, 0)")
         }
-        // 写しに見えない行は、読むときに消す（0.2.0 の LearnedStore と同じ）。消えたので番号も数えない
+        // スナップショットに見えない行は、読むときに消す（0.2.0 の LearnedStore と同じ）。消えたので番号も数えない
         assertEquals(setOf(OWN, WORK), db.load().storedSerials)
         assertEquals(0L, withRawDatabase(context, FILE) { it.count("SELECT COUNT(*) FROM learned WHERE profile_serial = 13") })
     }
@@ -135,7 +135,7 @@ class RecordsDatabaseTest {
         opened.forEach(RecordsDatabase::close)
         opened.clear()
         corrupt(context, FILE)
-        // 壊れることはまれなので、Room の既定と同じく消して新しく始める。そのことを利用者に 1 回知らせるための印を残す
+        // 壊れることはまれなので、Room の既定と同じく消して新しく始める。そのことを利用者に 1 回通知するためのフラグを残す
         val db = open()
         val stored = db.load()
         assertEquals(UserRecords.EMPTY, stored.records)

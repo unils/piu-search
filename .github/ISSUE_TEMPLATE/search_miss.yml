@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-# 照合の改善の材料。評価セット（core/search/src/test/resources/eval/）に足せる形で集める
+# 照合を改善する手がかり。評価セット（core/search/src/test/resources/eval/）に追加できる形で集める
 name: 検索で見つからない
-description: ある語で探したのに、目当てのアプリが出ない・下の方に出る
+description: ある検索語で探したのに、目当てのアプリが見つからない・下の方に表示される
 labels: ["matching"]
 body:
   - type: markdown
     attributes:
       value: |
-        照合を直す手がかりになります。入っているアプリの一覧そのものは貼らないでください（目当てのアプリだけで足ります）。
+        検索の照合を改善する手がかりになります。インストール済みのアプリ一覧そのものは貼らないでください（目当てのアプリの情報だけで足ります）。
 
   - type: input
     id: query
     attributes:
-      label: 打った語
+      label: 入力した検索語
       placeholder: "例: ちず"
     validations:
       required: true
@@ -20,8 +20,8 @@ body:
   - type: input
     id: app-name
     attributes:
-      label: 出てほしかったアプリの名前
-      description: ホーム画面に出る名前のまま
+      label: 見つかってほしかったアプリの名前
+      description: ホーム画面に表示される名前のまま入力してください。
       placeholder: "例: Yahoo!マップ"
     validations:
       required: true
@@ -30,21 +30,21 @@ body:
     id: package
     attributes:
       label: そのアプリのパッケージ名（分かれば）
-      description: Google Play や F-Droid のページの URL の `id=` の後ろ、または端末の設定のアプリ情報
+      description: Google Play や F-Droid のページの URL の `id=` の後ろ、または端末の設定のアプリ情報から確認できます。
       placeholder: "例: jp.co.yahoo.android.apps.map"
 
   - type: textarea
     id: result
     attributes:
       label: 実際の結果
-      description: 出なかったのか、何位に出たのか。上に出たアプリがあれば、その名前
+      description: 見つからなかったか、何位に表示されたかを教えてください。上に表示されたアプリや、表示された一致項目があればあわせてお知らせください。
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: アプリの版
-      description: 設定の画面の「このアプリについて」にある「版」
+      label: アプリのバージョン
+      description: 設定画面の「このアプリについて」に表示されている「バージョン」を入力してください。
     validations:
       required: true
