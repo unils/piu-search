@@ -61,11 +61,11 @@ class PublisherWordsTest {
     @Test
     fun `組織名の語から法人の種類の語を除き、読みを足す`() {
         assertEquals(
-            listOf("rakuten", "securities", "らくてん"),
+            listOf("rakuten", "securities", "らくてん", "rakutensecurities"),
             publisherKeys("CN=x, O=\"Rakuten Securities, Inc.\", C=JP"),
         )
         assertEquals(listOf("rakuten", "らくてん"), publisherKeys("O=\"Rakuten,Inc.\""))
-        assertEquals(listOf("rakuten", "bank", "らくてん"), publisherKeys("O=\"Rakuten Bank, Ltd.\""))
+        assertEquals(listOf("rakuten", "bank", "らくてん", "rakutenbank"), publisherKeys("O=\"Rakuten Bank, Ltd.\""))
         assertEquals(listOf("ly"), publisherKeys("O=LY Corporation, ST=Tokyo, C=JP"))
         assertEquals(listOf("google", "ぐーぐる", "ぐぐる"), publisherKeys("O=Google LLC"))
         // かな・漢字の組織名は形態素解析器で分け、「株式会社」を除いて読みを付ける
@@ -77,8 +77,29 @@ class PublisherWordsTest {
         assertEquals(listOf("alpha", "beta"), two.map { it.text.value })
     }
 
-    private fun publisherKeys(dn: String): List<String> =
-        generator.generate(entry(listOf(dn))).filter { it.kind == SearchKeyKind.PUBLISHER }.map { it.text.value }
+    @Test
+    fun `連結形は組織名ごとに作り、別の組織名や証明書の語はつながない`() {
+        assertEquals(
+            listOf(
+                "cedar",
+                "valley",
+                "silver",
+                "lake",
+                "楽天",
+                "証券",
+                "らくてん",
+                "しょうけん",
+                "cedarvalley",
+                "silverlake",
+                "楽天証券",
+                "しようけん",
+            ),
+            publisherKeys("O=\"Cedar Valley, Co., Ltd.\"+O=Silver Lake", "O=株式会社 楽天 証券"),
+        )
+    }
+
+    private fun publisherKeys(vararg dns: String): List<String> =
+        generator.generate(entry(dns.toList())).filter { it.kind == SearchKeyKind.PUBLISHER }.map { it.text.value }
 
     private fun entry(signers: List<String>) = AppEntry(AppId("x.y", "a", 0), "なまえ", signerNames = signers)
 }

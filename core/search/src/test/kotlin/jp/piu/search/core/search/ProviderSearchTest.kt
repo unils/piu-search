@@ -64,6 +64,24 @@ class ProviderSearchTest {
         assertTrue("iSPEED FX" !in engine.search(query("ra")).map { it.label })
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["Rakuten Securities", "rakutensecurities", "rakuten secu"])
+    fun `組織名の連結形は完全一致と前方一致で提供元の段に出る`(raw: String) {
+        val results = engine.search(query(raw))
+        assertEquals(setOf("iSPEED", "iSPEED FX"), results.map { it.label }.toSet())
+        results.forEach {
+            assertEquals(MatchStage.PROVIDER, it.reason.stage)
+            assertEquals(SearchKeyKind.PUBLISHER, it.reason.keyKind)
+            assertEquals("rakutensecurities", it.reason.matchedText.value)
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["kutensecurities", "rakutensecuritiesinc", "yahoojapanly"])
+    fun `連結形に部分一致した語や連結形に含めない語では引かない`(raw: String) {
+        assertTrue(engine.search(query(raw)).isEmpty())
+    }
+
     @Test
     fun `提供元の段は部分一致の上限に数えず、上限で切られない`() {
         // 部分一致の上限を 0 にしても、提供元の段は残る
