@@ -8,6 +8,21 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-02
+
+### Changed
+
+- 画面の文言を見直し、独自の言い回しを一般的な表現に改めた（日本語の画面が中心で、英語の画面も一部変更）。機能や設定の値、保存済みの学習データと起動の記録は変わらない。主な変更は次のとおり
+  - 設定「出た理由を表示する」→「一致項目を表示する」（説明も「表示名以外で一致すると、下に「読み: …」「ジャンル: …」などを小さく表示します」に変更）
+  - 長押しメニュー「この語では出さない」→「この検索語では表示しない」、「この語での学習を消す」→「この学習データを消す」
+  - 設定「学習」→「学習と起動の記録」、「学習の一覧」→「学習データの一覧」、「呼び出しの設定」→「すばやく開く方法」、「検索の索引」→「検索用の索引」、「版」→「バージョン」
+  - 仕事用プロファイルの設定「個人用と切り替えて検索する」→「個人用と仕事用を切り替えて検索する」、「個人用と混ぜて検索する」→「個人用と仕事用をまとめて検索する」、「出さない」→「仕事用アプリを表示しない」
+  - 「索引の状態」の「読めていない情報」→「取得・作成できなかった情報」、「更新できました」→「更新しました」、「報告」→「不具合の報告」、「報告用の文」→「報告用の診断情報」（ボタンは「報告用の文を見る」→「診断情報を見る」）。あわせて、取得・作成できなかった情報が検索に与える影響の説明を書き直した
+  - 自動学習の通知「「…」で … を出すようにしました」→「次から「…」で … が見つかります」
+  - 英語の画面: 長押しメニュー "Forget what was learned for this search" → "Delete this learned entry"、設定 "Learning" → "Learning and launch history"。"Learned searches" の説明と全消去の確認で非表示設定の表記を "Not shown for this search" に統一し、"Index status" の区分 "Used without this information" を "Can't update under current conditions" に改めて各項目の影響の説明を書き直した
+- 「索引の状態」からコピーする報告用の診断情報（英語の固定書式）の内容は変わらない
+- 画面の描画に使うライブラリ（Jetpack Compose。BOM 2026.11.01）を更新した
+
 ## [0.3.1] - 2026-12-01
 
 ### Added
@@ -82,7 +97,8 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 - 索引・学習の読み込みや保存に失敗したときの表示
 - Android 9（API 28）以上に対応。インターネットの権限を持たず、索引・学習・起動の記録・設定をクラウドへのバックアップから外す
 
-[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/unils/piu-search/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/unils/piu-search/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/unils/piu-search/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/unils/piu-search/compare/v0.1.1...v0.2.0
