@@ -7,7 +7,7 @@
     <string name="no_match">見つかりません</string>
     <!-- 結果を待つ間の状態の文（待ちが 0.5 秒を超えたときだけ出す）と、その後に準備ができた文 -->
     <string name="wait_loading_index">アプリの一覧を読み込んでいます…</string>
-    <string name="wait_building_index">アプリの一覧を準備しています。初回は数秒かかります</string>
+    <string name="wait_building_index">アプリの一覧を準備しています…</string>
     <string name="wait_reading">漢字の読みを調べています…</string>
     <string name="wait_ready">検索の準備ができました</string>
     <string name="suggestions_recent">最近使ったアプリ</string>

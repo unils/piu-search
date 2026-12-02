@@ -172,7 +172,13 @@ adb shell cmd package install-existing --user 10 <パッケージ名>
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest
 ```
 
-結果は `benchmark/build/outputs/connected_android_test_additional_output/benchmarkRelease/connected/<端末>/jp.piu.search.benchmark-benchmarkData.json` に出力される。起動状態（`COLD`: コールドスタート・プロセスなし、`WARM`: ウォームスタート・プロセスあり・Activity 再生成）とコンパイル状態（`None`: 事前コンパイルなし、`BaselineProfile`: APK の Baseline Profile でコンパイル）の組み合わせごとに 15 回計測し、`timeToInitialDisplayMs`（最初の描画まで）と `timeToFullDisplayMs`（検索窓に入力フォーカスが移って入力できるまで。アプリの `reportFullyDrawn`）の中央値・最小・最大と各回の値が記録される。エミュレータの値はぶれるため、比較は同じ端末の前後だけで行う。
+結果は `benchmark/build/outputs/connected_android_test_additional_output/benchmarkRelease/connected/<端末>/jp.piu.search.benchmark-benchmarkData.json` に出力される。`StartupBenchmark` は、起動状態（`COLD`: コールドスタート・プロセスなし、`WARM`: ウォームスタート・プロセスあり・Activity 再生成）とコンパイル状態（`None`: 事前コンパイルなし、`BaselineProfile`: APK の Baseline Profile でコンパイル）の組み合わせごとに 15 回計測し、`timeToInitialDisplayMs`（最初の描画まで）と `timeToFullDisplayMs`（検索窓に入力フォーカスが移って入力できるまで。アプリの `reportFullyDrawn`）の中央値・最小・最大と各回の値を記録する。エミュレータの値はぶれるため、比較は同じ端末の前後だけで行う。
+
+`FirstResultBenchmark` は、起動直後に検索語を入力してからその結果が出るまでの時間を計測する。アプリは、プロセスで最初に検索語を入力した時点から、その検索語の結果を画面の状態に当てた時点までを、logcat のタグ `PiuTiming` に `firstResult ms=…` として出力し、非同期のトレース区間 `PiuFirstResult`（Android 10 以上）を置く（描画は含まない）。`FirstResultBenchmark` はこの区間を、`BUILD`（毎回 `pm clear` してから開き、索引を全部作る）と `RESTORE`（保存した索引があり、プロセスがない状態から開く）についてそれぞれ 10 回計測する。エミュレータ（API 37）では、`BUILD` の中央値が約 0.15〜0.17 秒、`RESTORE` が 1 ms 未満であった。`FirstResultBenchmark` だけを実行するときは次のコマンドを使う。
+
+```bash
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=jp.piu.search.benchmark.FirstResultBenchmark
+```
 
 Baseline Profile（起動に使うコードを事前にコンパイルしておく規則）は、公式の Baseline Profile Gradle プラグイン（`androidx.baselineprofile`。[公式の文書](https://developer.android.com/topic/performance/baselineprofiles/create-baselineprofile)）で生成する。生成した `baseline-prof.txt` と起動プロファイルの `startup-prof.txt` は `app/src/release/generated/baselineProfiles/` に置いてリポジトリにコミットし、release APK の `assets/dexopt/baseline.prof` に組み込む。ビルドのたびには生成しない（`automaticGenerationDuringBuild = false`。生成がエミュレータに依存するため、ビルドのたびに実行すると再現可能なビルドにならないためである）。画面や起動フローを大きく変えたときは、API 33 以上のエミュレータか実機をつないで生成し直す。
 

@@ -86,7 +86,7 @@ class WaitStatusScreenTest {
     fun aLongWaitShowsTheStatusThenTheReadyText() {
         show()
         advance(WAIT_STATUS_DELAY_MILLIS + 100)
-        compose.onNodeWithText("アプリの一覧を準備しています。初回は数秒かかります").assertIsDisplayed()
+        compose.onNodeWithText("アプリの一覧を準備しています…").assertIsDisplayed()
         // 待つものが替わっても、待ちは続いているので文だけ替える
         compose.runOnIdle { content = SearchContent.Waiting(WaitReason.LOADING_INDEX) }
         frames()
@@ -105,7 +105,7 @@ class WaitStatusScreenTest {
         show()
         val id = assertStatus("")
         advance(WAIT_STATUS_DELAY_MILLIS + 100)
-        assertEquals(id, assertStatus("アプリの一覧を準備しています。初回は数秒かかります"))
+        assertEquals(id, assertStatus("アプリの一覧を準備しています…"))
         compose.runOnIdle { content = results }
         frames()
         assertEquals(id, assertStatus("検索の準備ができました"))
