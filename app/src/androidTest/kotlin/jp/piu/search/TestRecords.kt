@@ -3,6 +3,8 @@
 package jp.piu.search
 
 import androidx.test.platform.app.InstrumentationRegistry
+import jp.piu.search.core.search.AppId
+import jp.piu.search.core.search.LaunchRecord
 import jp.piu.search.core.search.LearnedPair
 import jp.piu.search.core.search.LearnedRecord
 import jp.piu.search.core.state.RecordsRequest
@@ -30,6 +32,15 @@ class TestRecords {
             .orEmpty()
     }
 
+    /** 今の起動の記録。 */
+    fun launches(): Map<AppId, LaunchRecord> {
+        settle()
+        return records.state.value.records
+            ?.launches
+            ?.records
+            .orEmpty()
+    }
+
     /** 検索語 [query] の学習を消し、出しかけの自動学習（R2）の通知を消費する（前のテストや手で試した記録を残さない）。 */
     fun forget(query: String) {
         runBlocking {
@@ -38,6 +49,11 @@ class TestRecords {
             }
         }
         consumeNotices()
+    }
+
+    /** 学習 [pair] を消す。テストが書いた学習だけを後片付けするときに使う。 */
+    suspend fun remove(pair: LearnedPair) {
+        records.request(RecordsRequest.Remove(pair))
     }
 
     /** 出しかけの自動学習（R2）の通知を消費する。 */

@@ -72,6 +72,16 @@ class ProfileWatcherTest {
     }
 
     @Test
+    fun unlockingTheWorkProfileIsAnnounced() {
+        // 再開（AVAILABLE）はロック解除より先に届く。その時点の同期は仕事用を読めないので、ロック解除でもう一度同期のきっかけを出す
+        watcher.start()
+        val changes = CopyOnWriteArrayList<Unit>()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { watcher.changes.collect { changes += it } }
+        send(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+        runBlocking { withTimeout(TIMEOUT) { while (changes.isEmpty()) kotlinx.coroutines.delay(10) } }
+    }
+
+    @Test
     fun aRefreshReadsAgainWithoutAnnouncingABroadcast() {
         next = { WITH_WORK }
         watcher.refresh()

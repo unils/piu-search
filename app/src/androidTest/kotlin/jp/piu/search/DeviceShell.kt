@@ -35,6 +35,9 @@ class DeviceShell {
 
     /** 定数。 */
     companion object {
+        /** テスト用のアプリのパッケージ名の頭。 */
+        const val TEST_APP_PREFIX = "jp.piu.search.testapp."
+
         /** テスト用の乗換のアプリ。 */
         const val TRANSIT = "jp.piu.search.testapp.transit"
 
