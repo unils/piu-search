@@ -28,7 +28,7 @@ androidx-activity = "1.13.0"
 androidx-core = "1.19.1"
 # activity・Compose が既に使うバージョンにそろえ、ViewModel を直接参照する
 androidx-lifecycle = "2.10.0"
-compose-bom = "2026.11.01"
+compose-bom = "2026.12.00"
 # 2.8.5（2026-09-09）が 2.x の最新。3.0（androidx.room3）は KMP 向けで、すべての操作が coroutine になる。
 # 索引はバックグラウンドスレッドでまとめて読み書きするだけなので 2.x を使う（2026-10-28 に Google Maven と公式の更新履歴で確かめた）
 room = "2.8.5"
