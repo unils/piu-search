@@ -36,14 +36,7 @@ class AppStartupTest {
 
     @Test
     fun aVersion6DatabaseKeepsItsRecordsAndLosesItsIndexOnTheFirstStart() {
-        shadowOf(context.getSystemService(UserManager::class.java)).setSerialNumberForUser(Process.myUserHandle(), 0)
-        // アプリの起動で作られた部品を止め、0.2.0 のファイルに置き換えてから、次のプロセスの起動のように作り直す
-        stop(context.appContainer)
-        val token = File(context.noBackupFilesDir, "installation-id").readText()
-        context.deleteDatabase(RecordsActor.FILE_NAME)
-        // 前の部品が作った索引の DB で確かめないよう消しておく
-        context.deleteDatabase(IndexActor.FILE_NAME)
-        createVersion6(token)
+        prepareVersion6Database()
 
         val next = AppContainer(context)
         try {
@@ -87,12 +80,7 @@ class AppStartupTest {
     // 更新後のジョブのためにプロセスが起きたとき（画面を開かず、記録のリクエストもない）も、部品を作った時点で記録の DB の移行が済む
     @Test
     fun creatingTheContainerAloneMigratesTheRecordsDatabase() {
-        shadowOf(context.getSystemService(UserManager::class.java)).setSerialNumberForUser(Process.myUserHandle(), 0)
-        stop(context.appContainer)
-        val token = File(context.noBackupFilesDir, "installation-id").readText()
-        context.deleteDatabase(RecordsActor.FILE_NAME)
-        context.deleteDatabase(IndexActor.FILE_NAME)
-        createVersion6(token)
+        prepareVersion6Database()
 
         val next = AppContainer(context)
         try {
@@ -109,6 +97,18 @@ class AppStartupTest {
         } finally {
             stop(next)
         }
+    }
+
+    private fun prepareVersion6Database() {
+        shadowOf(context.getSystemService(UserManager::class.java)).setSerialNumberForUser(Process.myUserHandle(), 0)
+        stop(context.appContainer)
+        context.deleteDatabase(RecordsActor.FILE_NAME)
+        // 起動後に索引の DB が作られたことを確かめるため、前の DB を消す
+        context.deleteDatabase(IndexActor.FILE_NAME)
+        // 最初のアクターは読み込み前に止まることがあるため、0.2.0 と同じ形式でファイルと DB に同じ識別子を入れる
+        val token = "01234567-89ab-cdef-0123-456789abcdef"
+        File(context.noBackupFilesDir, "installation-id").writeText(token)
+        createVersion6(token)
     }
 
     // アクターが止まり、DB を閉じるまで待つ。子の coroutine はメインスレッドに戻って終わるので、メインスレッドを回しながら待つ
