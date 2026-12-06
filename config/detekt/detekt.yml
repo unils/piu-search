@@ -3,15 +3,10 @@
 # 既定の設定は積まない（buildUponDefaultConfig = false）。ここで有効にした規則だけが動く。
 # 書式は ktlint、Android 特有の誤りは Android Lint が見るので、重なる規則は足さない。
 
-# 統計と複雑さの集計は使わない。CI の記録に見つけた誤りだけを出す
-processors:
-  active: false
-
+# CI のログを簡潔にするため、指摘は LiteIssuesReport で出す。
 console-reports:
   active: true
   exclude:
-    - 'ProjectStatisticsReport'
-    - 'ComplexityReport'
     - 'NotificationReport'
     - 'IssuesReport'
     - 'FileBasedIssuesReport'
