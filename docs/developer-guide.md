@@ -125,7 +125,7 @@ detekt が `Could not initialize class ...PluginEnabler` で落ちたときは�
 
 F-Droid がアプリのページに表示する掲載用の画像は、`fastlane/metadata/android/ja-JP/images/phoneScreenshots/` と `en-US/images/phoneScreenshots/` の `1.png`〜`5.png`（1080×1920）に置く。F-Droid は、そのバージョンのソースに含まれる `fastlane/` の画像を使う。
 
-画像は実機やエミュレータでは撮らず、`app` の単体テスト `StoreScreenshotTest`（Robolectric）で描画する。評価セット（`core/search/src/test/resources/eval/apps.tsv`）から選んだ架空の端末のアプリ 46 個の名前・パッケージ名・ジャンル・提供元をテストの `APPS` に写し（評価セットとの同期は自動ではない）、本物の検索索引の生成処理に流して実際の `SearchScreen` を描くため、結果の並びと一致項目は本物の照合結果になる。アイコンには名前の頭文字と色だけの簡単なものを使い、実在するアプリのアイコンや他社の商標のロゴは使わない。端末の言語は `@Config(qualifiers)` で切り替え、日本語と英語のそれぞれで次の 5 画面を書き出す。
+画像は実機やエミュレータでは撮らず、`app` の単体テスト `StoreScreenshotTest`（Robolectric）で描画する。評価セット（`core/search/src/test/resources/eval/apps.tsv`）から選んだ架空の端末のアプリ 45 個の名前・パッケージ名・ジャンル・提供元をテストの `APPS` に写し（評価セットとの同期は自動ではない）、本物の検索索引の生成処理に流して実際の `SearchScreen` を描くため、結果の並びと一致項目は本物の照合結果になる。アイコンには名前の頭文字と色だけの簡単なものを使い、実在するアプリのアイコンや他社の商標のロゴは使わない。端末の言語は `@Config(qualifiers)` で切り替え、日本語と英語のそれぞれで次の 5 画面を書き出す。
 
 1. 提供元で引く例（日本語「らくてん」・英語「rakuten」）
 2. ジャンルで引く例（「ちず」・「map」）

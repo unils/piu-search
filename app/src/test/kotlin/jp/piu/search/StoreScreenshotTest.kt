@@ -282,7 +282,6 @@ class StoreScreenshotTest {
                 f("au PAY", "jp.auone.wallet"),
                 f("ファミペイ", "jp.co.family.familymart_app"),
                 f("楽天ペイ", "jp.co.rakuten.pay"),
-                f("楽天市場", "jp.co.rakuten.android"),
                 f("楽天銀行", "jp.co.rakuten_bank.rakutenbank"),
                 f("楽天トラベル", "jp.co.rakuten.travel.andro"),
                 f("楽天カード", "jp.co.rakuten.kc.rakutencardapp.android"),
