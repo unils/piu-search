@@ -8,6 +8,13 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-14
+
+### Changed
+
+- 画面の描画に使うライブラリ（Jetpack Compose。BOM 2026.12.00）と Kotlin（2.5.0）を更新した。機能と画面の振る舞いは変わらない
+- F-Droid 掲載用のスクリーンショット（日本語と英語、各 5 枚）を追加した
+
 ## [0.3.3] - 2026-12-06
 
 ### Added
@@ -115,11 +122,12 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 - 索引・学習の読み込みや保存に失敗したときの表示
 - Android 9（API 28）以上に対応。インターネットの権限を持たず、索引・学習・起動の記録・設定をクラウドへのバックアップから外す
 
-[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.3...HEAD
-[0.3.3]: https://github.com/unils/piu-search/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/unils/piu-search/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/unils/piu-search/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/unils/piu-search/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/unils/piu-search/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/unils/piu-search/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/unils/piu-search/releases/tag/v0.1.0
+[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/unils/piu-search/compare/fd39ffe0626f8ef33d4bcbcd5a4be20d2b2f41ce...v0.3.4
+[0.3.3]: https://github.com/unils/piu-search/compare/9603fa960226ea7aa456dc428b7f0ab4ff038cef...fd39ffe0626f8ef33d4bcbcd5a4be20d2b2f41ce
+[0.3.2]: https://github.com/unils/piu-search/compare/746bb475e576b96eaf377e398c6948a9edbc719b...9603fa960226ea7aa456dc428b7f0ab4ff038cef
+[0.3.1]: https://github.com/unils/piu-search/compare/aed8d976894bf0a7ced93c524def3fd78bc311a7...746bb475e576b96eaf377e398c6948a9edbc719b
+[0.3.0]: https://github.com/unils/piu-search/compare/44f6c4b5a1564d6e81abb76f1a59f28fce14f8c7...aed8d976894bf0a7ced93c524def3fd78bc311a7
+[0.2.0]: https://github.com/unils/piu-search/compare/d8f7602ca4ed4b1a43c020228125a034163b38e7...44f6c4b5a1564d6e81abb76f1a59f28fce14f8c7
+[0.1.1]: https://github.com/unils/piu-search/compare/70393837de6c5a2b65732fb1a9bbd0049bec2cf8...d8f7602ca4ed4b1a43c020228125a034163b38e7
+[0.1.0]: https://github.com/unils/piu-search/tree/70393837de6c5a2b65732fb1a9bbd0049bec2cf8

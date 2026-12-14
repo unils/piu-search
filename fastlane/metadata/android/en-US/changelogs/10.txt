@@ -1,0 +1,1 @@
+Updated the UI library (Jetpack Compose BOM 2026.12.00) and Kotlin (2.5.0), and added F-Droid screenshots (5 each in Japanese and English). Features and UI behavior are unchanged.

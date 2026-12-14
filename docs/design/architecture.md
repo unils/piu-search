@@ -123,7 +123,7 @@ Gradle（Android 標準のビルドツール）のモジュール（ビルドと
 
 依存オブジェクトは `AppContainer` で手動組み立てする。DI ライブラリは使わない。
 
-解析器の差し替え境界（#45）は、**現在の結合を許容する**。`core:search` は `ReadingAnalyzer` を使うが、依存先の `core:reading` には interface と Kuromoji 実装が同居する。さらに `AppContainer` は具体型を生成し、索引の検索キー生成（`GeneratorKeyFactory`）も Kuromoji の具体型を見て辞書を準備する。差し替えにはこれらの変更も要る。実装を別モジュールに分ける整理は行っていない。
+解析器の差し替え境界は、**現在の結合を許容する**。`core:search` は `ReadingAnalyzer` を使うが、依存先の `core:reading` には interface と Kuromoji 実装が同居する。さらに `AppContainer` は具体型を生成し、索引の検索キー生成（`GeneratorKeyFactory`）も Kuromoji の具体型を見て辞書を準備する。差し替えにはこれらの変更も要る。実装を別モジュールに分ける整理は行っていない。
 
 ## 索引の作成と更新
 

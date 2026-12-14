@@ -36,7 +36,7 @@ tools/reproducible-build/check.sh v0.1.0
 
 Ubuntu のパッケージの fdroidserver（2.4.3）を手元で直接動かす方法は、本番と振る舞いが異なるため確認には使わない。ソースにバイナリが含まれていないか調べるスキャナーの前に `gradle clean` が走り、`build-logic` のコンパイル結果が残ってスキャナーに止められるほか（本番では起きない）、付属の `gradlew-fdroid`（F-Droid が Gradle のハッシュを確かめて取得する仕組み）が Gradle 9 のハッシュを持たないためである。
 
-2026-12-02 にタグ `v0.3.2`（コミット `c6f2c10`）をこのコンテナ環境でビルドし、CPU 数を 6 と 2 にした両方で、署名なしの APK が手元のビルド（`tools/reproducible-build/check.sh`）とバイト単位で一致することを確認した。`fdroid build` が `Binaries` の URL から GitHub Releases の APK を取得して比べる検査（署名をコピーして検証が通るか）と、`AllowedAPKSigningKeys` による署名者の確認も通った。イメージの Android SDK には `android-33` までの platform しか入っていないが、ビルド中に AGP（Android Gradle Plugin）が `platforms;android-37.1` と build-tools 36.0.0 を自動で取得するため、`compileSdk` 37.1 でもビルドできる。ビルド中の匿名メモリ（ページキャッシュを除く、プロセスが使うメモリ）の最大は約 4.8〜5.2 GiB で、6 GiB の制限の中で完了した。大半は Gradle のデーモンと、別プロセスで動く Kotlin コンパイラのデーモンが占める。`org.gradle.jvmargs` の `-Xmx` を `4g` から `2g` に下げても 0.5 GiB ほどしか減らず、生成される APK も変わらなかったため、設定は変えていない。
+2026-12-02 に0.3.2 のコミット（`746bb47`）をこのコンテナ環境でビルドし、CPU 数を 6 と 2 にした両方で、署名なしの APK が手元のビルド（`tools/reproducible-build/check.sh`）とバイト単位で一致することを確認した。`fdroid build` が `Binaries` の URL から GitHub Releases の APK を取得して比べる検査（署名をコピーして検証が通るか）と、`AllowedAPKSigningKeys` による署名者の確認も通った。イメージの Android SDK には `android-33` までの platform しか入っていないが、ビルド中に AGP（Android Gradle Plugin）が `platforms;android-37.1` と build-tools 36.0.0 を自動で取得するため、`compileSdk` 37.1 でもビルドできる。ビルド中の匿名メモリ（ページキャッシュを除く、プロセスが使うメモリ）の最大は約 4.8〜5.2 GiB で、6 GiB の制限の中で完了した。大半は Gradle のデーモンと、別プロセスで動く Kotlin コンパイラのデーモンが占める。`org.gradle.jvmargs` の `-Xmx` を `4g` から `2g` に下げても 0.5 GiB ほどしか減らず、生成される APK も変わらなかったため、設定は変えていない。
 
 ## リリースの手順
 
