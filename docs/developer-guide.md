@@ -121,6 +121,24 @@ Pull Request を出す前に、CI と同じ構成の検査を手元で通す。
 
 detekt が `Could not initialize class ...PluginEnabler` で落ちたときは、`./gradlew --stop` で Gradle デーモンを止めてから実行し直す（KSP を追加したときに一度発生。原因は未確認）。
 
+### F-Droid 掲載用のスクリーンショット
+
+F-Droid がアプリのページに表示する掲載用の画像は、`fastlane/metadata/android/ja-JP/images/phoneScreenshots/` と `en-US/images/phoneScreenshots/` の `1.png`〜`5.png`（1080×1920）に置く。F-Droid は、そのバージョンのソースに含まれる `fastlane/` の画像を使う。
+
+画像は実機やエミュレータでは撮らず、`app` の単体テスト `StoreScreenshotTest`（Robolectric）で描画する。評価セット（`core/search/src/test/resources/eval/apps.tsv`）から選んだ架空の端末のアプリ 45 個の名前・パッケージ名・ジャンル・提供元をテストの `APPS` に写し（評価セットとの同期は自動ではない）、本物の検索索引の生成処理に流して実際の `SearchScreen` を描くため、結果の並びと一致項目は本物の照合結果になる。アイコンには名前の頭文字と色だけの簡単なものを使い、実在するアプリのアイコンや他社の商標のロゴは使わない。端末の言語は `@Config(qualifiers)` で切り替え、日本語と英語のそれぞれで次の 5 画面を書き出す。
+
+1. 提供元で引く例（日本語「らくてん」・英語「rakuten」）
+2. ジャンルで引く例（「ちず」・「map」）
+3. 空の検索語の「よく使うアプリ」「最近使ったアプリ」
+4. 表記ゆれ・ローマ字の例（「ぺい」・「tenki」）
+5. すべてのアプリの一覧
+
+画面が少し変わるたびに掲載用の画像の差分で検査が落ちないよう、このテストは `check` には入れない。Gradle プロパティ `-PstoreScreenshots` を付けない場合は `app` の単体テストから除外され、付けたときだけテスト対象に入って Roborazzi の比較（verify）を通さずに画像を書き込む。画面を変えたときは、リリースの前に次のコマンドで画像を作り直し、差分を確認してからコミットする。
+
+```bash
+./gradlew :app:testDebugUnitTest -PstoreScreenshots --tests 'jp.piu.search.StoreScreenshotTest'
+```
+
 ## インストルメンテーションテスト
 
 ### 実行と前後の検査

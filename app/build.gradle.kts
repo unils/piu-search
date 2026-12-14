@@ -127,6 +127,15 @@ android {
             // Robolectric 4.17 は SDK 37 のイメージで JDK の内部（jdk.internal.access）に触れる。
             // 公式の回避策（robolectric/robolectric#11434）
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+            // F-Droid の掲載用の画像（StoreScreenshotTest）は check に入れない。作り直すときだけ -PstoreScreenshots で回す。
+            // 書き出す画像はタスクの出力に宣言していないので、このときは up-to-date とキャッシュの対象にしない
+            if (project.hasProperty("storeScreenshots")) {
+                it.systemProperty("piu.storeScreenshots", "true")
+                it.outputs.upToDateWhen { false }
+                it.outputs.cacheIf { false }
+            } else {
+                it.filter.excludeTestsMatching("jp.piu.search.StoreScreenshotTest")
+            }
         }
     }
 

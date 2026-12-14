@@ -47,6 +47,7 @@ Pull Request で、次の 4 か所を一度に更新する。
 - `app/build.gradle.kts` の `versionCode`（1 ずつ増やす）と `versionName`（[Semantic Versioning](https://semver.org/lang/ja/)）
 - `CHANGELOG.md`: `[Unreleased]` の中身を `## [<バージョン>] - <タグの日付>` の節に移し、空の `[Unreleased]` を残す。末尾の比較リンクも追加する
 - `fastlane/metadata/android/ja-JP/changelogs/<versionCode>.txt` と `en-US/changelogs/<versionCode>.txt`: F-Droid クライアントに表示される、そのバージョンの短い説明（500 字以内）
+- `fastlane/metadata/android/ja-JP/images/phoneScreenshots/` と `en-US/images/phoneScreenshots/`: 画面を変えたバージョンでは、F-Droid 掲載用の画像を作り直す（[developer-guide.md](developer-guide.md#f-droid-掲載用のスクリーンショット)）
 
 タグを付ける前に、バージョンを上げた `main` を手順 2 と同じ方法でビルドして署名し、実機に入れて検索画面を 3 回開く（開くたびに閉じる）。
 
