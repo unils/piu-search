@@ -8,6 +8,13 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-14
+
+### Changed
+
+- 画面の描画に使うライブラリ（Jetpack Compose。BOM 2026.12.00）と Kotlin（2.5.0）を更新した。機能と画面の振る舞いは変わらない
+- F-Droid 掲載用のスクリーンショット（日本語と英語、各 5 枚）を追加した
+
 ## [0.3.3] - 2026-12-06
 
 ### Added
@@ -115,7 +122,8 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 - 索引・学習の読み込みや保存に失敗したときの表示
 - Android 9（API 28）以上に対応。インターネットの権限を持たず、索引・学習・起動の記録・設定をクラウドへのバックアップから外す
 
-[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/unils/piu-search/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/unils/piu-search/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/unils/piu-search/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/unils/piu-search/compare/v0.3.0...v0.3.1
