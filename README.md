@@ -58,7 +58,7 @@ Piu Search は `INTERNET` の権限を持たず、外部と一切通信しませ
 
 - **不具合の報告・要望**: [Issues](https://github.com/unils/piu-search/issues) からお寄せください。探したアプリが検索で見つからなかった場合は、専用のテンプレートから報告できます
 - **脆弱性の報告**: 公開の Issue には書かず、[SECURITY.md](SECURITY.md) の手順に沿って非公開でお知らせください
-- **コードや文書の提案**: 変更を送る前に [CONTRIBUTING.md](CONTRIBUTING.md) を読んでください。参加する方には [行動規範](CODE_OF_CONDUCT.md) を守っていただくようお願いしています
+- **コードや文書の提案**: 変更を送る前に [CONTRIBUTING.md](CONTRIBUTING.md) を読んでください
 - **設計の記録**: 要件・設計・調査・技術的な決定の記録は [docs/](docs/) にあります
 
 手元でデバッグ版の APK をビルドするには、Java 17 以上の実行環境（JRE で構いません。コンパイルとテストに使う JDK 21 は Gradle が自動で取得します）と Android SDK を用意して次のコマンドを実行します。
