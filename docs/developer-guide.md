@@ -115,7 +115,7 @@ Pull Request を出す前に、CI と同じ構成の検査を手元で通す。
 | 公開 API の KDoc | detekt（`config/detekt/detekt.yml`） | 公開 API に KDoc を書く |
 | `core:*` の依存関係 | `build-logic` の `checkCoreDependencies` | `core:*` に Android ライブラリを入れない |
 | ブランド名辞書の書式 | `tools:dict` の `checkBrandTable` | 出力された行番号の箇所を直す |
-| データベースのスキーマ | Room（`data/schemas/` の JSON）・`ReleasedFormatTest` | `ReleasedFormatTest` がリリース済みの形式との一致を検査する。テーブル定義を変えたら、ビルドで書き出された JSON をコミットする（CI が差分を検査する）。手順は[データベースの形式を変えるとき](#データベースの形式を変えるとき)を参照 |
+| データベースのスキーマ | Room（`data/schemas/` の JSON）・`ReleasedFormatTest` | `ReleasedFormatTest` がリリース済みの形式との一致を検査する。テーブル定義を変えたら、ビルドで書き出された JSON をコミットする（CI は `git status --porcelain -- data/schemas` の結果が空であることを確かめ、差分だけでなく追加し忘れも検査する）。手順は[データベースの形式を変えるとき](#データベースの形式を変えるとき)を参照 |
 | マニフェストの権限 | `build-logic` の `check<Variant>ManifestPermissions` | `INTERNET` と `QUERY_ALL_PACKAGES` を持たせない |
 | 依存ライブラリのライセンス | Licensee（一覧は `app/build/reports/licensee/`） | 許可一覧（`app/build.gradle.kts`）にないライセンスの依存は入れない |
 
@@ -155,7 +155,7 @@ F-Droid がアプリのページに表示する掲載用の画像は、`fastlane
 | 設定（SharedPreferences: Android のキーと値の組を保存する領域。`SettingsStore`） | バージョンを持たない。知らない値は既定値として読むため、保存済みのキーの名前や enum の名前を変えると、利用者の設定が既定に戻る |
 | 学習データの書き出しファイル（JSON。`LearningBackup`） | DB とは別に `LearningBackup.VERSION` を持つ。アプリより新しいバージョンのファイルは読み込まず、以前のバージョンのファイルは読めるように保つ |
 
-検索キーの作り方の変更（`SearchIndexVersion`）は DB の形式の変更ではない（[architecture.md](design/architecture.md#索引の作成と更新)）。ただし、正規化の規則を変えるときは、`SearchIndexVersion` を上げることに加えて、上の表の 2 行目のとおり保存済みの検索語もマイグレーションで変換する。
+検索キーの作り方の変更（`SearchIndexVersion`）は DB の形式の変更ではない（[architecture.md](design/architecture.md#索引の作成と更新)）。ただし、正規化の規則を変えるときは、`SearchIndexVersion` を上げることに加えて、上の表の 2 行目のとおり保存済みの検索語もマイグレーションで変換する。なお、保存済みの検索語（`learned.query`）に入っているのは `TextNormalizer.strict` の結果（厳密形）だけである。緩い形（`TextNormalizer.loose`）の規則だけを変えるなら、保存済みの検索語の変換は要らない。また、`SearchIndexVersion` を上げたときは、バージョンを固定している `SearchIndexVersionTest`（`core:search`）の期待値も更新する。
 
 ### piu.db を変える手順
 
@@ -173,14 +173,23 @@ F-Droid がアプリのページに表示する掲載用の画像は、`fastlane
      @ColumnInfo(defaultValue = …)
      ```
 
+   - アプリが対応する最小の API 28 の SQLite は 3.22 である。`INSERT … ON CONFLICT … DO UPDATE`（3.24 から）、`ALTER TABLE … RENAME COLUMN`（3.25 から）、`ALTER TABLE … DROP COLUMN`（3.35 から）のように、それより新しい SQL の構文は使えない。`data` の単体テストは API 37 を指定した Robolectric で動いており、その SQLite は 3.50 である（API 28 を指定しても 3.32 になる）。そのため、これらの構文はどれも単体テストを通ってしまい、API 28 の端末やエミュレータで初めて落ちる。
+   - プロファイル別の記録を持つテーブルを新しく足すときは、`learned`（学習データのテーブル）と `launch_stat`（起動の記録のテーブル）を名指ししている 3 か所にも加える。対象は、別の端末から移した DB の整理（`RecordsInstallationGuard`）、DB にあるプロファイルの一覧（`RecordsDao.serials`）、削除されたプロファイルの行の削除（`RecordsDatabase.write` の `deleteSerials`）である。加えないと、なくなったプロファイルの記録が残る。
+
 3. 正規化の規則を変えるなどして保存済みの検索語（`learned.query`）を変換するときは、衝突する行を 1 行にまとめる。
    - DB から読むときは検索語を正規化し直さない（書き出しファイルを読み込むときはし直す）。変換しないと、古い規則で保存した検索語が新しい規則で正規化した検索語と一致しなくなり、学習が効かなくなる。
    - `learned` の主キーは（プロファイル・パッケージ・Activity・検索語）である。変換した結果として別々だった行が同じ検索語になると主キーが衝突するため、1 行にまとめる必要がある。
    - まとめ方は書き出しファイルの読み込み（`LearnedMemory.merged`）と同じ考え方にそろえ、回数は大きいほう、自動学習フラグと非表示設定フラグはどちらかにあれば残す。最後に使った時刻は新しいほうを残す（読み込みでは読み込んだ時刻にそろえているが、マイグレーションでは利用者が使ったわけではないため、そうしない）。
-4. ビルドして、書き出された新しいバージョンの JSON をコミットに含める。
+   - 変換した結果、空になるか 64 コードポイントを超えた検索語（`LearningLimits.accepts` が受け付けないもの）の行は捨てる。
+   - 行を 1 つずつ `UPDATE` すると、まだ変換していない別の行と主キーが衝突して失敗することがある（たとえば A が B に、B が C に変わるとき）。全部の行を読み、メモリの中で変換してまとめてから、テーブルの中身を入れ替える。
+   - マイグレーションの中から現在の `TextNormalizer` を呼ぶと、次に規則を変えたとき、リリース済みのマイグレーションの結果まで変わる。規則を変えたときは、古いマイグレーションのテストの期待値も確かめる。
+4. ビルドして、書き出された新しいバージョンの JSON をコミットに含める。バージョンを上げて増えた JSON は、git が追跡していない新しいファイルのため、`git add` が要る。追加し忘れても CI が見つける。
 5. テストを更新する。
-   - `ReleasedFormatTest`（`data`）の表に新しいバージョンの行を足す。値はテストの失敗メッセージに出る値か、JSON の `identityHash` を使う。リリースしたバージョンの行は変えない。
-   - `RecordsMigrationTest` で現在のバージョンに直接書いてある数を新しいバージョンにし、「1 つ前のバージョンから新しいバージョンへ」のテストと、すべての古いバージョンから新しいバージョンまでの 1 段階ずつのマイグレーションおよび一度に開く経路の両方を通す。足した列の値や変換した値も比べる。バージョン 1〜6 の DB は `PiuRoomDatabase` のスキーマから、バージョン 7 以降の DB は `RecordsRoomDatabase` のスキーマから作る。バージョン 6 までは索引と記録が 1 つの DB で、バージョン 7 で分けたためである。テストの中では `MigrationTestHelper`（マイグレーションをテストする Room のヘルパー）を `old` と `records` の 2 つに分けている。バージョン 8 を足すなら、バージョン 7 の DB を `records` の側で作って 7 → 8 を確かめるテストを足し、バージョン 1〜6 から進める経路も 8 まで伸ばす。
+   - `ReleasedFormatTest`（`data`）の表に新しいバージョンの行を足す。新しいバージョンの行を足さずに一度動かすと、失敗のメッセージの「but was」に足すべき値が出る。JSON の `identityHash` を使ってもよい。リリースしたバージョンの行は変えない。
+   - `RecordsMigrationTest` で現在のバージョンに直接書いてある数を新しいバージョンにする。「1 つ前のバージョンから新しいバージョンへ」のテストと、すべての古いバージョンから新しいバージョンまでの 1 段階ずつのマイグレーションおよび一度に開く経路の両方を通す。足した列の値や変換した値も比べる。「すべての古いバージョンから」のテスト 2 つ（`everyOlderVersion…`）はバージョン 1〜5 だけを回し、バージョン 6 は別のテスト（`version6IsMigratedTo7…`）にある。バージョン 6 と 7 からの 1 段階ずつの経路と一度に開く経路も漏らさない。
+   - `RecordsMigrationTest` では、バージョン 1〜6 の DB は `PiuRoomDatabase` のスキーマから、バージョン 7 以降の DB は `RecordsRoomDatabase` のスキーマから作る。バージョン 6 までは索引と記録が 1 つの DB で、バージョン 7 で分けたためである。テストの中では `MigrationTestHelper`（マイグレーションをテストする Room のヘルパー）を `old` と `records` の 2 つに分けている。バージョン 8 を足すなら、バージョン 7 の DB を `records` の側で作って 7 → 8 を確かめるテストを足し、バージョン 1〜6 から進める経路も 8 まで伸ばす。
+   - `RecordsMigrationTest` で途中で終了したマイグレーションを確かめるテスト（`aMigrationEndedHalfway…`）は、6 → 7 のマイグレーションだけを渡して DB を開く。`VERSION` を 8 にすると、Room が 8 までの経路を作れずに別の例外で落ちるため、7 以降のマイグレーションも渡す。
+   - `AppStartupTest`（`app`）には、起動した後の `piu.db` のバージョンを数で書いた箇所が 2 つある（`assertEquals(7, …)`）。これも新しいバージョンにする。
 6. `docs/design/architecture.md` の[データの保存](design/architecture.md#データの保存)にあるバージョン番号・テーブルの表・移行の節を更新する。
 7. リリースの前に、リリース済みの APK から上書き更新して確認する（下の節を参照）。
 
@@ -189,9 +198,11 @@ F-Droid がアプリのページに表示する掲載用の画像は、`fastlane
 `index.db` は古い DB を破棄して作り直すため、マイグレーションは要らない。変更は次の手順で行う。
 
 1. 変更の前に `IndexRoomDatabase.VERSION` を 1 上げる。
-2. ビルドして、書き出された JSON（`data/schemas/jp.piu.search.data.index.IndexRoomDatabase/<バージョン>.json`）をコミットに含める。
+2. ビルドして、書き出された JSON（`data/schemas/jp.piu.search.data.index.IndexRoomDatabase/<バージョン>.json`）をコミットに含める。新しいファイルのため、`git add` が要る。
 3. `ReleasedFormatTest` の `index.db` の表に行を足す。テーブル定義を変えずに `StateCodec` のバイト列だけを変えたときは、identity hash は前のバージョンと同じ値になる。
-4. `StateCodec` のバイト列を変えたときは、バイト列を固定した `StateCodecTest` の期待値も更新する。
+4. `StateCodecTest` の期待値を更新する。`StateCodecTest` はバイト列だけでなく `IndexRoomDatabase.VERSION` の値も固定しているため、テーブル定義だけを変えたときもバージョンの期待値を更新する。バイト列を変えたときは、固定したハッシュ（`PINNED`）も更新する。
+5. `docs/design/architecture.md` の[データの保存](design/architecture.md#データの保存)にある `index.db` のバージョン番号とテーブルの説明を更新する。
+6. リリースの前に、直前のリリースの APK から上書き更新して、索引が作り直されて検索できることを確かめる（手順は下の「リリース前の上書き更新の確認」を参照）。
 
 ### ReleasedFormatTest の役割
 
@@ -208,7 +219,7 @@ Room はテーブル定義から identity hash（定義から計算する識別�
 配布した APK はメンテナの鍵で署名しているため、新しい APK も同じ鍵で署名したものを使う。署名が違うと Android が上書きを拒む。メンテナの鍵がない開発者は、変更の前と後のソースから同じ PC でビルドしたデバッグ版どうしで代わりにできる。
 
 1. 以前のリリースの APK を入れて開き、学習データ・非表示設定・起動の記録・設定を作る。
-2. 署名が同じものどうしで新しい APK を上書きする（`adb install -r`）。少なくとも、いちばん古いリリースから直接、直前のリリースから、1 つずつ順に、の 3 通りを試す。
+2. 署名が同じものどうしで新しい APK を上書きする（`adb install -r`）。少なくとも、いちばん古いリリースから直接更新する経路、直前のリリースから更新する経路、DB のバージョンが変わったリリースを 1 つずつ順に入れていく経路の 3 通りを試す。
 3. 学習データ・非表示設定・起動回数・設定が残っていること、落ちないこと、検索結果が出ることを確かめる。
 
 学習データは最後に使ってから 180 日で自動的に消える。確認のために DB に行を直接入れるときは、時刻を現在時刻にする。
