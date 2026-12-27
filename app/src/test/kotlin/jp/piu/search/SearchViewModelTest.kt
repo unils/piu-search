@@ -904,6 +904,168 @@ class SearchViewModelTest {
             assertEquals(listOf(search.screen, recreated), finished)
         }
 
+    // 以下、選んだアプリの記録を並びに反映する時期（ui.md の「アプリを開くとき」）
+
+    @Test
+    fun theOrderStaysFromTheTapUntilTheScreenIsLeft() =
+        test {
+            val search = SearchHarness(this, INDEX)
+            search.vm.onScreenStarted()
+            search.type("てすと")
+            val tapped = listOf("乗換テスト", "地図テスト", "道テスト")
+            assertEquals(tapped, search.labels())
+            search.records.reply = search.records::commitAndReply
+            var whileLaunching = emptyList<String>()
+            search.launcher.duringLaunch = {
+                // 記録はもう届いている。OS へ渡す時点で、押した行の場所に別のアプリを出さない
+                search.settle()
+                whileLaunching = search.labels()
+            }
+
+            search.open(ROAD)
+
+            assertEquals(
+                1,
+                search.records.state.value.records
+                    ?.launches
+                    ?.records
+                    ?.size,
+            )
+            assertEquals(tapped, whileLaunching)
+            // 画面が閉じるまでの間（閉じるアニメーションを含む）も動かさない
+            assertEquals(tapped, search.labels())
+
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+        }
+
+    @Test
+    fun recentAppsStayInPlaceWhileOpening() =
+        test {
+            val history = LaunchHistory.EMPTY.recorded(MAPS, at = NOW - 2).recorded(TRANSIT, at = NOW - 1)
+            val search = SearchHarness(this, INDEX, history = history)
+            search.vm.onScreenStarted()
+            search.settle()
+            search.records.reply = search.records::commitAndReply
+
+            fun recent() = (search.content as SearchContent.Suggestions).recent.map { it.app }
+            assertEquals(listOf(TRANSIT, MAPS), recent())
+
+            search.open(MAPS)
+            assertEquals(listOf(TRANSIT, MAPS), recent())
+
+            search.vm.reset()
+            assertEquals(listOf(MAPS, TRANSIT), recent())
+        }
+
+    @Test
+    fun aRefusedLaunchReordersWithTheNewSession() =
+        test {
+            val search = SearchHarness(this, INDEX)
+            search.vm.onScreenStarted()
+            search.type("てすと")
+            search.records.reply = search.records::commitAndReply
+            search.launcher.accepts = false
+            var whileLaunching = emptyList<String>()
+            search.launcher.duringLaunch = {
+                search.settle()
+                whileLaunching = search.labels()
+            }
+            search.open(ROAD)
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), whileLaunching)
+            // 画面は残るので、保存済みの選択を新しいセッションの並びに使う
+            assertEquals(listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+        }
+
+    @Test
+    fun typingWhileOpeningNeitherReordersNorCancelsTheLaunch() =
+        test {
+            val tracker = SessionTracker()
+            val reply = CompletableDeferred<RecordsResult>()
+            val search = SearchHarness(this, INDEX, tracker = tracker)
+            val finished = ArrayList<ScreenToken>()
+            backgroundScope.launchCollect(search.vm.finishRequests, finished)
+            search.vm.onScreenStarted()
+            search.type("ちず")
+            search.records.reply = { reply }
+            search.open(ROAD)
+            val result = search.records.commit(search.records.opens.single())
+
+            // 閉じる直前に打った。結果は打った語のものに替えるが、閉じる画面の入力なので、並びと学習には使わない
+            search.type("てすと")
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+            assertEquals(0, tracker.size)
+
+            reply.complete(result)
+            search.settle()
+            assertEquals(listOf(ROAD), search.launcher.launched)
+            assertEquals(listOf(search.screen), finished)
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+        }
+
+    @Test
+    fun aRecreatedScreenReordersWhenItComesBack() =
+        test {
+            val reply = CompletableDeferred<RecordsResult>()
+            val tracker = SessionTracker()
+            val search = SearchHarness(this, INDEX, tracker = tracker)
+            search.vm.onScreenStarted()
+            search.type("てすと")
+            search.records.reply = { reply }
+            search.open(ROAD)
+            // 保存を待つ間に回転した。作り直した画面は閉じないが、すぐ起動先に隠れるので、それまでは動かさない
+            search.vm.onScreenStopped(changingConfigurations = true)
+            search.vm.onScreenStarted()
+            reply.complete(search.records.commit(search.records.opens.single()))
+            search.settle()
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(0, tracker.size)
+            search.vm.onScreenStarted()
+            assertEquals(listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+            assertEquals(1, tracker.size)
+        }
+
+    @Test
+    fun aProfileRemovedWhileOpeningIsHiddenWithoutReordering() =
+        test {
+            val mixed = Settings(SearchSettings(workProfileMode = WorkProfileMode.MIXED), onboardingDismissed = true)
+            val history =
+                LaunchHistory.EMPTY
+                    .recorded(TRANSIT, at = NOW - 3)
+                    .recorded(MAIL_WORK, at = NOW - 2)
+                    .recorded(MAPS, at = NOW - 1)
+            val search = SearchHarness(this, PROFILE_INDEX, profiles = WORK, settings = mixed, history = history)
+            search.vm.onScreenStarted()
+            search.settle()
+
+            fun recent() = (search.content as SearchContent.Suggestions).recent.map { it.app }
+            assertEquals(listOf(MAPS, MAIL_WORK, TRANSIT), recent())
+            search.records.reply = search.records::commitAndReply
+            search.open(TRANSIT)
+            // 止めるのは記録の反映だけ。消えたプロファイルのアプリは、起動の途中でもすぐに隠す
+            search.profiles.value = Profiles(0, emptySet(), workPaused = false)
+            search.settle()
+            assertEquals(listOf(MAPS, TRANSIT), recent())
+        }
+
+    @Test
+    fun recordsChangedWhileAwayAreReadyBeforeTheScreenReturns() =
+        test {
+            val memory = LearnedMemory.EMPTY.recorded(LearningDecision(null, listOf(LearnedPair(NormalizedText("ぴざ"), ROAD))), NOW)
+            val search = SearchHarness(this, INDEX, learning = memory)
+            search.vm.onScreenStarted()
+            search.type("ぴざ")
+            assertEquals(listOf("道テスト"), search.labels())
+
+            // 「学習データの一覧」で消して戻る。戻った最初の表示に、消したアプリを出さない
+            search.vm.onScreenStopped(changingConfigurations = false)
+            search.learn(LearnedMemory.EMPTY)
+            search.vm.onScreenStarted()
+            assertEquals(SearchContent.NoMatch(), search.content)
+        }
+
     // 以下、自動学習（R2）の通知と記録の失敗の通知
 
     @Test

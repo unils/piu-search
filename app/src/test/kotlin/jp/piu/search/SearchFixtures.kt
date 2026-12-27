@@ -98,6 +98,13 @@ internal class FakeRecords : RecordsPort {
         return RecordsRules.resultOf(change, written = true)
     }
 
+    /**
+     * リクエスト [request] に、本物のアクターと同じ順で答える: アプリを開くリクエストはスナップショットに反映してから返事をする。
+     * ほかのリクエスト（前面に出たときの期限切れの削除など）には成功だけを返す。
+     */
+    fun commitAndReply(request: RecordsRequest): Deferred<RecordsResult> =
+        CompletableDeferred(if (request is RecordsRequest.Open) commit(request) else RecordsResult.Success())
+
     /** 送ったリクエストのうち、アプリを開くリクエスト。 */
     val opens: List<RecordsRequest.Open> get() = requests.filterIsInstance<RecordsRequest.Open>()
 
