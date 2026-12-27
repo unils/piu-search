@@ -1,0 +1,1 @@
+When you tap an app in search results, "Recent", or "Frequently used", the list order stays fixed until the search screen is no longer visible. Previously, the app moved up before opening, briefly showing another app where you tapped. Launch history and learning are still saved as before, and the new order is used the next time you open search. Updated AndroidX Core to 1.20.0.
