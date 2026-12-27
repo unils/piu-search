@@ -344,7 +344,10 @@ internal object SearchFixtures {
             }
         }
 
-    val INDEX: SearchIndex by lazy {
+    val INDEX: SearchIndex by lazy(::buildIndex)
+
+    /** [INDEX] と同じ中身の、別の索引。索引が更新されたことにする（派生インデックスの作り直しは参照で決まる）。 */
+    fun buildIndex(): SearchIndex =
         SearchIndex.build(
             listOf(
                 AppEntry(TRANSIT, "乗換テスト"),
@@ -353,7 +356,6 @@ internal object SearchFixtures {
             ),
             SearchKeyGenerator(analyzer, LatinWordReader(BrandTable.parse(emptyList()))),
         )
-    }
 
     /** 個人用に乗換と地図、仕事用に地図とメール。 */
     val PROFILE_INDEX: SearchIndex by lazy {

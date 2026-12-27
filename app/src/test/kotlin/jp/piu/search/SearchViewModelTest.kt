@@ -16,6 +16,8 @@ import jp.piu.search.SearchFixtures.WORK_PAUSED
 import jp.piu.search.SearchFixtures.analyzer
 import jp.piu.search.SearchHarness.Companion.NOW
 import jp.piu.search.core.reading.ReadingAnalyzer
+import jp.piu.search.core.search.AppId
+import jp.piu.search.core.search.IndexedApp
 import jp.piu.search.core.search.LaunchHistory
 import jp.piu.search.core.search.LearnedMemory
 import jp.piu.search.core.search.LearnedPair
@@ -906,6 +908,22 @@ class SearchViewModelTest {
 
     // 以下、選んだアプリの記録を並びに反映する時期（ui.md の「アプリを開くとき」）
 
+    // 「てすと」で 3 番目の道テストを選び、保存を待つ間に回転して、起動の後も閉じずに残った画面
+    private fun TestScope.remainingAfterRotation(tracker: SessionTracker = SessionTracker()): SearchHarness {
+        val reply = CompletableDeferred<RecordsResult>()
+        val search = SearchHarness(this, INDEX, tracker = tracker)
+        search.vm.onScreenStarted()
+        search.type("てすと")
+        search.records.reply = { reply }
+        search.open(ROAD)
+        search.vm.onScreenStopped(changingConfigurations = true)
+        search.vm.onScreenStarted()
+        reply.complete(search.records.commit(search.records.opens.single()))
+        search.settle()
+        assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+        return search
+    }
+
     @Test
     fun theOrderStaysFromTheTapUntilTheScreenIsLeft() =
         test {
@@ -940,22 +958,30 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun recentAppsStayInPlaceWhileOpening() =
+    fun suggestionsStayInPlaceWhileOpening() =
         test {
-            val history = LaunchHistory.EMPTY.recorded(MAPS, at = NOW - 2).recorded(TRANSIT, at = NOW - 1)
-            val search = SearchHarness(this, INDEX, history = history)
+            val apps = List(6) { AppId("io.example.app$it", "Main", 0) }
+            val index = SearchIndex(apps.map { IndexedApp(it, it.packageName, emptyList()) })
+            // 後ろのアプリほど新しい。最近使ったアプリは 4 件までなので、古い 2 件が「よく使うアプリ」に出る
+            val history = apps.foldIndexed(LaunchHistory.EMPTY) { i, all, app -> all.recorded(app, at = NOW - apps.size + i) }
+            val search = SearchHarness(this, index, history = history)
             search.vm.onScreenStarted()
             search.settle()
             search.records.reply = search.records::commitAndReply
 
-            fun recent() = (search.content as SearchContent.Suggestions).recent.map { it.app }
-            assertEquals(listOf(TRANSIT, MAPS), recent())
+            fun shown() =
+                (search.content as SearchContent.Suggestions).let {
+                    it.recent.map(ResultRow::app) to
+                        it.frequent.map(ResultRow::app)
+                }
+            val tapped = listOf(apps[5], apps[4], apps[3], apps[2]) to listOf(apps[1], apps[0])
+            assertEquals(tapped, shown())
 
-            search.open(MAPS)
-            assertEquals(listOf(TRANSIT, MAPS), recent())
+            search.open(apps[0])
+            assertEquals(tapped, shown())
 
-            search.vm.reset()
-            assertEquals(listOf(MAPS, TRANSIT), recent())
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(listOf(apps[0], apps[5], apps[4], apps[3]) to listOf(apps[2], apps[1]), shown())
         }
 
     @Test
@@ -1006,20 +1032,9 @@ class SearchViewModelTest {
     @Test
     fun aRecreatedScreenReordersWhenItComesBack() =
         test {
-            val reply = CompletableDeferred<RecordsResult>()
             val tracker = SessionTracker()
-            val search = SearchHarness(this, INDEX, tracker = tracker)
-            search.vm.onScreenStarted()
-            search.type("てすと")
-            search.records.reply = { reply }
-            search.open(ROAD)
-            // 保存を待つ間に回転した。作り直した画面は閉じないが、すぐ起動先に隠れるので、それまでは動かさない
-            search.vm.onScreenStopped(changingConfigurations = true)
-            search.vm.onScreenStarted()
-            reply.complete(search.records.commit(search.records.opens.single()))
-            search.settle()
-            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
-
+            // 作り直した画面は閉じないが、すぐ起動先に隠れるので、それまでは動かさない
+            val search = remainingAfterRotation(tracker)
             search.vm.onScreenStopped(changingConfigurations = false)
             assertEquals(0, tracker.size)
             search.vm.onScreenStarted()
@@ -1042,12 +1057,166 @@ class SearchViewModelTest {
 
             fun recent() = (search.content as SearchContent.Suggestions).recent.map { it.app }
             assertEquals(listOf(MAPS, MAIL_WORK, TRANSIT), recent())
-            search.records.reply = search.records::commitAndReply
+            val reply = CompletableDeferred<RecordsResult>()
+            search.records.reply = { reply }
             search.open(TRANSIT)
+            val saved = search.records.commit(search.records.opens.single())
             // 止めるのは記録の反映だけ。消えたプロファイルのアプリは、起動の途中でもすぐに隠す
             search.profiles.value = Profiles(0, emptySet(), workPaused = false)
             search.settle()
             assertEquals(listOf(MAPS, TRANSIT), recent())
+
+            reply.complete(saved)
+            search.settle()
+            assertEquals(listOf(MAPS, TRANSIT), recent())
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(listOf(TRANSIT, MAPS), recent())
+        }
+
+    @Test
+    fun rotatingAgainAfterTheLaunchKeepsTheOrder() =
+        test {
+            val tracker = SessionTracker()
+            val search = remainingAfterRotation(tracker)
+            // 起動したアプリに合わせて、隠れる前にもう一度回転した。画面を離れていないので動かさない
+            search.vm.onScreenStopped(changingConfigurations = true)
+            search.vm.onScreenStarted()
+            search.settle()
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+            assertEquals(0, tracker.size)
+        }
+
+    @Test
+    fun typingOnTheRemainingScreenStartsANewSessionWithTheNewOrder() =
+        test {
+            val tracker = SessionTracker()
+            val search = remainingAfterRotation(tracker)
+            search.type("てす")
+            assertEquals(listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+            assertEquals(1, tracker.size)
+        }
+
+    @Test
+    fun openingAnotherAppFromTheRemainingScreenKeepsTheOrderUntilItIsLeft() =
+        test {
+            val search = remainingAfterRotation()
+            search.records.reply = search.records::commitAndReply
+            search.open(MAPS)
+            assertEquals(listOf(ROAD, MAPS), search.launcher.launched)
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(listOf("地図テスト", "道テスト", "乗換テスト"), search.labels())
+        }
+
+    @Test
+    fun changingLearningOnTheRemainingScreenIsShownAtOnce() =
+        test {
+            val search = remainingAfterRotation()
+            // 閉じずに残った画面で「この検索語では表示しない」を選んだ。検索を続けているので、行を残さない
+            val road = search.rows().first { it.app == ROAD }
+            val pair = search.vm.suppressionOf(road)
+            search.vm.suppress(road)
+            search.learn(LearnedMemory.EMPTY.suppressed(pair, NOW))
+            assertEquals(listOf("乗換テスト", "地図テスト"), search.labels())
+        }
+
+    @Test
+    fun aLaunchFinishedAfterLeavingReordersBeforeTheScreenReturns() {
+        for (accepted in listOf(true, false)) {
+            test {
+                val reply = CompletableDeferred<RecordsResult>()
+                val tracker = SessionTracker()
+                val search = SearchHarness(this, INDEX, tracker = tracker)
+                search.vm.onScreenStarted()
+                search.type("てすと")
+                search.records.reply = { reply }
+                search.launcher.accepts = accepted
+                search.open(ROAD)
+                val saved = search.records.commit(search.records.opens.single())
+                search.vm.onScreenStopped(changingConfigurations = false)
+                reply.complete(saved)
+                search.settle()
+                assertEquals("受付 $accepted", listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+                assertEquals("受付 $accepted", 0, tracker.size)
+
+                search.vm.onScreenStarted()
+                assertEquals("受付 $accepted", listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
+                assertEquals("受付 $accepted", 1, tracker.size)
+            }
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun anAppCannotBeOpenedAfterTheScreenIsLeft() =
+        test {
+            val search = SearchHarness(this, INDEX)
+            search.vm.onScreenStarted()
+            search.type("てすと")
+            search.vm.onScreenStopped(changingConfigurations = false)
+            // 離れるのと同時に押した行が、離れた後に届いた
+            search.open(ROAD)
+            assertTrue(search.records.opens.isEmpty())
+            assertTrue(search.launcher.launched.isEmpty())
+        }
+
+    @Test
+    fun derivedIndexesTakeTheNewLearningOnceTheScreenIsLeft() =
+        test {
+            val derived = ManualDispatcher()
+
+            fun SearchHarness.derive() {
+                while (derived.queue.isNotEmpty()) {
+                    derived.runNext()
+                    settle()
+                }
+            }
+            val search = SearchHarness(this, INDEX, derived = derived)
+            search.derive()
+            search.vm.onScreenStarted()
+            search.type("ぴざ")
+            search.vm.showAllApps(true)
+            search.records.reply = search.records::commitAndReply
+            search.open(ROAD)
+            // 自動学習（R2）が保存されても、並びを止めている間は作り直さない
+            assertEquals(0, derived.queue.size)
+
+            // 索引が更新されたら作り直すが、反映していない学習と起動の記録は混ぜない
+            search.vm.showAllApps(false)
+            search.indexPort.searchIndex.value = SearchFixtures.buildIndex()
+            search.settle()
+            assertEquals(1, derived.queue.size)
+            search.derive()
+            assertEquals(SearchContent.NoMatch(), search.content)
+
+            search.vm.onScreenStopped(changingConfigurations = false)
+            search.settle()
+            assertEquals(1, derived.queue.size)
+            search.derive()
+            assertEquals(listOf("道テスト"), search.labels())
+        }
+
+    @Test
+    fun kanjiTypedWhileOpeningDoesNotClaimThatItsReadingIsBeingLookedUp() =
+        test {
+            val reading = ManualDispatcher()
+            val reply = CompletableDeferred<RecordsResult>()
+            val search = SearchHarness(this, INDEX, reading = reading)
+            search.vm.onScreenStarted()
+            search.type("てすと")
+            search.records.reply = { reply }
+            search.launcher.accepts = false
+            search.open(ROAD)
+            search.type("未開始")
+            assertEquals(SearchContent.NoMatch(), search.content)
+            assertEquals(0, reading.queue.size)
+
+            // 起動を拒まれて検索に戻ったら、読みを調べる
+            reply.complete(RecordsResult.Success())
+            search.settle()
+            assertEquals(SearchContent.Waiting(WaitReason.READING), search.content)
+            assertEquals(1, reading.queue.size)
         }
 
     @Test

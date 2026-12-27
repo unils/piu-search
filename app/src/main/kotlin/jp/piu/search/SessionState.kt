@@ -7,14 +7,17 @@ package jp.piu.search
  *
  * | 今の状態 | 出来事 | 次の状態 |
  * |---|---|---|
- * | [Searching]・[Opened]（回転で作り直し、閉じずに残った画面） | アプリを選んだ | [Opening] |
+ * | [Searching]・[Opened] | アプリを選んだ | [Opening] |
  * | [Opening] | OS が起動を受け付けた | [Opened]（画面を離れていたら [Away]） |
  * | [Opening] | OS が起動を拒んだ | [Searching]（画面を離れていたら [Away]） |
  * | [Searching]・[Opened] | 画面を離れた | [Away] |
- * | [Opened]・[Away] | 画面に戻った・検索語を打った | [Searching] |
+ * | [Opened] | 検索語を打った・行のメニューで学習を変えた | [Searching] |
+ * | [Away] | 画面に戻った・検索語を打った | [Searching] |
  * | どれでも | 呼び出し直された | [Searching] |
  *
- * [Opening] の間に画面を離れても・打っても・回転しても、受理した起動が終わるまで [Opening] のまま。
+ * [Opened] で操作できるのは、起動処理中に回転で作り直し、閉じずに残った画面だけ（元の画面は閉じかけで、Activity が操作を受けない）。
+ * 回転などの構成の変更は画面を離れたことにせず、どの状態も変えない。
+ * [Opening] の間に画面を離れても・打っても、受理した起動が終わるまで [Opening] のまま。
  */
 internal sealed interface SessionState {
     /**

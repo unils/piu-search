@@ -258,10 +258,10 @@ class SearchViewModel(
             }
         }
         when (session) {
-            SessionState.Opened, SessionState.Away -> startSession()
+            SessionState.Away -> startSession()
 
-            // 回転で作り直した画面。検索中のセッションも、受理した起動も続ける
-            SessionState.Searching, is SessionState.Opening -> Unit
+            // 回転で作り直した画面。離れていないので、検索中のセッションも、受理した起動も、止めている並びも続ける
+            SessionState.Searching, is SessionState.Opening, SessionState.Opened -> Unit
         }
     }
 
@@ -292,14 +292,18 @@ class SearchViewModel(
 
     /** [row] に非表示設定（「この検索語では表示しない」）を付ける（今の検索語の厳密形と、行のアプリ）。 */
     fun suppress(row: ResultRow) {
-        val pair = suppressionOf(row)
-        deps.appScope.launch { report(records.request(RecordsRequest.Suppress(pair, deps.clock()))) }
+        changeLearning(RecordsRequest.Suppress(suppressionOf(row), deps.clock()))
     }
 
     /** [row] を出した学習の組を消す。学習のキーで出ていなければ何もしない。 */
     fun forgetLearning(row: ResultRow) {
-        val pair = learnedPairOf(row) ?: return
-        deps.appScope.launch { report(records.request(RecordsRequest.Remove(pair))) }
+        changeLearning(RecordsRequest.Remove(learnedPairOf(row) ?: return))
+    }
+
+    private fun changeLearning(request: RecordsRequest) {
+        // 起動の後も閉じずに残った画面での操作は、検索の続き。並びを止めたままだと、選んだことが行に表れない
+        if (session == SessionState.Opened) startSession()
+        deps.appScope.launch { report(records.request(request)) }
     }
 
     /** 自動学習（R2）の通知 [notice] を取り消す。保存に失敗したら通知を残し、もう一度取り消せる。 */
@@ -353,7 +357,13 @@ class SearchViewModel(
         app: AppId,
         screen: ScreenToken,
     ) {
-        if (cleared || session is SessionState.Opening) return
+        if (cleared) return
+        when (session) {
+            SessionState.Searching, SessionState.Opened -> Unit
+
+            // 受理した起動の途中の連打と、画面を離れた後に届いた選択は受け付けない
+            is SessionState.Opening, SessionState.Away -> return
+        }
         // 派生インデックスを待つ間に消えた・隠したプロファイルのアプリは開かない
         if (app.profileSerial !in visibleSerials()) return
         val accepted = deps.timing.now()
@@ -621,10 +631,11 @@ class SearchViewModel(
             return SearchContent.NoMatch().also { recordShown(it, typed) }
         }
         val refined = reading?.takeIf { it.first == raw }?.second
-        val waiting = searchQuery.needsReading && refined == null
+        // 検索中でなければ読みを調べないので、待っているとも言わない
+        val waiting = searching && searchQuery.needsReading && refined == null
         val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hint, refined ?: searchQuery, waiting, wait)
         recordShown(shown, typed)
-        if (waiting && searching) wantedReading = raw to searchQuery
+        if (waiting) wantedReading = raw to searchQuery
         return shown
     }
 
