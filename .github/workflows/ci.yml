@@ -57,9 +57,13 @@ jobs:
           ./gradlew --console=plain --no-build-cache
           check :app:assembleDebug :app:assembleRelease assembleAndroidTest
 
-      # Room はビルドのたびにスキーマの JSON を書き直す。テーブルを変えて JSON をコミットし忘れたら、ここで落とす
+      # Room はビルドのたびにスキーマの JSON を書き直す。テーブルを変えて JSON をコミットし忘れたら、ここで落とす。
+      # バージョンを上げて増えたファイルは git diff に出ないので、status で見る
       - name: Check Room schemas are committed
-        run: git diff --exit-code -- data/schemas
+        run: |
+          changes="$(git status --porcelain -- data/schemas)"
+          echo "$changes"
+          test -z "$changes"
 
       - name: Upload reports
         if: failure()

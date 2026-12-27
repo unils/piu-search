@@ -177,4 +177,4 @@ internal fun legacyMigrationHelper(): MigrationTestHelper =
     MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), "jp.piu.search.data.db.PiuRoomDatabase")
 
 /** バージョン 6 までの移行（[Migration6To7] の前まで）。古いバージョンの DB をバージョン 6 へ 1 段階ずつ進めて、各段階のテーブル構造を書き出したスキーマと比べる。 */
-internal val LEGACY_MIGRATIONS = RecordsRoomDatabase.MIGRATIONS.filterNot { it === Migration6To7 }.toTypedArray()
+internal val LEGACY_MIGRATIONS = RecordsRoomDatabase.MIGRATIONS.filter { it.endVersion <= 6 }.toTypedArray()
