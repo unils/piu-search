@@ -75,18 +75,18 @@ class SearchActivity : ComponentActivity() {
             PiuTheme {
                 val state by viewModel.uiState.collectAsState()
                 // すべてのアプリを出しているときの「戻る」は、画面を閉じずに検索の結果に戻す
-                BackHandler(enabled = state.showingAllApps) { viewModel.showAllApps(false) }
+                BackHandler(enabled = state.showingAllApps) { if (accepting()) viewModel.showAllApps(false) }
                 SearchScreen(
                     query = state.query,
-                    onQueryChange = viewModel::onQueryChange,
+                    onQueryChange = ::changeQuery,
                     content = state.content,
                     icons = container.icons,
                     onOpen = ::openApp,
                     onSearchAction = { if (accepting()) viewModel.openTopResult(screen) },
                     showingAllApps = state.showingAllApps,
-                    onShowAllApps = viewModel::showAllApps,
+                    onShowAllApps = { if (accepting()) viewModel.showAllApps(it) },
                     profileSwitch = state.profileSwitch,
-                    onSelectProfile = viewModel::selectProfile,
+                    onSelectProfile = { if (accepting()) viewModel.selectProfile(it) },
                     rowMenu = viewModel::menuFor,
                     onRowAction = ::onRowAction,
                     onboarding = if (state.onboardingShown) onboardingActions() else null,
@@ -150,6 +150,11 @@ class SearchActivity : ComponentActivity() {
         if (accepting()) viewModel.open(app, screen)
     }
 
+    /** 検索語を打った・消した。閉じかけの画面では受けない（見えている一覧を並べ直さず、新しいセッションも始めないため）。 */
+    internal fun changeQuery(raw: String) {
+        if (accepting()) viewModel.onQueryChange(raw)
+    }
+
     private fun accepting(): Boolean = !isFinishing && !isDestroyed
 
     private fun onboardingActions() =
@@ -189,11 +194,13 @@ class SearchActivity : ComponentActivity() {
     }
 
     private fun openSettings() {
+        if (!accepting()) return
         // 学習データの一覧と同じく、同じタスク（履歴画面に残さない）に積む。「戻る」で検索画面に戻る
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     private fun openIndexStatus() {
+        if (!accepting()) return
         // 設定画面と同じく、同じタスクに積む。「戻る」で検索の画面に戻る
         startActivity(Intent(this, IndexStatusActivity::class.java))
     }

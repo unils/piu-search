@@ -98,6 +98,13 @@ internal class FakeRecords : RecordsPort {
         return RecordsRules.resultOf(change, written = true)
     }
 
+    /**
+     * リクエスト [request] に、本物のアクターと同じ順で答える: アプリを開くリクエストはスナップショットに反映してから返事をする。
+     * ほかのリクエスト（前面に出たときの期限切れの削除など）には成功だけを返す。
+     */
+    fun commitAndReply(request: RecordsRequest): Deferred<RecordsResult> =
+        CompletableDeferred(if (request is RecordsRequest.Open) commit(request) else RecordsResult.Success())
+
     /** 送ったリクエストのうち、アプリを開くリクエスト。 */
     val opens: List<RecordsRequest.Open> get() = requests.filterIsInstance<RecordsRequest.Open>()
 
@@ -337,7 +344,10 @@ internal object SearchFixtures {
             }
         }
 
-    val INDEX: SearchIndex by lazy {
+    val INDEX: SearchIndex by lazy(::buildIndex)
+
+    /** [INDEX] と同じ中身の、別の索引。索引が更新されたことにする（派生インデックスの作り直しは参照で決まる）。 */
+    fun buildIndex(): SearchIndex =
         SearchIndex.build(
             listOf(
                 AppEntry(TRANSIT, "乗換テスト"),
@@ -346,7 +356,6 @@ internal object SearchFixtures {
             ),
             SearchKeyGenerator(analyzer, LatinWordReader(BrandTable.parse(emptyList()))),
         )
-    }
 
     /** 個人用に乗換と地図、仕事用に地図とメール。 */
     val PROFILE_INDEX: SearchIndex by lazy {

@@ -94,7 +94,8 @@ class SearchDependencies(
  * （消えたプロファイルや「出さない」にした仕事用のアプリを、完成の前から出さない・開かない）。
  *
  * アプリを開く流れ（[open]）は、記録の保存と OS への要求をプロセス存続中の `CoroutineScope` で最後まで行う。画面が閉じても、受理した起動は続ける。
- * [savedState] には今の検索語だけを置き、セッションの入力の列と起動処理中フラグは保存しない。
+ * 検索中か、起動処理中か、離れているかは [SessionState] の 1 つの値で持つ。アプリを選んでから画面が見えなくなるまでは、届いた記録を並びに反映しない（[adoptRecords]）。
+ * [savedState] には今の検索語だけを置き、セッションの入力の列と状態は保存しない。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
@@ -109,12 +110,11 @@ class SearchViewModel(
     private var query: String = savedState.get<String>(KEY_QUERY).orEmpty()
     private var showingAllApps = false
     private var profileTab = ProfileTab.PERSONAL
-    private var sessionActive = true
+    private var session: SessionState = SessionState.Searching
     private var screenStarted = false
     private var cleared = false
     private var rowCapacity = 0
     private var focusKey = 0
-    private var opening: OpenTicket? = null
     private var noticesDeferred = false
     private val undoing = HashSet<Long>()
     private val dismissed = HashSet<Long>()
@@ -128,6 +128,8 @@ class SearchViewModel(
     private var profiles: Profiles = deps.profiles.value
     private var settings: Settings = deps.settings.value
     private var recordsState: RecordsState = records.state.value
+
+    // 並びと候補に使う学習と起動の記録。並びを止めている間は、最新の recordsState より古い（adoptRecords で追い付く）
     private var learning: LearnedMemory = learningOf(recordsState)
     private var history: LaunchHistory = historyOf(recordsState)
 
@@ -178,7 +180,8 @@ class SearchViewModel(
 
     /** 検索語を [raw] にする。すべてのアプリを出していたら、検索の結果に戻る（ui.md）。 */
     fun onQueryChange(raw: String) {
-        sessionActive = true
+        // 閉じる直前の画面に打った文字では、受理した起動を取り消さず、セッションも始めない
+        if (session !is SessionState.Opening) enter(SessionState.Searching)
         query = raw
         savedState[KEY_QUERY] = raw
         showingAllApps = false
@@ -194,7 +197,7 @@ class SearchViewModel(
     fun showAllApps(show: Boolean) {
         if (showingAllApps == show) return
         showingAllApps = show
-        if (show && sessionActive) tracker.allAppsShown(deps.clock())
+        if (show && searching) tracker.allAppsShown(deps.clock())
         refresh()
     }
 
@@ -208,12 +211,11 @@ class SearchViewModel(
 
     /**
      * 新しく呼び出されたときの状態に戻す: 空の検索語・個人用・検索の結果（ui.md の「画面の振る舞い」「仕事用プロファイル」）。
-     * 画面が残っているところへ呼び出し直されたとき（`onNewIntent`）に使う。起動処理中フラグも解除する（古い完了で新しい検索を閉じないため）。
+     * 画面が残っているところへ呼び出し直されたとき（`onNewIntent`）に使う。起動処理中でも検索中に戻す（古い完了で新しい検索を閉じないため）。
      */
     fun reset() {
         tracker.closed()
-        sessionActive = true
-        opening = null
+        enter(SessionState.Searching)
         noticesDeferred = false
         query = ""
         savedState[KEY_QUERY] = query
@@ -235,7 +237,7 @@ class SearchViewModel(
 
     /** 結果をスクロールした。 */
     fun onScrolled() {
-        if (sessionActive) tracker.scrolled(deps.clock())
+        if (searching) tracker.scrolled(deps.clock())
     }
 
     /**
@@ -255,7 +257,12 @@ class SearchViewModel(
                 report(records.request(RecordsRequest.Forget(deps.clock())))
             }
         }
-        if (opening == null) startSession()
+        when (session) {
+            SessionState.Away -> startSession()
+
+            // 回転で作り直した画面。離れていないので、検索中のセッションも、受理した起動も、止めている並びも続ける
+            SessionState.Searching, is SessionState.Opening, SessionState.Opened -> Unit
+        }
     }
 
     /** 検索画面がバックグラウンドに回った（`onStop`）。構成の変更でなければ、打った文字の列を残さない。 */
@@ -263,7 +270,13 @@ class SearchViewModel(
         screenStarted = false
         deps.searchForeground.value = false
         deps.index.setForeground(false)
-        if (!changingConfigurations) endSession()
+        if (changingConfigurations) return
+        when (session) {
+            // 受理した起動は続け、終わったときに次の状態を決める（settle）
+            is SessionState.Opening -> Unit
+
+            SessionState.Searching, SessionState.Opened, SessionState.Away -> leave()
+        }
     }
 
     /** 長押しのメニューに出す項目。上から並べる順（ui.md）。検索語との組がない一覧（空の検索語・すべてのアプリ）には学習の項目を出さない。 */
@@ -279,14 +292,18 @@ class SearchViewModel(
 
     /** [row] に非表示設定（「この検索語では表示しない」）を付ける（今の検索語の厳密形と、行のアプリ）。 */
     fun suppress(row: ResultRow) {
-        val pair = suppressionOf(row)
-        deps.appScope.launch { report(records.request(RecordsRequest.Suppress(pair, deps.clock()))) }
+        changeLearning(RecordsRequest.Suppress(suppressionOf(row), deps.clock()))
     }
 
     /** [row] を出した学習の組を消す。学習のキーで出ていなければ何もしない。 */
     fun forgetLearning(row: ResultRow) {
-        val pair = learnedPairOf(row) ?: return
-        deps.appScope.launch { report(records.request(RecordsRequest.Remove(pair))) }
+        changeLearning(RecordsRequest.Remove(learnedPairOf(row) ?: return))
+    }
+
+    private fun changeLearning(request: RecordsRequest) {
+        // 起動の後も閉じずに残った画面での操作は、検索の続き。並びを止めたままだと、選んだことが行に表れない
+        if (session == SessionState.Opened) startSession()
+        deps.appScope.launch { report(records.request(request)) }
     }
 
     /** 自動学習（R2）の通知 [notice] を取り消す。保存に失敗したら通知を残し、もう一度取り消せる。 */
@@ -331,25 +348,32 @@ class SearchViewModel(
     /**
      * [app] を開く（architecture.md の「起動」）。画面 [screen] が出していた行から経路と学習の組を決める。
      *
-     * 選んだ時点で表示名・時刻・学習の判断を固定してセッションを終え、起動処理中フラグを立てる。記録の保存（学習と起動の記録の 1 つのリクエスト）→
+     * 選んだ時点で表示名・時刻・学習の判断を固定し、起動処理中（[SessionState.Opening]）に移る。記録の保存（学習と起動の記録の 1 つのリクエスト）→
      * OS への要求はプロセス存続中の `CoroutineScope` で最後まで行う。保存に失敗してもアプリは開き、自動学習（R2）の Toast は保存の成功と OS の受付の両方の後にだけ出す。
      * 一時停止中の仕事用アプリへの要求は、学習にも起動の記録にも数えない（OS の再開の確認で取り消されたかが分からないため）。
-     * 成否によらず、その起動処理中フラグを解除する。閉じるのは元の画面だけで、呼び直しの後の画面は古い完了で閉じない。
+     * 終わったら、成否によらず次の状態に移る（[settle]）。閉じるのは元の画面だけで、呼び直しの後の画面は古い完了で閉じない。
      */
     fun open(
         app: AppId,
         screen: ScreenToken,
     ) {
-        if (cleared || opening != null) return
+        if (cleared) return
+        when (session) {
+            SessionState.Searching, SessionState.Opened -> Unit
+
+            // 受理した起動の途中の連打と、画面を離れた後に届いた選択は受け付けない
+            is SessionState.Opening, SessionState.Away -> return
+        }
         // 派生インデックスを待つ間に消えた・隠したプロファイルのアプリは開かない
         if (app.profileSerial !in visibleSerials()) return
         val accepted = deps.timing.now()
         val request = openRequest(app)
         val label = labelOf(app) ?: app.packageName
         val at = deps.clock()
-        val decision = finishSession(request)
-        val ticket = OpenTicket(screen)
-        opening = ticket
+        val decision = decide(request)
+        val opening = SessionState.Opening(screen)
+        enter(opening)
+        invalidateReading()
         // 今出している前の通知は、この画面で出し終えたものとして消費する。保留に入ると画面から消え、閉じたときにも消費されないため。
         // 今回の起動で生じる通知だけを、次の検索に残す
         state.value.notices.filter { it.id !in undoing }.forEach {
@@ -370,31 +394,40 @@ class SearchViewModel(
             // 一時停止中の要求は保存しないので、前の失敗の通知を変えない
             if (prepared.recordsChoice) deps.openRecordFailed.value = result !is RecordsResult.Success
             deps.timing.launchRequested(accepted, recorded = prepared.recordsChoice)
-            if (!prepared.launch()) {
+            val launched = prepared.launch()
+            if (launched) {
+                (result as? RecordsResult.Success)?.notices?.lastOrNull()?.let {
+                    deps.messages.show(UserMessage.RescueLearned(it.pair.query.value, it.label))
+                }
+            } else {
+                // 保存済みの選択は残す。後の選択や消去を、失敗の巻き戻しで上書きしないため
                 deps.messages.show(UserMessage.LaunchFailed(label))
                 deps.index.requestSync()
-                // 保存済みの選択は残す。後の選択や消去を、失敗の巻き戻しで上書きしないため
-                if (opening === ticket) {
-                    opening = null
-                    // 非表示中は終了したまま保ち、復帰時の onScreenStarted で入力と読みの要求を再開する
-                    if (screenStarted) startSession() else publish()
-                }
-                return@launch
             }
-            (result as? RecordsResult.Success)?.notices?.lastOrNull()?.let {
-                deps.messages.show(UserMessage.RescueLearned(it.pair.query.value, it.label))
-            }
-            // OS へ渡す最中にも呼び直されうる。閉じる直前に、同じ起動かを確かめる
-            if (opening === ticket) {
-                opening = null
-                finishes.tryEmit(ticket.screen)
-            }
+            settle(opening, launched)
         }
+    }
+
+    // 受理した起動 [opening] が終わった。OS へ渡す最中にも呼び直されうるので、まだ同じ起動の途中かを、移る直前に確かめる
+    private fun settle(
+        opening: SessionState.Opening,
+        launched: Boolean,
+    ) {
+        if (session !== opening) return
+        when {
+            // 非表示中はセッションを始めず、復帰時の onScreenStarted で入力と読みの要求を再開する
+            !screenStarted -> leave()
+
+            launched -> enter(SessionState.Opened)
+
+            else -> startSession()
+        }
+        if (launched) finishes.tryEmit(opening.screen)
     }
 
     override fun onCleared() {
         cleared = true
-        sessionActive = false
+        session = SessionState.Away
         tracker.closed()
         readingJob?.cancel()
         // 画面を閉じたら、出しかけの通知を消費する（作り直しではないので、次の画面に持ち越さない）
@@ -432,23 +465,27 @@ class SearchViewModel(
         row.reason?.takeIf { it.keyKind == SearchKeyKind.LEARNED }?.let { LearnedPair(it.matchedText, row.app) }
 
     // 選んだ時点で判定を固定する。使った学習の組（前方一致・ローマ字で当たった元の語）は、判定にない情報なので押した行から足す
-    private fun finishSession(request: OpenRequest): LearningDecision {
-        sessionActive = false
-        invalidateReading()
-        return tracker
+    private fun decide(request: OpenRequest): LearningDecision =
+        tracker
             .opened(deps.clock(), request.app, request.route.learning, request.query)
             .copy(used = request.learnedPair)
+
+    private val searching: Boolean get() = session == SessionState.Searching
+
+    // 状態を移す。並びを止めていた間に届いた記録は、ここで反映する。反映したら true（出し直しは呼び出し側が 1 回だけ行う）
+    private fun enter(next: SessionState): Boolean {
+        session = next
+        return adoptRecords()
     }
 
-    private fun endSession() {
-        sessionActive = false
+    private fun leave() {
         tracker.closed()
         invalidateReading()
+        if (enter(SessionState.Away)) refresh()
     }
 
     private fun startSession() {
-        if (cleared || sessionActive) return
-        sessionActive = true
+        enter(SessionState.Searching)
         if (showingAllApps) tracker.allAppsShown(deps.clock())
         refresh()
     }
@@ -459,30 +496,23 @@ class SearchViewModel(
 
     private fun onRecords(next: RecordsState) {
         recordsState = next
-        val nextLearning = learningOf(next)
-        val nextHistory = historyOf(next)
+        if (adoptRecords()) refresh() else publish()
+    }
+
+    // 最新の記録を並びと候補に反映する。並びを止めている間は何もせず、止めない状態に移るとき（enter）に改めて呼ぶ。変わったら true
+    private fun adoptRecords(): Boolean {
+        if (session.holdsOrder) return false
+        val nextLearning = learningOf(recordsState)
+        val nextHistory = historyOf(recordsState)
         val learningChanged = nextLearning.records != learning.records
         val historyChanged = nextHistory.records != history.records
         learning = nextLearning
         history = nextHistory
-        when {
-            learningChanged -> {
-                // 順位の信号は学習も使うので、派生の完成を待たずに今の学習で作り直す
-                updateSignals()
-                requestDerivation()
-                refresh()
-            }
-
-            historyChanged -> {
-                // 起動の記録だけの変化では、派生インデックスを作り直さず、順位の信号だけを更新する
-                updateSignals()
-                refresh()
-            }
-
-            else -> {
-                publish()
-            }
-        }
+        // 順位の信号は学習も使うので、派生の完成を待たずに今の学習で作り直す
+        if (learningChanged || historyChanged) updateSignals()
+        // 起動の記録だけの変化では、派生インデックスを作り直さない
+        if (learningChanged) requestDerivation()
+        return learningChanged || historyChanged
     }
 
     private fun onProfiles(next: Profiles) {
@@ -601,10 +631,11 @@ class SearchViewModel(
             return SearchContent.NoMatch().also { recordShown(it, typed) }
         }
         val refined = reading?.takeIf { it.first == raw }?.second
-        val waiting = searchQuery.needsReading && refined == null
+        // 検索中でなければ読みを調べないので、待っているとも言わない
+        val waiting = searching && searchQuery.needsReading && refined == null
         val shown = contentOf(selectedEngine.search(refined ?: searchQuery), hint, refined ?: searchQuery, waiting, wait)
         recordShown(shown, typed)
-        if (waiting && sessionActive) wantedReading = raw to searchQuery
+        if (waiting) wantedReading = raw to searchQuery
         return shown
     }
 
@@ -629,7 +660,7 @@ class SearchViewModel(
                         }
                     }
                 // 待つ間に検索語が変わった・セッションが終わったなら当てない
-                if (query != raw || !sessionActive || cleared) return@launch
+                if (query != raw || !searching || cleared) return@launch
                 reading = raw to refined
                 refresh()
             }
@@ -646,7 +677,7 @@ class SearchViewModel(
         shown: SearchContent,
         typed: Boolean,
     ) {
-        if (!sessionActive || shown is SearchContent.AllApps) return
+        if (!searching || shown is SearchContent.AllApps) return
         val visible =
             (shown as? SearchContent.Results)
                 ?.rows
@@ -769,11 +800,6 @@ class SearchViewModel(
         ResultRow(app, label, reason.takeUnless { it.keyKind == SearchKeyKind.NAME }, isMixedWork(app))
 
     private fun IndexedApp.toRow(): ResultRow = ResultRow(id, label, isWork = isMixedWork(id))
-
-    // 受理した起動リクエストの識別値。比べるのは参照（呼び直しで解除した後の古い完了を見分ける）
-    private class OpenTicket(
-        val screen: ScreenToken,
-    )
 
     private companion object {
         const val TAG = "PiuSearch"

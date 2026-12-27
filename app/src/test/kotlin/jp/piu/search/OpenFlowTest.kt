@@ -146,6 +146,49 @@ class OpenFlowTest {
         }
     }
 
+    @Test
+    fun typingOnTheFinishingScreenIsIgnored() {
+        Robolectric.buildActivity(SearchActivity::class.java).setup().use { scenario ->
+            ready(scenario)
+            choose(scenario)
+            TestHooks.drain(container)
+            assertTrue(scenario.get().isFinishing)
+            // 閉じるアニメーションの間に打っても、閉じる画面の一覧を並べ直さず、新しいセッションも始めない
+            scenario.get().changeQuery("ちず")
+            assertEquals("おかね", viewModel(scenario.get()).uiState.value.query)
+        }
+    }
+
+    @Test
+    fun theTappedRowStaysInPlaceUntilTheScreenIsLeft() {
+        Robolectric.buildActivity(SearchActivity::class.java).setup().use { scenario ->
+            TestHooks.drain(container)
+            TestHooks.index.searchIndex.value = SearchFixtures.INDEX
+            val vm = viewModel(scenario.get())
+            vm.onQueryChange("てすと")
+
+            fun apps() = (vm.uiState.value.content as? SearchContent.Results)?.rows.orEmpty().map { it.app }
+            waitUntil { apps().size == 3 }
+            val tapped = apps()
+            assertEquals(SearchFixtures.ROAD, tapped.last())
+
+            scenario.get().openApp(SearchFixtures.ROAD)
+            TestHooks.drain(container)
+            assertEquals(1, launches)
+            assertEquals(
+                1,
+                container.records.state.value.records
+                    ?.launches
+                    ?.records
+                    ?.size,
+            )
+            assertEquals(tapped, apps())
+
+            scenario.pause().stop()
+            assertEquals(listOf(SearchFixtures.ROAD) + tapped.dropLast(1), apps())
+        }
+    }
+
     private fun ready(scenario: ActivityController<SearchActivity>) {
         TestHooks.drain(container)
         TestHooks.index.searchIndex.value = SearchIndex(listOf(IndexedApp(APP, "アプリ", emptyList())))
@@ -153,13 +196,17 @@ class OpenFlowTest {
         vm.onQueryChange("おかね")
         vm.showAllApps(true)
         // 派生インデックスはバックグラウンドスレッドで作り、メインスレッドで当てる。行が出るまで待つ
+        waitUntil { (vm.uiState.value.content as? SearchContent.AllApps)?.rows?.any { it.app == APP } == true }
+        ShadowToast.reset()
+    }
+
+    private fun waitUntil(shown: () -> Boolean) {
         val until = System.currentTimeMillis() + TIMEOUT_MILLIS
-        while ((vm.uiState.value.content as? SearchContent.AllApps)?.rows?.any { it.app == APP } != true) {
+        while (!shown()) {
             check(System.currentTimeMillis() < until) { "行が出ない" }
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(SPIN_MILLIS)
         }
-        ShadowToast.reset()
     }
 
     private fun choose(scenario: ActivityController<SearchActivity>) {
