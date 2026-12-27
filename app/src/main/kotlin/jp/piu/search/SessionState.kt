@@ -7,7 +7,7 @@ package jp.piu.search
  *
  * | 今の状態 | 出来事 | 次の状態 |
  * |---|---|---|
- * | [Searching] | アプリを選んだ | [Opening] |
+ * | [Searching]・[Opened]（回転で作り直し、閉じずに残った画面） | アプリを選んだ | [Opening] |
  * | [Opening] | OS が起動を受け付けた | [Opened]（画面を離れていたら [Away]） |
  * | [Opening] | OS が起動を拒んだ | [Searching]（画面を離れていたら [Away]） |
  * | [Searching]・[Opened] | 画面を離れた | [Away] |
