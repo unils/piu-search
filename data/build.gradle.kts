@@ -65,6 +65,9 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// Room が JSON を書き出してから、テストの assets に取り込む。順序がないと、テーブル定義を変えた最初のビルドは前の JSON でテストを動かす
+tasks.matching { it.name == "mergeDebugUnitTestAssets" }.configureEach { dependsOn("copyRoomSchemas") }
+
 kotlin {
     jvmToolchain(libs.versions.jdkToolchain.get().toInt())
     explicitApi()

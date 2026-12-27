@@ -21,7 +21,8 @@ import org.junit.runner.RunWith
  * 書き直すので、JSON と比べる移行のテストは、定義と移行と JSON をそろって書き換えた変更を見つけられない（端末の DB は同じバージョンのまま形が合わず、開けなくなる）。
  * そこで、Room がテーブル定義から計算する識別値（identity hash。DB の `room_master_table` と JSON の両方に入る）を、ここに書き写して比べる。
  *
- * **リリースしたバージョンの行は変えない。** 落ちたら、定義を元に戻してからバージョンを上げ、新しいバージョンの行を足す。
+ * **リリースしたバージョンの行は変えない。** 落ちたら、上書きされた JSON を `git restore` で戻してからバージョンを上げ、新しいバージョンの行を足す。
+ * 行がまだなければ、失敗のメッセージの「but was」が新しいバージョンの値。
  * リリース前のバージョンの行だけは、形が決まるまで書き直してよい。
  */
 @RunWith(AndroidJUnit4::class)
@@ -30,14 +31,14 @@ class ReleasedFormatTest {
 
     @Test
     fun theRecordsDatabaseKeepsTheFormatOfItsVersion() {
-        assertEquals(RECORDS.keys.max(), RecordsRoomDatabase.VERSION)
-        assertEquals(RECORDS.getValue(RecordsRoomDatabase.VERSION), identityOfNew(RecordsRoomDatabase::class.java))
+        assertEquals(RECORDS[RecordsRoomDatabase.VERSION], identityOfNew(RecordsRoomDatabase::class.java))
+        assertEquals((1..RecordsRoomDatabase.VERSION).toSet(), RECORDS.keys)
     }
 
     @Test
     fun theIndexDatabaseKeepsTheFormatOfItsVersion() {
-        assertEquals(INDEX.keys.max(), IndexRoomDatabase.VERSION)
-        assertEquals(INDEX.getValue(IndexRoomDatabase.VERSION), identityOfNew(IndexRoomDatabase::class.java))
+        assertEquals(INDEX[IndexRoomDatabase.VERSION], identityOfNew(IndexRoomDatabase::class.java))
+        assertEquals((1..IndexRoomDatabase.VERSION).toSet(), INDEX.keys)
     }
 
     // 移行のテストは JSON から古いバージョンの DB を作る。バージョンを上げる前のビルドで古い JSON が書き直されたまま残ると、
@@ -46,22 +47,13 @@ class ReleasedFormatTest {
     fun theExportedSchemasKeepTheFormatOfTheirVersions() {
         val exported =
             RECORDS.mapValues { (version, _) ->
-                identityOfExported(
-                    if (version <=
-                        LAST_COMBINED
-                    ) {
-                        COMBINED
-                    } else {
-                        RECORDS_FOLDER
-                    },
-                    version,
-                )
+                identityOfExported(if (version <= LAST_COMBINED) COMBINED else RECORDS_FOLDER, version)
             }
         assertEquals(RECORDS, exported)
         assertEquals(INDEX, INDEX.mapValues { (version, _) -> identityOfExported(INDEX_FOLDER, version) })
     }
 
-    // 書き出した JSON ではなく、作った DB から読む。テストの assets の JSON は、定義を変えた最初のビルドでは古いままのことがある
+    // 書き出した JSON ではなく、作った DB から読む。端末の DB に入って、開くときに比べられる値そのものを確かめるため
     private fun <T : RoomDatabase> identityOfNew(type: Class<T>): String {
         val room = Room.inMemoryDatabaseBuilder(context, type).allowMainThreadQueries().build()
         try {
