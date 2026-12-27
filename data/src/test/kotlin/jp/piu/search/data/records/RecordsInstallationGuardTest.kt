@@ -139,7 +139,10 @@ class RecordsInstallationGuardTest {
             reader.submit(java.util.concurrent.Callable { room.recordsDao().installation() }).get(10, java.util.concurrent.TimeUnit.SECONDS)
             writer.beginTransactionNonExclusive()
             try {
-                writer.execSQL("INSERT INTO launch_stat VALUES ('io.example.later', 'Main', $WORK, 1, 9)")
+                writer.execSQL(
+                    "INSERT INTO launch_stat (package_name, activity_name, profile_serial, launch_count, last_launched_at) " +
+                        "VALUES ('io.example.later', 'Main', $WORK, 1, 9)",
+                )
                 reader
                     .submit(java.util.concurrent.Callable { RecordsInstallationGuard(InstallationMarker(marker)) { OWN }.run(room) })
                     .get(10, java.util.concurrent.TimeUnit.SECONDS)

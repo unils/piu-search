@@ -62,7 +62,11 @@ class RecordsDatabaseTest {
         val db = open()
         db.write(seedWrite())
         withRawDatabase(context, FILE) {
-            it.execSQL("INSERT INTO learned VALUES ('${"あ".repeat(65)}', 'io.example.old', 'Main', 13, 1, 1, 0, 0)")
+            it.execSQL(
+                "INSERT INTO learned " +
+                    "(`query`, package_name, activity_name, profile_serial, use_count, last_used_at, rescued, suppressed) " +
+                    "VALUES ('${"あ".repeat(65)}', 'io.example.old', 'Main', 13, 1, 1, 0, 0)",
+            )
         }
         // スナップショットに見えない行は、読むときに消す（0.2.0 の LearnedStore と同じ）。消えたので番号も数えない
         assertEquals(setOf(OWN, WORK), db.load().storedSerials)
