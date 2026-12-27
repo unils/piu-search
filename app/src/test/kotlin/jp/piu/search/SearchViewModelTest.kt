@@ -1182,7 +1182,7 @@ class SearchViewModelTest {
             // 自動学習（R2）が保存されても、並びを止めている間は作り直さない
             assertEquals(0, derived.queue.size)
 
-            // 索引が更新されたら作り直すが、反映していない学習と起動の記録は混ぜない
+            // 索引が更新されたら作り直すが、反映していない学習は混ぜない
             search.vm.showAllApps(false)
             search.indexPort.searchIndex.value = SearchFixtures.buildIndex()
             search.settle()
@@ -1195,6 +1195,19 @@ class SearchViewModelTest {
             assertEquals(1, derived.queue.size)
             search.derive()
             assertEquals(listOf("道テスト"), search.labels())
+        }
+
+    @Test
+    fun anIndexUpdateWhileTheOrderIsHeldDoesNotMixInTheNewLaunch() =
+        test {
+            val search = remainingAfterRotation()
+            // 索引が更新されると順位の信号も作り直す。反映していない起動の記録を、そこで混ぜない
+            search.indexPort.searchIndex.value = SearchFixtures.buildIndex()
+            search.settle()
+            assertEquals(listOf("乗換テスト", "地図テスト", "道テスト"), search.labels())
+
+            search.vm.onScreenStopped(changingConfigurations = false)
+            assertEquals(listOf("道テスト", "乗換テスト", "地図テスト"), search.labels())
         }
 
     @Test

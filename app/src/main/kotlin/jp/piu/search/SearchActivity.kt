@@ -75,7 +75,7 @@ class SearchActivity : ComponentActivity() {
             PiuTheme {
                 val state by viewModel.uiState.collectAsState()
                 // すべてのアプリを出しているときの「戻る」は、画面を閉じずに検索の結果に戻す
-                BackHandler(enabled = state.showingAllApps) { viewModel.showAllApps(false) }
+                BackHandler(enabled = state.showingAllApps) { if (accepting()) viewModel.showAllApps(false) }
                 SearchScreen(
                     query = state.query,
                     onQueryChange = ::changeQuery,
