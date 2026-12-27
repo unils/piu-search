@@ -115,7 +115,7 @@ Pull Request を出す前に、CI と同じ構成の検査を手元で通す。
 | 公開 API の KDoc | detekt（`config/detekt/detekt.yml`） | 公開 API に KDoc を書く |
 | `core:*` の依存関係 | `build-logic` の `checkCoreDependencies` | `core:*` に Android ライブラリを入れない |
 | ブランド名辞書の書式 | `tools:dict` の `checkBrandTable` | 出力された行番号の箇所を直す |
-| データベースのスキーマ | Room（`data/schemas/` の JSON） | テーブル定義を変えたら、ビルドで書き直された JSON をコミットする（CI が差分を検査する） |
+| データベースのスキーマ | Room（`data/schemas/` の JSON）・`ReleasedFormatTest` | `ReleasedFormatTest` がリリース済みの形式との一致を検査する。テーブル定義を変えたら、ビルドで書き出された JSON をコミットする（CI が差分を検査する）。手順は[データベースの形式を変えるとき](#データベースの形式を変えるとき)を参照 |
 | マニフェストの権限 | `build-logic` の `check<Variant>ManifestPermissions` | `INTERNET` と `QUERY_ALL_PACKAGES` を持たせない |
 | 依存ライブラリのライセンス | Licensee（一覧は `app/build/reports/licensee/`） | 許可一覧（`app/build.gradle.kts`）にないライセンスの依存は入れない |
 
@@ -138,6 +138,86 @@ F-Droid がアプリのページに表示する掲載用の画像は、`fastlane
 ```bash
 ./gradlew :app:testDebugUnitTest -PstoreScreenshots --tests 'jp.piu.search.StoreScreenshotTest'
 ```
+
+## データベースの形式を変えるとき
+
+利用者の端末には過去にリリースしたどのバージョンの DB が残っているか分からず、複数のバージョンを飛ばして更新されることもある。Room（AndroidX の SQLite ライブラリ）で扱う DB をはじめ、学習データなどの記録を失わせずに形式を変える手順をまとめる。
+
+### 変更の種類と対応
+
+利用者の記録（学習・起動の記録・インストール識別子）は `piu.db` に保存する。テーブル定義は Room の `@Entity` アノテーションで表し、`piu.db` の分は `RecordsRows.kt` と `RecordsRoomDatabase.kt` にある。
+
+| 変えるもの | すること |
+|---|---|
+| `piu.db` のテーブル定義 | `RecordsRoomDatabase.VERSION` を 1 上げ、マイグレーション（古い DB を新しい形式へ変換する処理）を書く。データは消せないため、`fallbackToDestructiveMigration`（移行できないときに DB を破棄して作り直す Room の設定）を使っていない |
+| `piu.db` に保存した値の意味や書式（テーブル定義は同じ。例: `TextNormalizer` による検索語の正規化の規則） | 同じく `RecordsRoomDatabase.VERSION` を 1 上げ、保存済みの値をマイグレーションで変換する。テーブル定義が変わらないため、どのテストも自動では気づかない |
+| `index.db`（索引）のテーブル定義、または行のバイト列の形式（`StateCodec`） | `IndexRoomDatabase.VERSION` を 1 上げ、書き出された JSON とテストを更新する（手順は下の「index.db を変える手順」を参照）。Room が古い DB を破棄し、次の同期で端末から作り直すため、マイグレーションは要らない |
+| 設定（SharedPreferences: Android のキーと値の組を保存する領域。`SettingsStore`） | バージョンを持たない。知らない値は既定値として読むため、保存済みのキーの名前や enum の名前を変えると、利用者の設定が既定に戻る |
+| 学習データの書き出しファイル（JSON。`LearningBackup`） | DB とは別に `LearningBackup.VERSION` を持つ。アプリより新しいバージョンのファイルは読み込まず、以前のバージョンのファイルは読めるように保つ |
+
+検索キーの作り方の変更（`SearchIndexVersion`）は DB の形式の変更ではない（[architecture.md](design/architecture.md#索引の作成と更新)）。ただし、正規化の規則を変えるときは、`SearchIndexVersion` を上げることに加えて、上の表の 2 行目のとおり保存済みの検索語もマイグレーションで変換する。
+
+### piu.db を変える手順
+
+1. テーブル定義を変える前に `RecordsRoomDatabase.VERSION` を 1 上げる。ビルドすると Room が、その時点のバージョン番号の JSON（`data/schemas/jp.piu.search.data.records.RecordsRoomDatabase/<バージョン>.json`）を書き出す。番号を上げずにビルドすると、リリース済みのバージョンの JSON が新しい定義で上書きされてしまう。上書きしてしまったら、`git restore` でその JSON を戻す。
+2. `RecordsMigrations.kt` に 1 つ前のバージョンから新しいバージョンへの `Migration` を書き、`RecordsRoomDatabase.MIGRATIONS` の末尾に足す。
+   - Room は端末の DB のバージョンから現在のバージョンまで `MIGRATIONS` を順に適用するため、バージョンを飛ばした更新のための直通のマイグレーションは要らない。その代わり、途中のどれか 1 つでも消したり変えたりすると古いバージョンからの更新が壊れる。**リリースしたバージョンのマイグレーションと JSON は変えず、消さない。**
+   - Room はマイグレーションをトランザクションの中で実行するため、途中で終了しても元のバージョンのまま残り、次に開いたときにやり直す。
+   - 列を足すときは、SQL と `@ColumnInfo` の既定値を同じ値にそろえる。Room はマイグレーションの直後に実際のテーブル構造をテーブル定義と比べ、`@ColumnInfo` に書いた既定値と違えば失敗にする。マイグレーションのないふつうの起動で比べるのは identity hash（定義から計算する識別値）だけである。
+
+     ```kotlin
+     // マイグレーション（RecordsMigrations.kt）
+     db.execSQL("ALTER TABLE … ADD COLUMN … NOT NULL DEFAULT …")
+
+     // テーブル定義（@Entity）
+     @ColumnInfo(defaultValue = …)
+     ```
+
+3. 正規化の規則を変えるなどして保存済みの検索語（`learned.query`）を変換するときは、衝突する行を 1 行にまとめる。
+   - DB から読むときは検索語を正規化し直さない（書き出しファイルを読み込むときはし直す）。変換しないと、古い規則で保存した検索語が新しい規則で正規化した検索語と一致しなくなり、学習が効かなくなる。
+   - `learned` の主キーは（プロファイル・パッケージ・Activity・検索語）である。変換した結果として別々だった行が同じ検索語になると主キーが衝突するため、1 行にまとめる必要がある。
+   - まとめ方は書き出しファイルの読み込み（`LearnedMemory.merged`）と同じ考え方にそろえ、回数は大きいほう、自動学習フラグと非表示設定フラグはどちらかにあれば残す。最後に使った時刻は新しいほうを残す（読み込みでは読み込んだ時刻にそろえているが、マイグレーションでは利用者が使ったわけではないため、そうしない）。
+4. ビルドして、書き出された新しいバージョンの JSON をコミットに含める。
+5. テストを更新する。
+   - `ReleasedFormatTest`（`data`）の表に新しいバージョンの行を足す。値はテストの失敗メッセージに出る値か、JSON の `identityHash` を使う。リリースしたバージョンの行は変えない。
+   - `RecordsMigrationTest` で現在のバージョンに直接書いてある数を新しいバージョンにし、「1 つ前のバージョンから新しいバージョンへ」のテストと、すべての古いバージョンから新しいバージョンまでの 1 段階ずつのマイグレーションおよび一度に開く経路の両方を通す。足した列の値や変換した値も比べる。バージョン 1〜6 の DB は `PiuRoomDatabase` のスキーマから、バージョン 7 以降の DB は `RecordsRoomDatabase` のスキーマから作る。バージョン 6 までは索引と記録が 1 つの DB で、バージョン 7 で分けたためである。テストの中では `MigrationTestHelper`（マイグレーションをテストする Room のヘルパー）を `old` と `records` の 2 つに分けている。バージョン 8 を足すなら、バージョン 7 の DB を `records` の側で作って 7 → 8 を確かめるテストを足し、バージョン 1〜6 から進める経路も 8 まで伸ばす。
+6. `docs/design/architecture.md` の[データの保存](design/architecture.md#データの保存)にあるバージョン番号・テーブルの表・移行の節を更新する。
+7. リリースの前に、リリース済みの APK から上書き更新して確認する（下の節を参照）。
+
+### index.db を変える手順
+
+`index.db` は古い DB を破棄して作り直すため、マイグレーションは要らない。変更は次の手順で行う。
+
+1. 変更の前に `IndexRoomDatabase.VERSION` を 1 上げる。
+2. ビルドして、書き出された JSON（`data/schemas/jp.piu.search.data.index.IndexRoomDatabase/<バージョン>.json`）をコミットに含める。
+3. `ReleasedFormatTest` の `index.db` の表に行を足す。テーブル定義を変えずに `StateCodec` のバイト列だけを変えたときは、identity hash は前のバージョンと同じ値になる。
+4. `StateCodec` のバイト列を変えたときは、バイト列を固定した `StateCodecTest` の期待値も更新する。
+
+### ReleasedFormatTest の役割
+
+Room はテーブル定義から identity hash（定義から計算する識別値）を計算し、DB の `room_master_table` と JSON の両方に入れる。`ReleasedFormatTest`（`data`）はリリースした各バージョンの identity hash をテスト内に固定して持ち、新しく作った DB と書き出した JSON の両方と比べる。
+
+このテストが見つけるのは、バージョンを上げずにテーブル定義を変えたことと、リリース済みの JSON が上書きされたままなことである。定義・マイグレーション・JSON の 3 つをそろって書き換えてバージョンを上げ忘れると、JSON と比べるマイグレーションのテストはすべて通ってしまう。しかし利用者の端末の DB は同じバージョン番号のまま構造だけが食い違うため、開けなくなる。
+
+**テストが落ちたときは、テストの値を書き換えて通してはならない。** JSON を `git restore` で戻してからバージョンを上げ、新しいバージョンの行を足す。まだリリースしていないバージョンの行だけは、形が決まるまで書き直してよい。なお、テーブル定義が変わらない値の意味や書式だけの変更は、このテストでは見つけられない。
+
+### リリース前の上書き更新の確認
+
+マイグレーションのテストは JSON から作った DB を使うため、実際に配布した APK が作った DB で最後に確かめる。端末の SQLite のバージョンが異なるため、エミュレータの `minSdk`（アプリが対応する最小の API レベル、API 28）と最新の API の両方で行う。
+
+配布した APK はメンテナの鍵で署名しているため、新しい APK も同じ鍵で署名したものを使う。署名が違うと Android が上書きを拒む。メンテナの鍵がない開発者は、変更の前と後のソースから同じ PC でビルドしたデバッグ版どうしで代わりにできる。
+
+1. 以前のリリースの APK を入れて開き、学習データ・非表示設定・起動の記録・設定を作る。
+2. 署名が同じものどうしで新しい APK を上書きする（`adb install -r`）。少なくとも、いちばん古いリリースから直接、直前のリリースから、1 つずつ順に、の 3 通りを試す。
+3. 学習データ・非表示設定・起動回数・設定が残っていること、落ちないこと、検索結果が出ることを確かめる。
+
+学習データは最後に使ってから 180 日で自動的に消える。確認のために DB に行を直接入れるときは、時刻を現在時刻にする。
+
+### 古いバージョンに戻すこと（ダウングレード）
+
+- Android は `versionCode` の小さい APK での上書きを拒む（`INSTALL_FAILED_VERSION_DOWNGRADE`）。そのため、新しいバージョンから古いバージョンへのマイグレーションは書かない
+- 何らかの理由でアプリが知らない新しいバージョンの `piu.db` があった場合、記録の読み込みに失敗し、学習なしで検索は続く。DB は消さない（エミュレータで確認済み）
+- `index.db` は、バージョンが下がったときも破棄して作り直す
 
 ## インストルメンテーションテスト
 

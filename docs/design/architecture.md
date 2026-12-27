@@ -400,6 +400,8 @@ Room（AndroidX の SQLite ライブラリ。テーブル定義とクエリを K
 | `piu.db`（Room バージョン 7） | `learned`・`launch_stat`・`installation` | よくない（利用者の記録） | Room のマイグレーションを書く |
 | `index.db`（Room バージョン 1） | 索引スナップショット（プロファイル別パッケージ（`PackageKey`）ごとの状態を 1 行のバイト列で）、プロファイルの一覧状態、最後に保存できた時刻 | よい | 破棄して作り直す |
 
+データベースの形式を変えるときの手順は [developer-guide.md](../developer-guide.md#データベースの形式を変えるとき) にある。
+
 `RecordsActor` と `IndexActor` は、それぞれ自分の DB だけを書き込む。分けたのは、索引の構造を変えるたびに記録 DB のマイグレーションを書かないため。端末間移行の対象は `piu.db` と設定だけで、`index.db` は除外する（移行先で作り直す）。
 
 `piu.db` のテーブル:
