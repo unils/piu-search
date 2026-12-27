@@ -8,9 +8,12 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-27
+
 ### Changed
 
-- 検索結果や「最近使ったアプリ」「よく使うアプリ」からアプリをタップしたとき、検索画面が見えなくなるまで一覧の並びを変えないようにした（以前はアプリが開く前にそのアプリの順位が上がり、タップした場所に別のアプリが見えていた）。次に検索画面を開いたときには新しい順位で並ぶ
+- 検索結果や「最近使ったアプリ」「よく使うアプリ」からアプリをタップしたとき、検索画面が見えなくなるまで一覧の並びを変えないようにした（以前はアプリが開く前にそのアプリの順位が上がり、タップした場所に別のアプリが一瞬見えていた）。起動の記録と学習はこれまでどおり保存し、次に検索画面を開いたときには新しい順位で並ぶ
+- Android の機能を使うためのライブラリ（AndroidX Core）を 1.20.0 に更新した。機能は変わらない
 
 ## [0.3.4] - 2026-12-15
 
@@ -126,7 +129,8 @@ F-Droid に出すバージョンごとの短い説明は、別に `fastlane/meta
 - 索引・学習の読み込みや保存に失敗したときの表示
 - Android 9（API 28）以上に対応。インターネットの権限を持たず、索引・学習・起動の記録・設定をクラウドへのバックアップから外す
 
-[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/unils/piu-search/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/unils/piu-search/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/unils/piu-search/compare/fd39ffe0626f8ef33d4bcbcd5a4be20d2b2f41ce...v0.3.4
 [0.3.3]: https://github.com/unils/piu-search/compare/9603fa960226ea7aa456dc428b7f0ab4ff038cef...fd39ffe0626f8ef33d4bcbcd5a4be20d2b2f41ce
 [0.3.2]: https://github.com/unils/piu-search/compare/746bb475e576b96eaf377e398c6948a9edbc719b...9603fa960226ea7aa456dc428b7f0ab4ff038cef

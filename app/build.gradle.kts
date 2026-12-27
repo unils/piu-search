@@ -81,8 +81,8 @@ android {
         applicationId = "jp.piu.search"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 10
-        versionName = "0.3.4"
+        versionCode = 11
+        versionName = "0.3.5"
         // ソースの置き場（設定画面の「このアプリについて」）
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/unils/piu-search\"")
 
